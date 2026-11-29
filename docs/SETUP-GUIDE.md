@@ -33,6 +33,7 @@ need a few days of approval by Meta and Razorpay. You can add them later; the we
 - [Part O — Everyday use for the owner](#part-o--everyday-use-for-the-owner)
 - [Part P — Changing things later](#part-p--changing-things-later)
 - [Part Q — Troubleshooting](#part-q--troubleshooting)
+- [Part R — The Unicorn Travel & Tourism website (utt folder)](#part-r--the-unicorn-travel--tourism-website-utt-folder)
 - [Appendix — Test UniGo on your laptop first](#appendix--test-unigo-on-your-laptop-first)
 
 ---
@@ -645,6 +646,7 @@ hPanel → **Advanced → SSH Access** → enable → connect with the shown com
 | What | Where |
 |---|---|
 | Fares, commission, routes on the home page | Owner panel → Routes & fares |
+| Contact cards (WhatsApp, phone, Instagram, Facebook…), announcement bar, home headline, footer text, flight-ticket ad | Owner panel → **Website** |
 | Pilot ride prices | Owner panel → Pilot rides |
 | Coupons (festival offers etc.) | Owner panel → Coupons → Create a coupon |
 | Airports list | config `airports` |
@@ -682,6 +684,102 @@ instead, otherwise the next deploy overwrites it.)
 
 ---
 
+## Part R — The Unicorn Travel & Tourism website (utt folder)
+
+The `utt/` folder in the repository is your **main website** (`unicorntravelandtourism.com`), rebuilt from your
+old `index.html` with the same design, plus:
+
+- Every enquiry (booking desk: flights, holidays, visa, train, bus, Umrah · "Book now" buttons · callback form) is
+  **saved** and **emailed** to your Holidays@ inbox (visa enquiries to Visas@), and the customer gets an automatic reply
+  with a reference number like `UT-AB12CD`. (The old site showed *made-up* flight results and didn't really send emails. Both are fixed.)
+- An **admin panel** at `/admin/` to manage enquiries and **edit everything**: texts, contacts & social media, packages,
+  visa cards, Umrah packages, photos, logo, video, and the UniGo ad.
+- **UniGo cross-promotion:** a "🚖 UniGo Taxi" menu item and ad. After a flight or Umrah enquiry, the customer gets a
+  link to book their airport taxi on UniGo with the UTT reference filled in (for the coupon).
+- Your new logo, and the site loads faster (pre-built styles instead of the Tailwind CDN script).
+
+UniGo stays on `unigo.unicorntravelandtourism.com` (Parts C–H). Both sites can use **the same database**. UTT's
+tables all start with `utt_`.
+
+### R1. Back up the current website (5 minutes — do this first!)
+1. hPanel → Websites → **unicorntravelandtourism.com** → **Files → File Manager** → open `public_html`.
+2. Select the old site files (`index.html`, `logo.png`, `tab_icon.png`, `video.mp4`, anything else that's yours, but **not**
+   the `unigo` folder) → right-click → **Compress** → `old-site-backup.zip` → right-click it → **Download**.
+3. Keep **`video.mp4`** where it is. The new site plays `video.mp4` from this same folder.
+4. Rename the old `index.html` to `index-old.html` (right-click → Rename). The new site uses `index.php`.
+
+### R2. Upload the new site
+1. GitHub → repository → branch `claude/upbeat-maxwell-3u9v4o` → **Code → Download ZIP** → unzip on your computer.
+2. Open the unzipped folder → open the **`utt`** folder → select **everything inside it** (including the hidden
+   `.htaccess`: on Windows turn on *View → Hidden items*; on Mac press **Cmd + Shift + .**) → compress to `utt-site.zip`.
+3. File Manager → `public_html` → **Upload** `utt-site.zip` → right-click → **Extract** here → delete the ZIP.
+4. You should now see in `public_html`: `index.php`, `enquire.php`, `install.php`, `.htaccess`, folders `admin`, `assets`,
+   `inc`, `sql`, `storage`, `tools`, `uploads`, next to your `unigo` folder and `video.mp4`.
+
+> Why not Git here? Hostinger's Git tool deploys the whole repository, and UTT is one folder of it. The ZIP way keeps it simple.
+> (When you deploy UniGo with Git, its copy of `utt/` is blocked automatically and does nothing.)
+
+### R3. Create the UTT config file
+1. File Manager → go **up** from `public_html` to `/domains/unicorntravelandtourism.com/` (the same folder where
+   `unigo-config.php` is, if you followed Part E).
+2. Copy `public_html/inc/config.sample.php` there and rename it **`utt-config.php`**. Edit it:
+
+| Setting | Put |
+|---|---|
+| `app_url` | `https://unicorntravelandtourism.com` (no slash at the end) |
+| `app_secret` | a new long random text (different from UniGo's) |
+| `db` | **the same** database name / user / password as UniGo (from Part C4), or a new database if you prefer |
+| `owner.email`, `owner.phone` | fallback contact, e.g. `Holidays@unicorntravelandtourism.com`, `919677740015` |
+| `mail.*` | your **Holidays@** mailbox: `smtp_user` = `Holidays@unicorntravelandtourism.com`, `smtp_pass` = its password (hPanel → Emails). If the mailbox doesn't exist yet, create it as in C5. |
+
+### R4. Install and log in
+1. Open `https://unicorntravelandtourism.com/install.php` → enter your name, admin email and a password (10+ characters) → **Install**.
+   This copies your old site's packages, visa cards, Umrah packages and contacts into the database.
+2. **Delete `install.php`** (File Manager).
+3. Go to `https://unicorntravelandtourism.com/admin/` and log in. Bookmark it (or add it to your phone's home screen).
+
+### R5. Check your content in the admin
+- **Contacts**: WhatsApp +91 96777 40015, phone, Holidays@ and Visas@ emails, Instagram and the Lalpet address are already
+  there. Add Facebook, YouTube etc. with **Add a contact**. Untick **Show** to hide one, or **Remove** to delete it.
+  The first WhatsApp entry is used for the green WhatsApp button, and the first two emails show in the top bar.
+- **Website texts**: open each group, change what you like, then **Save all changes**. Empty boxes use the original text.
+  Here you can also set the **enquiry inboxes**, turn sections on/off (partner strip, video, Umrah, UniGo ad, currency
+  switcher), add an **announcement bar**, and upload a new **logo**, video cover or about-us photo.
+- **Packages & visas**: tabs for *Holiday packages*, *Visa cards* and *Umrah packages*. Click an item to edit it
+  (title, description, category = filter button, duration, price, highlights one per line, photo upload or link),
+  untick **Show on website** to hide it, or add a new one at the bottom. **Order** decides the position (lower = first).
+- **Video**: the site plays `video.mp4` in the website folder. To change it, upload a new `video.mp4` with File Manager
+  (replacing the old one), or use *Website texts → Video reel* (small videos can be uploaded there).
+- **UniGo ad**: *Website texts → UniGo taxi ad*. Set **UniGo website address** to your UniGo address
+  (e.g. `https://unigo.unicorntravelandtourism.com/`).
+
+### R6. Test it (10 minutes)
+1. On the website, Booking Desk → Flights → enter a destination → **Get Flight Fares** → fill in name and phone (use your
+   own email) → **Send Enquiry**. You should see a reference like `UT-AB12CD` and a UniGo taxi box.
+2. Check that the **Holidays@** inbox received the enquiry email and your own email received the automatic reply.
+3. Admin → **Enquiries** → open it → try the **WhatsApp** / **Call** buttons, change **Status**, add a **Quoted price** and a note,
+   and try the **Quick WhatsApp messages**.
+4. Try a **Visa** enquiry. It should arrive in the **Visas@** inbox.
+5. Phone check: open the site on your phone, switch dark mode (moon icon) and try the currency selector.
+6. Security check (each should show **403 Forbidden**): `/inc/config.sample.php`, `/sql/schema.sql`, `/storage/`, `/tools/`.
+
+### R7. Daily use
+- New enquiries show a number on **Enquiries**. Open one → call/WhatsApp → set the status *Contacted → Quote sent → Booked*.
+- When a **flight is booked**, add the PNR in **Booking ref / PNR**, then use **🚖 open UniGo admin → Coupons** to give
+  the customer their UniGo airport-taxi coupon, and send them the **UniGo taxi** quick message.
+- Enquiry emails go to the inboxes set in *Website texts → Enquiry inboxes*. If an email fails, the enquiry still
+  appears in the admin with a red "email failed" badge, so nothing is lost.
+
+### R8. Changing the design later (developers)
+The page styles are pre-built into `assets/css/tailwind.css`. Text, photo and price changes **don't** need a rebuild.
+Only if someone changes the HTML classes in `index.php`, rebuild from the `utt` folder:
+
+```bash
+npx tailwindcss@3 -c tools/tailwind.config.js -i tools/tailwind.in.css -o assets/css/tailwind.css --minify
+```
+
+---
+
 ## Appendix — Test UniGo on your laptop first
 
 You can try the whole website on your own laptop **before** putting it on Hostinger. Nobody else can see it, nothing
@@ -703,7 +801,8 @@ is really sent (OTPs appear on screen, WhatsApp messages and emails are saved to
 4. Open the extracted folder until you see files like `index.php`, `book.php` and **`start-local.bat`**.
 
 **3. Start it**
-1. **Double-click `start-local.bat`.**
+1. **Double-click `start-local.bat`.** It starts **both** websites: UniGo on `http://127.0.0.1:8080/` and the
+   Unicorn Travel & Tourism site on `http://127.0.0.1:8081/` (run `/install.php` once on each).
    - If Windows shows *"Windows protected your PC"* → click **More info** → **Run anyway** (it's the file from your own repository).
 2. A black window opens and says *"UniGo — local test setup … Open in your browser: http://127.0.0.1:8080/"*.
    Your browser opens automatically. **Keep the black window open** while you test.

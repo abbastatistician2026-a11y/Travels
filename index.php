@@ -8,8 +8,8 @@ page_head('Shared Taxi from Lalpet, Chidambaram & Kattumannarkoil');
   <div class="container">
     <div>
       <span class="eyebrow" data-i18n="hero.eyebrow">Lalpet • Chidambaram • Kattumannarkoil ⇄ Chennai & beyond</span>
-      <h1 data-i18n="hero.title">Share the ride.<br><span class="gold">Arrive in comfort.</span></h1>
-      <p class="lead" data-i18n="hero.lead">Premium shared taxis from your hometown to Chennai, any airport and anywhere in Tamil Nadu — verified pilots, clear fares and doorstep pickup.</p>
+      <h1 <?= eattr('hero_title', 'hero.title') ?>><?= etext('hero_title', 'Share the ride.<br><span class="gold">Arrive in comfort.</span>') ?></h1>
+      <p class="lead" <?= eattr('hero_lead', 'hero.lead') ?>><?= etext('hero_lead', 'Premium shared taxis from your hometown to Chennai, any airport and anywhere in Tamil Nadu — verified pilots, clear fares and doorstep pickup.') ?></p>
       <div class="hero-stats">
         <div><strong data-i18n="hero.s1v">Daily</strong><span data-i18n="hero.s1">Departures to Chennai</span></div>
         <div><strong>100%</strong><span data-i18n="hero.s2">Verified pilots</span></div>
@@ -60,6 +60,8 @@ page_head('Shared Taxi from Lalpet, Chidambaram & Kattumannarkoil');
     <?= places_datalist() ?>
   </div>
 </section>
+
+<?php if ($ad = utt_ad('strip')): ?><div class="container ad-strip-wrap"><?= $ad ?></div><?php endif; ?>
 
 <section id="services">
   <div class="container">
@@ -133,9 +135,7 @@ page_head('Shared Taxi from Lalpet, Chidambaram & Kattumannarkoil');
   </div>
 </section>
 
-<section style="padding-top:0">
-  <div class="container"><?= utt_ad('wide') ?></div>
-</section>
+
 
 <section id="packages" class="bg-cream">
   <div class="container">
@@ -187,6 +187,17 @@ page_head('Shared Taxi from Lalpet, Chidambaram & Kattumannarkoil');
         <div class="pilot-stat"><div class="big">⭐ 5</div><span data-i18n="pi.st2">Rated by every rider</span></div>
       </div>
     </div>
+  </div>
+</section>
+
+<section id="contact">
+  <div class="container">
+    <div class="section-head">
+      <span class="eyebrow" data-i18n="ct.eyebrow">Contact us</span>
+      <h2 data-i18n="ct.title">We're one tap away</h2>
+      <p data-i18n="ct.sub">Call, WhatsApp or follow us — we reply quickly.</p>
+    </div>
+    <?= contact_cards('cards') ?>
   </div>
 </section>
 

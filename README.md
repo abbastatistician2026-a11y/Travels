@@ -6,6 +6,11 @@ Drivers are called **Pilots**. Built to run on ordinary Hostinger web hosting (P
 
 **➡ Setup, messages, email, OTP, payments and hosting: [docs/SETUP-GUIDE.md](docs/SETUP-GUIDE.md)**
 
+This repository has **two websites**:
+- **UniGo** (repository root): shared taxi booking, on `unigo.unicorntravelandtourism.com`.
+- **Unicorn Travel & Tourism** (`utt/` folder): the main travel-agency site, with enquiry emails and an admin to edit
+  everything. Setup: Part R of the guide.
+
 ## How a booking flows
 
 1. **Customer books** (no login needed): fixed route fare, **request a price**, or **offer my price**. They can add

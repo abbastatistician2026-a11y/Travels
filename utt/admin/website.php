@@ -1,0 +1,121 @@
+<?php
+require dirname(__DIR__) . '/inc/bootstrap.php';
+admin_require();
+
+/* Groups of editable settings: key => [label, type]   type: text | area | toggle | email | url */
+const GROUPS = [
+    'Enquiry inboxes' => [
+        'holidays_email' => ['Enquiries are emailed to (holidays, flights, trains, buses, Umrah, callbacks)', 'email'],
+        'visa_email'     => ['Visa enquiries are emailed to', 'email'],
+    ],
+    'Top of the page' => [
+        'announcement'  => ['Announcement bar (empty = hidden)', 'text'],
+        'topbar_label'  => ['Top bar label', 'text'],
+        'partner_short' => ['Top bar partner text (empty = hidden)', 'text'],
+        'show_currency' => ['Show currency switcher', 'toggle'],
+        'seo_title'     => ['Browser tab / Google title', 'text'],
+        'seo_description' => ['Google description', 'area'],
+    ],
+    'Hero (first screen)' => [
+        'hero_badge'     => ['Small badge above the title', 'text'],
+        'hero_title'     => ['Title (first line)', 'text'],
+        'hero_highlight' => ['Title (coloured second line)', 'text'],
+        'hero_text'      => ['Text under the title', 'area'],
+    ],
+    'Partner strip (Israh Holidays)' => [
+        'partner_show'   => ['Show this strip', 'toggle'],
+        'partner_label'  => ['Small label', 'text'],
+        'partner_title'  => ['Title', 'text'],
+        'partner_text'   => ['Text', 'area'],
+        'partner_button' => ['Button text', 'text'],
+    ],
+    'UniGo taxi ad' => [
+        'unigo_show'   => ['Show the UniGo ad and menu link', 'toggle'],
+        'unigo_url'    => ['UniGo website address', 'url'],
+        'unigo_title'  => ['Ad title', 'text'],
+        'unigo_text'   => ['Ad text', 'area'],
+        'unigo_button' => ['Ad button', 'text'],
+    ],
+    'Video reel' => [
+        'reel_show'    => ['Show the video section', 'toggle'],
+        'reel_title'   => ['Section title', 'text'],
+        'video_url'    => ['Video file or address (default: video.mp4 in the website folder)', 'text'],
+        'video_poster' => ['Cover image shown before the video plays (address)', 'text'],
+    ],
+    'Section titles' => [
+        'packages_eyebrow' => ['Packages — small label', 'text'], 'packages_title' => ['Packages — title', 'text'], 'packages_text' => ['Packages — text', 'area'],
+        'visa_eyebrow' => ['Visa — small label', 'text'], 'visa_title' => ['Visa — title', 'text'], 'visa_text' => ['Visa — text', 'area'],
+    ],
+    'Umrah section' => [
+        'umrah_show' => ['Show the Umrah section', 'toggle'], 'umrah_badge' => ['Badge', 'text'], 'umrah_title' => ['Title', 'text'],
+        'umrah_text' => ['Text', 'area'], 'umrah_points' => ['Tick points (one per line)', 'area'],
+    ],
+    'About us' => [
+        'about_eyebrow' => ['Small label', 'text'], 'about_title' => ['Title', 'text'], 'about_text' => ['Paragraphs (one per line)', 'area'],
+        'about_partner' => ['Partner box text (empty = hidden)', 'area'], 'about_quote' => ['Quote (empty = hidden)', 'area'],
+        'about_image' => ['Photo (address)', 'text'],
+    ],
+    'Contact section & footer' => [
+        'contact_title' => ['Contact title', 'text'], 'contact_text' => ['Contact text', 'area'],
+        'office_address' => ['Registered office address', 'area'], 'partner_office' => ['Partner office (empty = hidden)', 'area'],
+        'footer_text' => ['Footer text', 'area'],
+    ],
+];
+
+if (is_post()) {
+    csrf_check();
+    try {
+        foreach (GROUPS as $fields) {
+            foreach ($fields as $k => [$label, $type]) {
+                if ($type === 'toggle') { setting_set($k, post($k) ? '1' : '0'); continue; }
+                $v = mb_substr(post($k), 0, 2000);
+                if ($type === 'email' && $v !== '' && !filter_var($v, FILTER_VALIDATE_EMAIL)) throw new UnexpectedValueException("“$label” is not a valid email.");
+                if ($type === 'url' && $v !== '' && !filter_var($v, FILTER_VALIDATE_URL)) throw new UnexpectedValueException("“$label” must start with https://");
+                // Saving the default text again keeps it as "default" (so future updates still apply)
+                setting_set($k, $v === (UTT_DEFAULTS[$k] ?? null) ? '' : $v);
+            }
+        }
+        foreach (['logo' => 'image', 'video_file' => 'video', 'poster_file' => 'image', 'about_file' => 'image'] as $field => $kind) {
+            if ($path = save_upload($field, $kind)) {
+                setting_set(['logo' => 'logo', 'video_file' => 'video_url', 'poster_file' => 'video_poster', 'about_file' => 'about_image'][$field], $path);
+            }
+        }
+        flash('Website updated.');
+    } catch (UnexpectedValueException $ex) {
+        flash($ex->getMessage(), 'err');
+    }
+    redirect(url('admin/website.php'));
+}
+settings_all(true);
+admin_head('Website texts');
+?>
+<h1>Website texts &amp; media</h1>
+<p class="small">Empty boxes use the original text (shown in grey). Changes appear on the website immediately. <a href="<?= e(url('')) ?>" target="_blank">View site ↗</a></p>
+<form method="post" enctype="multipart/form-data">
+  <?= csrf_field() ?>
+  <div class="card"><h3>Logo, video &amp; photos</h3>
+    <div class="grid2">
+      <div><label>Logo (square works best — JPG/PNG/WEBP)<input type="file" name="logo" accept="image/*"></label>
+        <img src="<?= e(media(st('logo'))) ?>" alt="" style="height:70px;border-radius:10px"></div>
+      <div><label>Video (MP4, max <?= (int) cfg('max_upload_mb', 8) ?> MB here — bigger: upload <code>video.mp4</code> with Hostinger File Manager)<input type="file" name="video_file" accept="video/mp4"></label>
+        <p class="small">Now: <code><?= e(st('video_url')) ?></code></p></div>
+      <div><label>Video cover image<input type="file" name="poster_file" accept="image/*"></label></div>
+      <div><label>About-us photo<input type="file" name="about_file" accept="image/*"></label></div>
+    </div>
+  </div>
+  <?php foreach (GROUPS as $group => $fields): ?>
+  <details class="card" <?= $group === 'Enquiry inboxes' ? 'open' : '' ?>><summary><?= e($group) ?></summary><div style="margin-top:12px">
+    <?php foreach ($fields as $k => [$label, $type]): $cur = setting($k); $def = UTT_DEFAULTS[$k] ?? ''; ?>
+      <?php if ($type === 'toggle'): ?>
+        <label><input type="checkbox" name="<?= $k ?>" value="1" <?= on($k) ? 'checked' : '' ?>><?= e($label) ?></label>
+      <?php elseif ($type === 'area'): ?>
+        <label><?= e($label) ?><textarea name="<?= $k ?>" rows="3" placeholder="<?= e($def) ?>"><?= e($cur) ?></textarea></label>
+      <?php else: ?>
+        <label><?= e($label) ?><input name="<?= $k ?>" value="<?= e($cur) ?>" placeholder="<?= e($def) ?>"></label>
+      <?php endif; ?>
+    <?php endforeach; ?>
+  </div></details>
+  <?php endforeach; ?>
+  <button class="btn">Save all changes</button>
+</form>
+<?php admin_foot();

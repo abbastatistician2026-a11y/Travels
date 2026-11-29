@@ -195,3 +195,18 @@ CREATE TABLE IF NOT EXISTS rides (
   updated_at DATETIME NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE INDEX idx_rides_status ON rides (status, ride_date);
+
+-- Owner-editable website settings (texts, ad, toggles) and contact cards.
+CREATE TABLE IF NOT EXISTS settings (
+  skey VARCHAR(60) NOT NULL PRIMARY KEY,
+  svalue TEXT NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS contacts (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  kind VARCHAR(20) NOT NULL,
+  label VARCHAR(80) NOT NULL DEFAULT '',
+  value VARCHAR(255) NOT NULL,
+  sort INT NOT NULL DEFAULT 0,
+  active TINYINT NOT NULL DEFAULT 1
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

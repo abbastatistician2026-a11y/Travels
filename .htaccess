@@ -11,7 +11,7 @@ DirectoryIndex index.php
   # Block hidden files (.git, .env …), docs and the README
   RewriteCond %{REQUEST_URI} !^/\.well-known/
   RewriteRule (^|/)\. - [F]
-  RewriteRule ^(docs|sql|storage|inc|tools)(/|$) - [F]
+  RewriteRule ^(docs|sql|storage|inc|tools|utt)(/|$) - [F]
   RewriteRule ^start-local\. - [F]
   RewriteRule ^README\.md$ - [F]
 </IfModule>

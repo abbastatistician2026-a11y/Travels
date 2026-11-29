@@ -26,6 +26,9 @@ function page_head(string $title, array $o = []): void {
   <link rel="stylesheet" href="<?= e(asset('css/style.css')) ?>">
 </head>
 <body class="<?= e($o['body'] ?? '') ?>">
+<?php if (setting('announcement_en') !== ''): ?>
+  <div class="announce" <?= setting('announcement_ta') !== '' ? 'data-ta="' . e(text_html(setting('announcement_ta'))) . '"' : '' ?>><?= text_html(setting('announcement_en')) ?></div>
+<?php endif; ?>
 <header class="header">
   <div class="container">
     <a href="<?= e(url('')) ?>" class="brand"><img src="<?= e(asset('img/logo.svg')) ?>" alt="UniGo by Unicorn Travel & Tourism"></a>
@@ -34,7 +37,8 @@ function page_head(string $title, array $o = []): void {
       <a href="<?= e(url('#services')) ?>" data-i18n="nav.services">Services</a>
       <a href="<?= e(url('#packages')) ?>" data-i18n="nav.packages">Tours</a>
       <a href="<?= e(url('#pilots')) ?>" data-i18n="nav.pilots">Pilots</a>
-      <a href="<?= e(url('policy.php')) ?>" data-i18n="nav.policy">Cancellation</a>
+      <a href="<?= e(url('#contact')) ?>" data-i18n="ft.contact">Contact</a>
+      <?php if (setting('utt_nav', '1') === '1'): ?><a class="nav-tickets" href="<?= e(utt_url()) ?>" target="_blank" rel="noopener" data-i18n="nav.tickets">✈ Flight tickets</a><?php endif; ?>
       <?php if ($u && $u['role'] === 'customer'): ?>
         <a href="<?= e(url('my-bookings.php')) ?>" data-i18n="nav.my">My bookings</a>
       <?php elseif ($u && $u['role'] === 'pilot'): ?>
@@ -53,9 +57,21 @@ function page_head(string $title, array $o = []): void {
 <?php
 }
 
+function utt_url(): string { return setting('utt_url', (string) cfg('utt_url', 'https://unicorntravelandtourism.com/')); }
+
+/** Flight-ticket advert for Unicorn Travel & Tourism (texts editable in Admin → Website). */
 function utt_ad(string $variant = 'wide'): string {
-    return '<a class="utt-ad utt-' . e($variant) . '" href="' . e(cfg('utt_url', 'https://unicorntravelandtourism.com/')) . '" target="_blank" rel="noopener sponsored">'
-        . '<img src="' . e(asset('img/utt-ad.svg')) . '" alt="Book your flight with Unicorn Travel & Tourism and get a UniGo airport taxi coupon" loading="lazy"></a>';
+    if (setting('utt_ad_show', '1') !== '1') return '';
+    $title = setting('utt_ad_title', 'Flying soon? Book your flight tickets with Unicorn Travel & Tourism');
+    $text = setting('utt_ad_text', 'Best fares on domestic & international flights — and get a UniGo coupon for your airport drop & pickup.');
+    $btn = setting('utt_ad_button', 'Book flight tickets →');
+    $edited = setting('utt_ad_title') !== '';
+    return '<a class="utt-ad utt-' . e($variant) . '" href="' . e(utt_url()) . '" target="_blank" rel="noopener sponsored">'
+        . '<span class="utt-ad-logo"><img src="' . e(asset('img/utt-logo-wide.webp')) . '" alt="Unicorn Travel & Tourism" loading="lazy"></span>'
+        . '<span class="utt-ad-body"><span class="utt-ad-tag">✈ Unicorn Travel &amp; Tourism</span>'
+        . '<strong' . ($edited ? '' : ' data-i18n="ad.title"') . '>' . e($title) . '</strong>'
+        . '<span class="utt-ad-text"' . ($edited ? '' : ' data-i18n="ad.text"') . '>' . e($text) . '</span>'
+        . '<span class="btn btn-gold btn-sm"' . ($edited ? '' : ' data-i18n="ad.btn"') . '>' . e($btn) . '</span></span></a>';
 }
 
 function page_foot(): void {
@@ -65,7 +81,7 @@ function page_foot(): void {
     <div class="grid">
       <div>
         <div class="brand-light"><img src="<?= e(asset('img/logo-mark.svg')) ?>" alt=""><span>Uni<span class="gold">Go</span></span></div>
-        <p data-i18n="ft.tag">Share the ride. Arrive in comfort. The shared-taxi service of Unicorn Travel & Tourism.</p>
+        <p <?= eattr('footer_tag', 'ft.tag') ?>><?= etext('footer_tag', 'Share the ride. Arrive in comfort. The shared-taxi service of Unicorn Travel & Tourism.') ?></p>
       </div>
       <div>
         <h4 data-i18n="ft.services">Services</h4>
@@ -79,7 +95,7 @@ function page_foot(): void {
       <div>
         <h4 data-i18n="ft.company">Company</h4>
         <ul>
-          <li><a href="<?= e(cfg('utt_url')) ?>" target="_blank" rel="noopener" data-i18n="ft.about">About UTT</a></li>
+          <li><a href="<?= e(utt_url()) ?>" target="_blank" rel="noopener" data-i18n="nav.tickets">✈ Flight tickets (UTT)</a></li>
           <li><a href="<?= e(url('pilot-register.php')) ?>" data-i18n="pi.join">Join as Pilot</a></li>
           <li><a href="<?= e(url('policy.php')) ?>" data-i18n="nav.policy">Cancellation policy</a></li>
           <li><a href="<?= e(url('terms.php')) ?>">Terms</a> · <a href="<?= e(url('privacy.php')) ?>">Privacy</a></li>
@@ -88,11 +104,7 @@ function page_foot(): void {
       </div>
       <div>
         <h4 data-i18n="ft.contact">Contact</h4>
-        <ul>
-          <li>📞 <a href="tel:+<?= e(cfg('owner.phone')) ?>"><?= e(show_phone((string) cfg('owner.phone'))) ?></a></li>
-          <li>✉️ <a href="mailto:<?= e(cfg('mail.from_email')) ?>"><?= e(cfg('mail.from_email')) ?></a></li>
-          <li>📍 <span data-i18n="pl.lalpet">Lalpet</span>, Cuddalore Dt.</li>
-        </ul>
+        <?= contact_cards('list') ?>
       </div>
     </div>
     <div class="footer-bottom">
@@ -101,7 +113,7 @@ function page_foot(): void {
     </div>
   </div>
 </footer>
-<a class="wa" href="<?= e(wa_link((string) cfg('owner.phone'), 'Hi UniGo! I need help with a booking.')) ?>" target="_blank" rel="noopener" aria-label="WhatsApp">
+<a class="wa" href="<?= e(wa_link(whatsapp_number(), 'Hi UniGo! I need help with a booking.')) ?>" target="_blank" rel="noopener" aria-label="WhatsApp">
   <svg viewBox="0 0 32 32"><path d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3zm0 23.7c-2 0-4-.6-5.7-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.7 10.7 0 1 1 16 26.7zm5.9-8c-.3-.2-1.9-1-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7 0a8.8 8.8 0 0 1-4.4-3.8c-.3-.6.3-.5 1-1.7.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.9.4 3.7 3.7 0 0 0-1.1 2.7 6.4 6.4 0 0 0 1.3 3.4 14.6 14.6 0 0 0 5.6 5c2.1.9 2.9 1 4 .8a3.4 3.4 0 0 0 2.2-1.6 2.8 2.8 0 0 0 .2-1.6c0-.1-.3-.2-.6-.4z"/></svg>
 </a>
 <script src="<?= e(asset('js/i18n.js')) ?>"></script>
@@ -143,6 +155,7 @@ function admin_head(string $title): void {
       <?= $link('routes.php', 'Routes & fares') ?>
       <?= $link('coupons.php', 'Coupons') ?>
       <?= $link('feedback.php', 'Feedback') ?>
+      <?= $link('settings.php', 'Website') ?>
       <a href="<?= e(url('logout.php')) ?>">Log out</a>
     </nav>
   </div>

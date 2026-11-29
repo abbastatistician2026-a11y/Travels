@@ -20,6 +20,11 @@ function applyLang(lang = getLang()) {
     const k = el.dataset.i18n;
     el.innerHTML = lang === 'ta' && TA[k] ? TA[k] : el.dataset.en;
   });
+  // Owner-edited texts carry their Tamil in data-ta (already escaped by the server).
+  $$('[data-ta]').forEach(el => {
+    if (el.dataset.en === undefined) el.dataset.en = el.innerHTML;
+    el.innerHTML = lang === 'ta' ? el.dataset.ta : el.dataset.en;
+  });
   $$('[data-i18n-ph]').forEach(el => {
     if (el.dataset.enPh === undefined) el.dataset.enPh = el.placeholder;
     const k = el.dataset.i18nPh;

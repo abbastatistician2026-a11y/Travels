@@ -1,0 +1,132 @@
+<?php
+require dirname(__DIR__) . '/inc/bootstrap.php';
+require_role('admin');
+
+const TEXT_SETTINGS = [
+    'announcement' => ['Announcement bar (top of every page)', 'e.g. Diwali offer: ₹100 off airport drops with code DIWALI100. Leave empty to hide.', 1],
+    'hero_title'   => ['Home page headline', "2 lines: the 2nd line is shown in gold.\ne.g. Share the ride.\nArrive in comfort.", 2],
+    'hero_lead'    => ['Home page text under the headline', '', 3],
+    'footer_tag'   => ['Footer text', '', 2],
+];
+const AD_SETTINGS = [
+    'utt_url'       => ['UTT website address (all flight-ticket links)', 'https://unicorntravelandtourism.com/'],
+    'utt_ad_title'  => ['Ad title', 'Flying soon? Book your flight tickets with Unicorn Travel & Tourism'],
+    'utt_ad_text'   => ['Ad text', 'Best fares on domestic & international flights — and get a UniGo coupon for your airport drop & pickup.'],
+    'utt_ad_button' => ['Ad button', 'Book flight tickets →'],
+];
+
+if (is_post()) {
+    csrf_check();
+    $a = post('action');
+    if ($a === 'texts') {
+        foreach (TEXT_SETTINGS as $k => $_) {
+            setting_set($k . '_en', mb_substr(post($k . '_en'), 0, 500));
+            setting_set($k . '_ta', mb_substr(post($k . '_ta'), 0, 500));
+        }
+        flash('Texts saved.');
+    }
+    if ($a === 'ad') {
+        $u = post('utt_url');
+        if ($u !== '' && !filter_var($u, FILTER_VALIDATE_URL)) { flash('The UTT address must start with https://', 'err'); redirect(url('admin/settings.php#ad')); }
+        foreach (AD_SETTINGS as $k => $_) setting_set($k, mb_substr(post($k), 0, 300));
+        setting_set('utt_ad_show', post('utt_ad_show') ? '1' : '0');
+        setting_set('utt_nav', post('utt_nav') ? '1' : '0');
+        flash('Flight-ticket ad saved.');
+    }
+    if (in_array($a, ['contact_save', 'contact_add', 'contact_delete'], true)) {
+        $kind = array_key_exists(post('kind'), CONTACT_KINDS) ? post('kind') : 'phone';
+        $data = ['kind' => $kind, 'label' => mb_substr(post('label'), 0, 80), 'value' => mb_substr(post('value'), 0, 255),
+                 'sort' => (int) post('sort'), 'active' => post('active') ? 1 : 0];
+        if ($a !== 'contact_delete' && $data['value'] === '') { flash('Enter the number / link / address.', 'err'); redirect(url('admin/settings.php#contacts')); }
+        if ($a === 'contact_add') { insert('contacts', $data); flash('Contact added.'); }
+        if ($a === 'contact_save') { update('contacts', (int) post('id'), $data); flash('Contact saved.'); }
+        if ($a === 'contact_delete') { q('DELETE FROM contacts WHERE id = ?', [(int) post('id')]); flash('Contact removed.'); }
+        setting_set('contacts_managed', '1');
+    }
+    if ($a === 'contacts_import') {
+        // One click: copy the config contact details in as editable cards.
+        $i = 0;
+        foreach (contacts() as $c) insert('contacts', ['kind' => $c['kind'], 'label' => $c['label'], 'value' => $c['value'], 'sort' => ($i += 10), 'active' => 1]);
+        setting_set('contacts_managed', '1');
+        flash('Contacts copied in. Edit them below.');
+    }
+    settings_all(true);
+    redirect(url('admin/settings.php#' . (str_starts_with($a, 'contact') ? 'contacts' : ($a === 'ad' ? 'ad' : 'texts'))));
+}
+
+$list = rows('SELECT * FROM contacts ORDER BY sort, id');
+$managed = setting('contacts_managed') === '1';
+admin_head('Website');
+?>
+<h1>Website settings</h1>
+<p class="small" style="margin-bottom:16px">Change what customers see — no coding needed. Changes are live immediately. <a href="<?= e(url('')) ?>" target="_blank">Open the website ↗</a></p>
+
+<!-- Contacts -->
+<div class="panel" id="contacts">
+  <h3>Contact cards &amp; social media</h3>
+  <p class="small" style="margin-bottom:12px">Shown in the <b>Contact</b> section of the home page and in the footer. The first <b>WhatsApp</b> card is also used for the green WhatsApp button. Untick <b>Show</b> to hide a card without deleting it. Lower <b>Order</b> numbers come first.</p>
+  <?php if (!$managed): ?>
+    <form method="post" class="alert alert-info" style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap">
+      <?= csrf_field() ?><input type="hidden" name="action" value="contacts_import">
+      <span>The site currently shows the phone and email from the config file.</span>
+      <button class="btn btn-navy btn-sm">Copy them here to edit</button>
+    </form>
+  <?php endif; ?>
+  <?php foreach ($list as $c): ?>
+    <form method="post" id="c<?= (int) $c['id'] ?>"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $c['id'] ?>"></form>
+  <?php endforeach; ?>
+  <form method="post" id="cnew"><?= csrf_field() ?><input type="hidden" name="action" value="contact_add"></form>
+  <div class="tbl-wrap"><table class="tbl">
+    <tr><th>Type</th><th>Title on card</th><th>Number / link / address</th><th>Order</th><th>Show</th><th></th></tr>
+    <?php foreach ($list as $c): $f = 'c' . (int) $c['id']; ?>
+      <tr>
+        <td><select form="<?= $f ?>" name="kind"><?php foreach (CONTACT_KINDS as $k => $l) echo '<option value="' . $k . '"' . ($k === $c['kind'] ? ' selected' : '') . '>' . e($l) . '</option>'; ?></select></td>
+        <td><input form="<?= $f ?>" name="label" value="<?= e($c['label']) ?>" placeholder="e.g. Bookings"></td>
+        <td><input form="<?= $f ?>" name="value" value="<?= e($c['value']) ?>" style="max-width:none;width:100%"></td>
+        <td><input form="<?= $f ?>" name="sort" type="number" value="<?= (int) $c['sort'] ?>" style="width:70px"></td>
+        <td><input form="<?= $f ?>" type="checkbox" name="active" value="1" <?= $c['active'] ? 'checked' : '' ?>></td>
+        <td style="white-space:nowrap"><button form="<?= $f ?>" name="action" value="contact_save" class="btn btn-navy btn-sm">Save</button>
+          <button form="<?= $f ?>" name="action" value="contact_delete" class="btn btn-ghost btn-sm" onclick="return confirm('Remove this contact card?')">✕</button></td>
+      </tr>
+    <?php endforeach; ?>
+    <tr>
+      <td><select form="cnew" name="kind"><?php foreach (CONTACT_KINDS as $k => $l) echo '<option value="' . $k . '">' . e($l) . '</option>'; ?></select></td>
+      <td><input form="cnew" name="label" placeholder="e.g. Instagram"></td>
+      <td><input form="cnew" name="value" placeholder="number, @handle, link or address" style="max-width:none;width:100%"></td>
+      <td><input form="cnew" name="sort" type="number" value="<?= (count($list) + 1) * 10 ?>" style="width:70px"></td>
+      <td><input form="cnew" type="checkbox" name="active" value="1" checked></td>
+      <td><button form="cnew" class="btn btn-gold btn-sm">+ Add</button></td>
+    </tr>
+  </table></div>
+  <p class="small" style="margin-top:8px">Examples — WhatsApp / Phone: <code>9876543210</code> · Email: <code>bookings@…</code> · Instagram: <code>@unigo</code> or full link · Facebook / YouTube: page link · Address: <code>Main Road, Lalpet</code> (opens Google Maps) or a Google Maps link.</p>
+  <div style="margin-top:14px"><strong class="small">Preview</strong><?= contact_cards('cards') ?></div>
+</div>
+
+<!-- Texts -->
+<form method="post" class="panel" id="texts">
+  <?= csrf_field() ?><input type="hidden" name="action" value="texts">
+  <h3>Texts</h3>
+  <p class="small" style="margin-bottom:12px">Leave a box empty to use the built-in text (which already has a Tamil version). If you write your own English text, also write the Tamil version, otherwise the English is shown in both languages.</p>
+  <?php foreach (TEXT_SETTINGS as $k => [$label, $hint, $rowsN]): ?>
+    <div class="row">
+      <div class="field"><label><?= e($label) ?> — English</label><textarea name="<?= $k ?>_en" rows="<?= $rowsN ?>" placeholder="<?= e($hint) ?>"><?= e(setting($k . '_en')) ?></textarea></div>
+      <div class="field"><label>தமிழ்</label><textarea name="<?= $k ?>_ta" rows="<?= $rowsN ?>"><?= e(setting($k . '_ta')) ?></textarea></div>
+    </div>
+  <?php endforeach; ?>
+  <button class="btn btn-gold">Save texts</button>
+</form>
+
+<!-- UTT ad -->
+<form method="post" class="panel" id="ad">
+  <?= csrf_field() ?><input type="hidden" name="action" value="ad">
+  <h3>✈ Flight-ticket ad (Unicorn Travel &amp; Tourism)</h3>
+  <p class="small" style="margin-bottom:12px">Shown below the home page banner and on booking pages; clicking it opens the UTT website.</p>
+  <label class="check"><input type="checkbox" name="utt_ad_show" value="1" <?= setting('utt_ad_show', '1') === '1' ? 'checked' : '' ?>><span>Show the ad</span></label>
+  <label class="check"><input type="checkbox" name="utt_nav" value="1" <?= setting('utt_nav', '1') === '1' ? 'checked' : '' ?>><span>Show “✈ Flight tickets” in the menu</span></label>
+  <?php foreach (AD_SETTINGS as $k => [$label, $def]): ?>
+    <div class="field"><label><?= e($label) ?></label><input name="<?= $k ?>" value="<?= e(setting($k)) ?>" placeholder="<?= e($def) ?>"></div>
+  <?php endforeach; ?>
+  <button class="btn btn-gold">Save ad</button>
+  <div style="margin-top:16px"><strong class="small">Preview</strong><?= utt_ad('strip') ?: '<p class="small">(hidden)</p>' ?></div>
+</form>
+<?php admin_foot();

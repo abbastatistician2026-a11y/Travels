@@ -7,8 +7,8 @@ $v = [
     'type' => get('type', 'shared'), 'from' => get('from'), 'to' => get('to'),
     'dir' => get('dir', 'drop'), 'airport' => get('airport', 'MAA'), 'town' => get('town'),
     'pkg' => get('pkg'), 'date' => get('date', date('Y-m-d', strtotime('+1 day'))), 'time' => '06:00',
-    'seats' => (int) get('seats', '1'), 'address' => '', 'flight_no' => '', 'flight_date' => '', 'flight_time' => '',
-    'price_choice' => 'request', 'offer' => '', 'extra' => '', 'coupon' => get('coupon'), 'utt_ref' => '',
+    'seats' => (int) get('seats', '1'), 'address' => '', 'flight_no' => '', 'flight_date' => valid_date(get('flight_date')) ? get('flight_date') : '', 'flight_time' => '',
+    'price_choice' => 'request', 'offer' => '', 'extra' => '', 'coupon' => get('coupon'), 'utt_ref' => mb_substr(get('utt_ref'), 0, 30),
     'name' => $me['name'] ?? '', 'phone' => $me ? substr($me['phone'], 2) : '', 'email' => $me['email'] ?? '', 'notes' => '',
 ];
 if (!array_key_exists($v['type'], TRIP_TYPES)) $v['type'] = 'shared';

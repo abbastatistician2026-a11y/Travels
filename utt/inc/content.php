@@ -1,0 +1,179 @@
+<?php
+/*
+ * Website content: default texts (editable in Admin → Website), packages / visa / Umrah items,
+ * enquiries and uploads.
+ */
+
+/** Every editable text with its default. Admin shows the default as a placeholder. */
+const UTT_DEFAULTS = [
+    // Top & SEO
+    'announcement'     => '',
+    'seo_title'        => 'Unicorn Travel & Tourism | Global Holidays, Flights & Bespoke Journeys',
+    'seo_description'  => 'Unicorn Travel & Tourism - international holidays, flights, IRCTC train ticketing, Schengen/GCC visas and personalised Umrah journeys, in partnership with Israh Holidays, Muscat.',
+    'topbar_label'     => 'Global Holiday Concierge',
+    'partner_short'    => 'Partner: Israh Holidays (Muscat, Oman)',
+    'show_currency'    => '1',
+    // Hero
+    'hero_badge'       => 'Global Holiday Concierge • In Collaboration with Israh Holidays Muscat',
+    'hero_title'       => 'Your Journey Begins with',
+    'hero_highlight'   => 'Unicorn Travel & Tourism',
+    'hero_text'        => 'Personalized guidance and complete coordination for international holidays, bespoke family vacations, competitive flight bookings, express visa approvals, and revered Umrah journeys.',
+    // Partner strip
+    'partner_show'     => '1',
+    'partner_label'    => 'International Partnership',
+    'partner_title'    => 'Unicorn Travel & Tourism • Israh Holidays (Muscat, Oman)',
+    'partner_text'     => 'Combining domestic care with international on-ground coordination across the GCC, exclusive desert expeditions, transfers, and tourist visa assistance.',
+    'partner_button'   => 'Explore Oman Tours',
+    // UniGo ad
+    'unigo_show'       => '1',
+    'unigo_url'        => 'https://unigo.unicorntravelandtourism.com/',
+    'unigo_title'      => 'Airport taxi? Ride with UniGo',
+    'unigo_text'       => 'Shared & private taxis from Lalpet, Chidambaram, Kattumannarkoil and nearby towns to Chennai, Trichy and other airports — verified Pilots, fixed fares, doorstep pickup. Booked your flight with us? Ask for your UniGo coupon!',
+    'unigo_button'     => 'Book a UniGo taxi',
+    // Reel
+    'reel_show'        => '1',
+    'reel_title'       => 'Watch Our Travel Experience Reel',
+    'video_url'        => 'video.mp4',
+    'video_poster'     => 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&fit=crop&w=800&q=80',
+    // Sections
+    'packages_eyebrow' => 'Handcrafted Journeys',
+    'packages_title'   => 'Curated Tour Destinations',
+    'packages_text'    => 'Personalized holiday plans, verified hotel stays, airport transfers, and private sightseeing arranged around your schedule and budget.',
+    'visa_eyebrow'     => 'Hassle-Free Approvals',
+    'visa_title'       => 'Visa Application & Documentation Desk',
+    'visa_text'        => 'From e-visas to complex embassy appointments, our specialists vet every file to ensure smooth approvals.',
+    'umrah_show'       => '1',
+    'umrah_badge'      => 'Revered Pilgrimage Care',
+    'umrah_title'      => 'Sacred Umrah Journeys Planned With Reverence & Care',
+    'umrah_text'       => "Every pilgrim's journey deserves thoughtful organization. We coordinate authorized Umrah visas, near-Haram hotels in Makkah and Madinah, direct flights, guided Ziyarah, and wholesome catering for families and senior citizens.",
+    'umrah_points'     => "Authorized Umrah E-Visa and Health Insurance Coverage\nHotels within short walking distance of Masjid al-Haram & Nabawi\nDepartures from Chennai, Trichy, Bengaluru or Muscat\nZamzam water supply & guided historical Ziyarah",
+    'about_eyebrow'    => 'Our Heritage & Vision',
+    'about_title'      => 'Your Journey Begins with Unicorn Travel & Tourism',
+    'about_text'       => "Unicorn Travel & Tourism helps you plan holidays with personal attention and clear guidance. From international getaways and family vacations to flight bookings and visa assistance, we bring your travel plans together around your interests, schedule, and budget.\nWe offer customised holiday packages, hotel reservations, airport transfers, sightseeing arrangements, and visa application assistance for destinations including the Schengen countries, Singapore, Malaysia, UAE, and Oman.",
+    'about_partner'    => 'Working alongside Israh Holidays in Muscat, Oman, we combine attentive personalized service with international travel coordination to support you from your first enquiry through your entire journey.',
+    'about_quote'      => 'We believe memorable holidays begin with thoughtful planning, transparent communication, and genuine care for every traveller. Explore the world with us—make your next journey unforgettable.',
+    'about_image'      => 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&fit=crop&w=800&q=80',
+    'contact_title'    => 'Request A Callback Or Speak With Us',
+    'contact_text'     => 'Submit your contact details below. Our team receives your inquiry instantly by email and connects with you right away.',
+    'office_address'   => "Unicorn Travel & Tourism\nMain Road, Lalpet – 608301,\nCuddalore District, Tamil Nadu, India.",
+    'partner_office'   => "Israh Holidays\nMuscat, Sultanate of Oman.",
+    'footer_text'      => 'Delivering thoughtful planning, transparent communication, and personalized care for every traveller. Working alongside Israh Holidays in Muscat, Oman to curate remarkable holidays across the globe.',
+    // Inboxes
+    'holidays_email'   => 'Holidays@unicorntravelandtourism.com',
+    'visa_email'       => 'Visas@unicorntravelandtourism.com',
+    'logo'             => 'assets/img/utt-emblem.webp',
+];
+
+function st(string $key): string { return setting($key, UTT_DEFAULTS[$key] ?? ''); }
+function on(string $key): bool { return st($key) === '1'; }
+/** Escaped text with line breaks. */
+function stx(string $key): string { return nl2br(e(st($key)), false); }
+function lines(string $key): array { return array_values(array_filter(array_map('trim', preg_split('/\R/', st($key))))); }
+/** Uploaded/relative paths become site URLs; full URLs stay as they are. */
+function media(string $src): string { return preg_match('#^https?://#', $src) ? $src : url($src); }
+
+/* ---------------- Packages / visa / Umrah ---------------- */
+
+const ITEM_SECTIONS = ['package' => 'Holiday packages', 'visa' => 'Visa cards', 'umrah' => 'Umrah packages'];
+
+function items(string $section): array {
+    return rows('SELECT * FROM utt_items WHERE section = ? AND active = 1 ORDER BY sort, id', [$section]);
+}
+function slug(string $s): string { return trim(preg_replace('/[^a-z0-9]+/', '-', strtolower($s)), '-') ?: 'other'; }
+function inr(?int $n): string {
+    if ($n === null) return '';
+    // Indian grouping: 1,48,000
+    $s = (string) $n; $last3 = substr($s, -3); $rest = substr($s, 0, -3);
+    if ($rest !== '') $last3 = ',' . $last3;
+    return '₹' . preg_replace('/\B(?=(\d{2})+(?!\d))/', ',', $rest) . $last3;
+}
+
+/* ---------------- Enquiries ---------------- */
+
+const ENQ_SERVICES = [
+    'flight' => 'Flight tickets', 'packages' => 'Holiday / tour', 'visa' => 'Visa assistance', 'train' => 'Train tickets',
+    'bus' => 'Bus tickets', 'umrah' => 'Umrah', 'callback' => 'Callback / general',
+];
+const ENQ_STATUSES = ['new' => 'New', 'contacted' => 'Contacted', 'quoted' => 'Quote sent', 'booked' => 'Booked', 'closed' => 'Closed'];
+
+function enquiry_inbox(string $service): string {
+    return $service === 'visa' ? st('visa_email') : st('holidays_email');
+}
+
+/** Save an enquiry, email the team and (if given) the customer. Returns the saved row. */
+function enquiry_create(array $d): array {
+    do { $ref = 'UT-' . rand_code(6); } while (val('SELECT 1 FROM utt_enquiries WHERE ref = ?', [$ref]));
+    $id = insert('utt_enquiries', [
+        'ref' => $ref, 'service' => $d['service'], 'title' => mb_substr($d['title'], 0, 200),
+        'details' => json_encode($d['details'], JSON_UNESCAPED_UNICODE), 'travel_date' => $d['travel_date'] ?: null,
+        'name' => $d['name'], 'phone' => $d['phone'], 'email' => $d['email'], 'message' => $d['message'],
+        'status' => 'new', 'notes' => '', 'created_at' => now(), 'updated_at' => now(),
+    ]);
+    $enq = row('SELECT * FROM utt_enquiries WHERE id = ?', [$id]);
+
+    $rows = ['Reference' => $ref, 'Service' => ENQ_SERVICES[$d['service']] ?? $d['service'], 'Request' => $d['title']]
+        + $d['details']
+        + ['Name' => $d['name'], 'Phone / WhatsApp' => show_phone($d['phone']), 'Email' => $d['email'] ?: '—', 'Message' => $d['message'] ?: '—'];
+    $admin = url('admin/enquiry.php?id=' . $id);
+    $html = email_layout('New enquiry ' . $ref, email_table($rows)
+        . '<p style="margin-top:16px"><a href="' . e(wa_link($d['phone'], "Hello {$d['name']}, this is Unicorn Travel & Tourism about your enquiry $ref.")) . '" style="background:#25D366;color:#fff;padding:10px 16px;border-radius:999px;text-decoration:none;font-weight:bold">WhatsApp customer</a> '
+        . '<a href="' . e($admin) . '" style="background:#f77f00;color:#fff;padding:10px 16px;border-radius:999px;text-decoration:none;font-weight:bold;margin-left:6px">Open in admin</a></p>');
+    [$ok] = send_email(enquiry_inbox($d['service']), "[Website] {$d['title']} — {$d['name']} ($ref)", $html);
+    update('utt_enquiries', $id, ['email_status' => $ok ? 'sent' : 'failed']);
+
+    if ($d['email'] !== '') {
+        send_email($d['email'], "We received your enquiry ($ref) — Unicorn Travel & Tourism", email_layout('Thank you, ' . $d['name'] . '!',
+            '<p>We have received your enquiry <b>' . e($ref) . '</b> for <b>' . e($d['title']) . '</b>. Our travel team will call or WhatsApp you shortly with options and fares.</p>'
+            . email_table($rows) . '<p>Questions? Reply to this email or WhatsApp us on ' . e(show_phone(whatsapp_number())) . '.</p>'));
+    }
+    return $enq;
+}
+
+/** Link to book a UniGo airport taxi for this enquiry (flight date + reference pre-filled). */
+function unigo_link(?array $enq = null): string {
+    $base = rtrim(st('unigo_url'), '/') . '/';
+    if (!$enq) return $base;
+    $q = ['type' => 'airport', 'utt_ref' => $enq['ref']];
+    if ($enq['travel_date']) { $q['date'] = $enq['travel_date']; $q['flight_date'] = $enq['travel_date']; }
+    return $base . 'book.php?' . http_build_query($q);
+}
+
+/* ---------------- Uploads (admin only) ---------------- */
+
+/** Validate and store an uploaded image or video. Returns the relative path, or throws a message. */
+function save_upload(string $field, string $kind): ?string {
+    $f = $_FILES[$field] ?? null;
+    if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) return null;
+    if ($f['error'] !== UPLOAD_ERR_OK) throw new UnexpectedValueException('Upload failed (file too big for the server?). For large videos use Hostinger File Manager.');
+    $max = (int) cfg('max_upload_mb', 8) * 1024 * 1024;
+    if ($f['size'] > $max) throw new UnexpectedValueException('File is larger than ' . cfg('max_upload_mb', 8) . ' MB.');
+    $mime = (new finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name']);
+    $allowed = $kind === 'video'
+        ? ['video/mp4' => 'mp4', 'video/webm' => 'webm']
+        : ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+    if (!isset($allowed[$mime])) throw new UnexpectedValueException('Please upload ' . ($kind === 'video' ? 'an MP4 video' : 'a JPG, PNG or WEBP image') . '.');
+    $name = 'uploads/' . date('Ymd') . '-' . rand_token(6) . '.' . $allowed[$mime];
+    if (!move_uploaded_file($f['tmp_name'], ROOT . '/' . $name)) throw new UnexpectedValueException('Could not save the file.');
+    return $name;
+}
+
+/* ---------------- Font Awesome icons for contact cards ---------------- */
+function fa_contact(string $kind): string {
+    return [
+        'whatsapp' => 'fa-brands fa-whatsapp', 'phone' => 'fa-solid fa-phone', 'email' => 'fa-solid fa-envelope',
+        'instagram' => 'fa-brands fa-instagram', 'facebook' => 'fa-brands fa-facebook-f', 'youtube' => 'fa-brands fa-youtube',
+        'x' => 'fa-brands fa-x-twitter', 'linkedin' => 'fa-brands fa-linkedin-in', 'location' => 'fa-solid fa-location-dot',
+        'website' => 'fa-solid fa-globe',
+    ][$kind] ?? 'fa-solid fa-link';
+}
+function fa_color(string $kind): string {
+    return [
+        'whatsapp' => 'bg-emerald-500/15 text-emerald-500', 'phone' => 'bg-brand-royal/15 text-brand-cyan',
+        'email' => 'bg-amber-500/15 text-brand-sunset', 'instagram' => 'bg-pink-500/15 text-pink-500',
+        'facebook' => 'bg-blue-600/15 text-blue-600', 'youtube' => 'bg-red-500/15 text-red-500', 'x' => 'bg-slate-500/15 text-slate-500',
+        'linkedin' => 'bg-sky-600/15 text-sky-600', 'location' => 'bg-brand-royal/15 text-brand-cyan', 'website' => 'bg-slate-500/15 text-slate-500',
+    ][$kind] ?? 'bg-slate-500/15 text-slate-500';
+}
+function contacts_of(string ...$kinds): array {
+    return array_values(array_filter(contacts(), fn($c) => in_array($c['kind'], $kinds, true)));
+}
