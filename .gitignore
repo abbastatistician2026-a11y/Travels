@@ -1,0 +1,4 @@
+inc/config.php
+storage/*
+!storage/.htaccess
+!storage/.gitkeep

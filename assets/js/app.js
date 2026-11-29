@@ -1,239 +1,237 @@
-/* UniGo — site behaviour (no framework, no build step). */
-const CONFIG = {
-  // TODO: replace with the real business WhatsApp number (country code, no +).
-  whatsapp: "919999999999",
-  demoOtp: "1234",
-  // Sample per-seat fares (₹). Replace with real pricing before launch.
-  fares: {
-    "lalpet|chennai": 899, "lalpet|maa": 949,
-    "chidambaram|chennai": 849, "chidambaram|maa": 899, "chidambaram|pondy": 349,
-    "kattumannarkoil|chennai": 949, "kattumannarkoil|maa": 999, "kattumannarkoil|trz": 799,
-    "sethiathope|chennai": 899, "bhuvanagiri|chennai": 879, "srimushnam|chennai": 949
-  },
-  seatsPerCab: 4
-};
-
-/* ---------- Language ---------- */
-const LANG_KEY = "unigo.lang";
-function t(key, fallback) {
-  return getLang() === "ta" && window.TA && TA[key] ? TA[key] : fallback;
-}
-function getLang() { return localStorage.getItem(LANG_KEY) || "en"; }
-function applyLang(lang = getLang()) {
-  localStorage.setItem(LANG_KEY, lang);
-  document.documentElement.lang = lang;
-  document.body.classList.toggle("ta", lang === "ta");
-  document.querySelectorAll("[data-i18n]").forEach(el => {
-    if (el.dataset.en === undefined) el.dataset.en = el.innerHTML;
-    const k = el.dataset.i18n;
-    el.innerHTML = lang === "ta" && TA[k] ? TA[k] : el.dataset.en;
-  });
-  document.querySelectorAll("[data-i18n-ph]").forEach(el => {
-    if (el.dataset.enPh === undefined) el.dataset.enPh = el.placeholder;
-    const k = el.dataset.i18nPh;
-    el.placeholder = lang === "ta" && TA[k] ? TA[k] : el.dataset.enPh;
-  });
-  document.querySelectorAll(".lang-toggle button").forEach(b =>
-    b.classList.toggle("active", b.dataset.lang === lang));
-  document.dispatchEvent(new CustomEvent("langchange"));
-}
-
-/* ---------- Helpers ---------- */
+/* UniGo — browser behaviour. Pages work without JS; this adds convenience. */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-function openWhatsApp(text) {
-  window.open(`https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(text)}`, "_blank", "noopener");
-}
-function placeName(code) {
-  const opt = document.querySelector(`option[value="${code}"]`);
-  return opt ? opt.dataset.en || opt.textContent : code;
+const BASE = (document.querySelector('link[rel=icon]')?.href || location.origin + '/favicon.svg').replace(/favicon\.svg.*$/, '');
+const CSRF = document.querySelector('meta[name=csrf]')?.content || '';
+const rupee = n => n == null || isNaN(n) ? '—' : '₹' + Math.round(n).toLocaleString('en-IN');
+
+/* ---------- Language (English in HTML, Tamil in i18n.js) ---------- */
+const LANG_KEY = 'unigo.lang';
+const getLang = () => localStorage.getItem(LANG_KEY) || 'en';
+const TAMIL = () => (window.TA || {});
+function t(key, fallback) { return getLang() === 'ta' && TAMIL()[key] ? TAMIL()[key] : fallback; }
+function applyLang(lang = getLang()) {
+  if (!window.TA) return;
+  localStorage.setItem(LANG_KEY, lang);
+  document.documentElement.lang = lang;
+  document.body.classList.toggle('ta', lang === 'ta');
+  $$('[data-i18n]').forEach(el => {
+    if (el.dataset.en === undefined) el.dataset.en = el.innerHTML;
+    const k = el.dataset.i18n;
+    el.innerHTML = lang === 'ta' && TA[k] ? TA[k] : el.dataset.en;
+  });
+  $$('[data-i18n-ph]').forEach(el => {
+    if (el.dataset.enPh === undefined) el.dataset.enPh = el.placeholder;
+    const k = el.dataset.i18nPh;
+    el.placeholder = lang === 'ta' && TA[k] ? TA[k] : el.dataset.enPh;
+  });
+  $$('.lang-toggle button').forEach(b => b.classList.toggle('active', b.dataset.lang === lang));
+  document.dispatchEvent(new CustomEvent('langchange'));
 }
 
-/* ---------- Header ---------- */
 function initHeader() {
-  $$(".lang-toggle button").forEach(b => b.addEventListener("click", () => applyLang(b.dataset.lang)));
-  const btn = $(".menu-btn"), nav = $(".nav");
-  if (btn && nav) {
-    btn.addEventListener("click", () => nav.classList.toggle("open"));
-    $$("a", nav).forEach(a => a.addEventListener("click", () => nav.classList.remove("open")));
-  }
+  $$('.lang-toggle button').forEach(b => b.addEventListener('click', () => applyLang(b.dataset.lang)));
+  const btn = $('.menu-btn'), nav = $('.nav');
+  if (btn && nav) btn.addEventListener('click', () => nav.classList.toggle('open'));
 }
 
-/* ---------- Booking widget ---------- */
-function initBooking() {
-  const form = $("#bookForm");
-  if (!form) return;
-  let mode = "shared";
-  const from = $("#from"), to = $("#to"), seats = $("#seats"), date = $("#date");
-  const fareEl = $("#fare"), fareLabel = $("#fareLabel"), seatField = $("#seatField");
+/* Show the blocks for a mode; disable inputs in hidden blocks so they are not submitted. */
+function showMode(root, mode) {
+  $$('[data-show]', root).forEach(el => {
+    const on = el.dataset.show.split(' ').includes(mode);
+    el.classList.toggle('hidden', !on);
+    $$('input,select,textarea', el).forEach(i => { if (!i.closest('[data-show]') || i.closest('[data-show]') === el) i.disabled = !on; });
+  });
+  $$('[data-hide]', root).forEach(el => el.classList.toggle('hidden', el.dataset.hide.split(' ').includes(mode)));
+}
 
-  date.min = new Date().toISOString().slice(0, 10);
-  date.value = date.min;
+async function fetchFare(from, to, type) {
+  if (!from || !to) return null;
+  try {
+    const r = await fetch(`${BASE}api/fare.php?` + new URLSearchParams({ from, to, type }));
+    return await r.json();
+  } catch { return null; }
+}
+const debounce = (fn, ms = 300) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 
-  function update() {
-    const base = CONFIG.fares[`${from.value}|${to.value}`] || CONFIG.fares[`${to.value}|${from.value}`];
-    const isFull = mode === "full";
-    seatField.classList.toggle("hidden", isFull);
-    fareLabel.dataset.i18n = isFull ? "bk.percab" : "bk.perseat";
-    fareLabel.dataset.en = isFull ? "for full cab" : "per seat";
-    fareLabel.innerHTML = t(fareLabel.dataset.i18n, fareLabel.dataset.en);
-    if (!base) { fareEl.textContent = "—"; return; }
-    const total = isFull ? base * CONFIG.seatsPerCab : base * Number(seats.value);
-    fareEl.textContent = "₹" + total.toLocaleString("en-IN");
-  }
-
-  $$(".tabs button", form).forEach(b => b.addEventListener("click", () => {
-    $$(".tabs button", form).forEach(x => x.classList.remove("active"));
-    b.classList.add("active");
-    mode = b.dataset.mode;
-    if (mode === "airport" && !["maa", "trz"].includes(to.value)) to.value = "maa";
-    update();
-  }));
-  $("#swapBtn").addEventListener("click", () => {
-    const f = from.value;
-    // only swap when both values exist in the other list
-    if ([...to.options].some(o => o.value === f) && [...from.options].some(o => o.value === to.value)) {
-      from.value = to.value; to.value = f; update();
+/* ---------- Home quick form ---------- */
+function initQuick() {
+  const f = $('#quickForm');
+  if (!f) return;
+  let mode = 'shared';
+  const update = debounce(async () => {
+    let from = $('#qFrom').value, to = $('#qTo').value;
+    if (mode === 'airport') {
+      const place = $('#qAirport').selectedOptions[0].dataset.place, town = $('#qTown').value;
+      [from, to] = $('input[name=dir]:checked', f).value === 'drop' ? [town, place] : [place, town];
     }
+    const d = await fetchFare(from, to, mode === 'airport' ? 'airport' : mode);
+    const seats = mode === 'full' ? 1 : +$('#qSeats').value;
+    $('#qFare').textContent = d && d.fixed ? rupee(d.unit * seats) : t('bk.onRequest', 'On request / your offer');
   });
-  [from, to, seats].forEach(el => el.addEventListener("change", update));
-  document.addEventListener("langchange", update);
-
-  form.addEventListener("submit", e => {
-    e.preventDefault();
-    const label = { shared: "Shared seat", airport: "Airport transfer", full: "Full cab" }[mode];
-    const msg = `Hi UniGo! I'd like to book:\n• Type: ${label}\n• From: ${placeName(from.value)}\n• To: ${placeName(to.value)}\n• Date: ${date.value}\n• Time: ${$("#time").selectedOptions[0].dataset.en || $("#time").value}` +
-      (mode !== "full" ? `\n• Seats: ${seats.value}` : "") + `\n• Estimated fare: ${fareEl.textContent}`;
-    openWhatsApp(msg);
-  });
-  update();
-}
-
-/* Package / misc WhatsApp buttons */
-function initWaButtons() {
-  $$("[data-wa]").forEach(b => b.addEventListener("click", e => {
-    e.preventDefault();
-    openWhatsApp(b.dataset.wa);
+  $$('.tabs button', f).forEach(b => b.addEventListener('click', () => {
+    $$('.tabs button', f).forEach(x => x.classList.toggle('active', x === b));
+    mode = b.dataset.mode; $('#qType').value = mode; showMode(f, mode); update();
   }));
+  $('#swapBtn').addEventListener('click', () => { const a = $('#qFrom'), b = $('#qTo'); [a.value, b.value] = [b.value, a.value]; update(); });
+  f.addEventListener('input', update); f.addEventListener('change', update);
+  document.addEventListener('langchange', update);
+  showMode(f, mode); update();
 }
 
-/* ---------- Login (customer / pilot) ---------- */
-function initAuth() {
-  const box = $("#authBox");
-  if (!box) return;
-  let role = new URLSearchParams(location.search).get("role") === "pilot" ? "pilot" : "customer";
-  const phone = $("#phone"), stepPhone = $("#stepPhone"), stepOtp = $("#stepOtp");
-  const err = $("#authErr"), otpInputs = $$(".otp input");
+/* ---------- Full booking form ---------- */
+function initBook() {
+  const f = $('#bookForm');
+  if (!f) return;
+  let mode = $('#bType').value, fare = null, coupon = null;
+  const dir = () => ($('input[name=dir]:checked', f) || {}).value || 'drop';
 
-  function setRole(r) {
-    role = r;
-    $$(".role-switch button").forEach(b => b.classList.toggle("active", b.dataset.role === r));
-    $$("[data-for]").forEach(el => el.classList.toggle("hidden", el.dataset.for !== r));
+  function setMode(m) {
+    mode = m; $('#bType').value = m;
+    $$('.type-pick button', f).forEach(b => b.classList.toggle('active', b.dataset.mode === m));
+    showMode(f, m); setDir(); refresh();
   }
-  $$(".role-switch button").forEach(b => b.addEventListener("click", () => setRole(b.dataset.role)));
-  setRole(role);
+  function setDir() { $$('[data-show-dir]', f).forEach(el => el.classList.toggle('hidden', el.dataset.showDir !== dir())); }
 
-  function showErr(key, en) { err.textContent = t(key, en); err.classList.remove("hidden"); }
-
-  $("#sendOtp").addEventListener("click", () => {
-    err.classList.add("hidden");
-    const n = phone.value.replace(/\D/g, "");
-    if (!/^[6-9]\d{9}$/.test(n)) return showErr("au.badPhone", "Enter a valid 10-digit mobile number");
-    // TODO: call your OTP API here (e.g. Firebase Auth / MSG91).
-    $("#otpPhone").textContent = "+91 " + n.replace(/(\d{5})(\d{5})/, "$1 $2");
-    stepPhone.classList.add("hidden");
-    stepOtp.classList.remove("hidden");
-    otpInputs[0].focus();
-  });
-
-  otpInputs.forEach((inp, i) => {
-    inp.addEventListener("input", () => {
-      inp.value = inp.value.replace(/\D/g, "").slice(0, 1);
-      if (inp.value && otpInputs[i + 1]) otpInputs[i + 1].focus();
-    });
-    inp.addEventListener("keydown", e => {
-      if (e.key === "Backspace" && !inp.value && otpInputs[i - 1]) otpInputs[i - 1].focus();
-    });
-  });
-
-  $("#changeNum").addEventListener("click", () => {
-    stepOtp.classList.add("hidden"); stepPhone.classList.remove("hidden");
-    otpInputs.forEach(i => (i.value = ""));
-  });
-
-  $("#resendOtp").addEventListener("click", () => {
-    // TODO: re-trigger your OTP API here.
-    otpInputs.forEach(i => (i.value = ""));
-    otpInputs[0].focus();
-  });
-
-  $("#verifyOtp").addEventListener("click", () => {
-    err.classList.add("hidden");
-    const code = otpInputs.map(i => i.value).join("");
-    // TODO: verify with your backend instead of the demo code.
-    if (code !== CONFIG.demoOtp) return showErr("au.badOtp", "Incorrect OTP. Please try again.");
-    localStorage.setItem("unigo.session", JSON.stringify({ role, phone: phone.value.replace(/\D/g, "") }));
-    location.href = "dashboard.html";
-  });
-}
-
-/* ---------- Pilot registration ---------- */
-function initPilotRegister() {
-  const form = $("#pilotForm");
-  if (!form) return;
-  form.addEventListener("submit", e => {
-    e.preventDefault();
-    const d = Object.fromEntries(new FormData(form));
-    // TODO: POST to your backend. For now the application is sent on WhatsApp.
-    const msg = `New Pilot application\n• Name: ${d.name}\n• Mobile: ${d.phone}\n• Town: ${d.town}\n• Vehicle: ${d.vehicle}\n• Vehicle no: ${d.vno}\n• Licence no: ${d.dl}\n• Experience: ${d.exp} yrs`;
-    form.classList.add("hidden");
-    $("#pilotThanks").classList.remove("hidden");
-    openWhatsApp(msg);
-  });
-}
-
-/* ---------- Dashboard ---------- */
-function initDashboard() {
-  const root = $("#dash");
-  if (!root) return;
-  const s = JSON.parse(localStorage.getItem("unigo.session") || "null");
-  if (!s) { location.href = "login.html"; return; }
-  const pilot = s.role === "pilot";
-  root.classList.add(pilot ? "is-pilot" : "is-customer");
-  $$("[data-role]").forEach(el => el.classList.toggle("hidden", el.dataset.role !== s.role));
-  $("#dashPhone").textContent = "+91 " + s.phone;
-
-  const sw = $("#onlineSwitch");
-  if (sw) {
-    const label = $("#onlineLabel");
-    const render = () => {
-      const on = localStorage.getItem("unigo.online") === "1";
-      sw.classList.toggle("on", on);
-      label.dataset.i18n = on ? "db.online" : "db.offline";
-      label.dataset.en = on ? "You are online" : "You are offline";
-      label.innerHTML = t(label.dataset.i18n, label.dataset.en);
-    };
-    sw.addEventListener("click", () => {
-      localStorage.setItem("unigo.online", localStorage.getItem("unigo.online") === "1" ? "0" : "1");
-      render();
-    });
-    document.addEventListener("langchange", render);
-    render();
+  // Suggest the pickup time from the flight: drop = 5h before departure, pickup = arrival time.
+  function suggestPickup() {
+    if (mode !== 'airport') return;
+    const fd = $('#flight_date').value, ft = $('#flight_time').value;
+    if (!fd || !ft) return;
+    const d = new Date(`${fd}T${ft}:00`);
+    if (dir() === 'drop') d.setHours(d.getHours() - 5);
+    const pad = n => String(n).padStart(2, '0');
+    $('#date').value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    $('#time').value = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
-  $("#logout").addEventListener("click", () => {
-    localStorage.removeItem("unigo.session");
-    location.href = "index.html";
+
+  function places() {
+    if (mode === 'airport') {
+      const place = $('#airport').selectedOptions[0].dataset.place, town = $('#town').value.trim();
+      return dir() === 'drop' ? [town, place] : [place, town];
+    }
+    if (mode === 'tour') return [$('#tourFrom').value.trim(), $('#pkg').value];
+    return [$('#from').value.trim(), $('#to').value.trim()];
+  }
+
+  const refresh = debounce(async () => {
+    const [from, to] = places();
+    $('#sumRoute').textContent = from && to ? `${from} → ${to}` : '—';
+    fare = f.dataset.rideFare ? { fixed: true, unit: +f.dataset.rideFare, duration: '' }
+      : mode === 'tour' ? null : await fetchFare(from, to, mode);
+    const fixed = fare && fare.fixed;
+    $('#fixedBox').classList.toggle('hidden', !fixed);
+    $('#openBox').classList.toggle('hidden', !!fixed);
+    $$('#fixedBox input').forEach(i => i.disabled = !fixed);
+    $$('#openBox input').forEach(i => i.disabled = !!fixed);
+    const per = mode === 'full' ? t('bf.perCab', 'for the cab') : t('bf.perSeat', 'per seat');
+    if (fixed) { $('#fixedFare').textContent = rupee(fare.unit); $('#fixedPer').textContent = per + (fare.duration ? ' · ' + fare.duration : ''); }
+    $('#offerPer').textContent = '(' + per + ')';
+    $('#offerField').classList.toggle('hidden', ($('input[name=price_choice]:checked', f) || {}).value !== 'offer');
+    calc();
+  });
+
+  function calc() {
+    const units = mode === 'full' ? 1 : Math.max(1, +$('#seats').value || 1);
+    const fixed = fare && fare.fixed;
+    const offer = ($('input[name=price_choice]:checked', f) || {}).value === 'offer' ? +$('#offer').value || 0 : 0;
+    const unit = fixed ? fare.unit : (offer || null);
+    const extra = fixed ? Math.max(0, +$('#extra').value || 0) : 0;
+    if (unit == null) {
+      $('#sumFare').textContent = t('bv.priceSoon', 'We will call you with the price.');
+      $('#sumExtra').textContent = '₹0'; $('#sumDisc').textContent = '—'; $('#sumTotal').textContent = '—';
+      return;
+    }
+    const sub = (unit + extra) * units;
+    let disc = 0;
+    if (coupon && sub >= coupon.min) {
+      disc = coupon.kind === 'percent' ? Math.floor(sub * coupon.value / 100) : coupon.value;
+      if (coupon.max) disc = Math.min(disc, coupon.max);
+      disc = Math.min(disc, sub);
+    }
+    $('#sumFare').textContent = `${rupee(unit)} × ${units}`;
+    $('#sumExtra').textContent = extra ? `${rupee(extra)} × ${units}` : '₹0';
+    $('#sumDisc').textContent = disc ? '−' + rupee(disc) : '₹0';
+    $('#sumTotal').textContent = rupee(sub - disc);
+  }
+
+  async function applyCoupon() {
+    const code = $('#coupon').value.trim(), msg = $('#couponMsg');
+    coupon = null;
+    if (!code) { msg.textContent = ''; calc(); return; }
+    const body = new URLSearchParams({ code, phone: $('#phone').value, csrf: CSRF });
+    try {
+      const d = await (await fetch(`${BASE}api/coupon.php`, { method: 'POST', body })).json();
+      msg.textContent = d.ok ? '✓ ' + d.msg : d.msg;
+      msg.className = 'field-msg ' + (d.ok ? 'ok' : 'bad');
+      if (d.ok) coupon = d;
+    } catch { msg.textContent = ''; }
+    calc();
+  }
+
+  $$('.type-pick button', f).forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  $$('input[name=dir]', f).forEach(r => r.addEventListener('change', () => { setDir(); suggestPickup(); refresh(); }));
+  ['#flight_date', '#flight_time'].forEach(s => $(s).addEventListener('change', suggestPickup));
+  ['#from', '#to', '#town', '#airport', '#pkg', '#tourFrom'].forEach(s => $(s).addEventListener('input', refresh));
+  ['#airport', '#pkg'].forEach(s => $(s).addEventListener('change', refresh));
+  $$('input[name=price_choice]', f).forEach(r => r.addEventListener('change', refresh));
+  ['#seats', '#extra', '#offer'].forEach(s => $(s).addEventListener('input', calc));
+  $$('.chips button', f).forEach(b => b.addEventListener('click', () => { $('#extra').value = b.dataset.val; calc(); }));
+  $('#applyCoupon').addEventListener('click', applyCoupon);
+  document.addEventListener('langchange', refresh);
+  document.addEventListener('stepper', calc);
+  setMode(mode);
+  if ($('#coupon').value) applyCoupon();
+}
+
+/* ---------- Number steppers ---------- */
+function initSteppers() {
+  $$('.stepper').forEach(s => {
+    const inp = $('input', s);
+    $$('button[data-step]', s).forEach(b => b.addEventListener('click', () => {
+      const v = Math.min(+inp.max || 99, Math.max(+inp.min || 1, (+inp.value || 1) + +b.dataset.step));
+      inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true }));
+      document.dispatchEvent(new CustomEvent('stepper'));
+    }));
   });
 }
 
-/* ---------- Boot ---------- */
-document.addEventListener("DOMContentLoaded", () => {
-  initHeader();
-  initBooking();
-  initWaButtons();
-  initAuth();
-  initPilotRegister();
-  initDashboard();
+/* ---------- Razorpay ---------- */
+function initRazorpay() {
+  const btn = $('#rzpBtn');
+  if (!btn) return;
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    try {
+      const r = await fetch(location.href, { method: 'POST', body: new URLSearchParams({ action: 'rzp_order', csrf: CSRF }) });
+      const d = await r.json();
+      if (!d.ok) { alert(d.msg); btn.disabled = false; return; }
+      const rzp = new Razorpay({
+        key: d.key, order_id: d.order_id, amount: d.amount, currency: 'INR', name: d.name, description: d.description,
+        prefill: d.prefill, theme: { color: '#14213D' },
+        handler: res => {
+          const form = $('#rzpForm');
+          ['razorpay_order_id', 'razorpay_payment_id', 'razorpay_signature'].forEach(k => form.elements[k].value = res[k]);
+          form.submit();
+        },
+        modal: { ondismiss: () => { btn.disabled = false; } },
+      });
+      rzp.open();
+    } catch { alert('Could not start payment. Please try again.'); btn.disabled = false; }
+  });
+}
+
+/* ---------- Small things ---------- */
+function initMisc() {
+  $$('[data-copy]').forEach(el => el.addEventListener('click', () => {
+    navigator.clipboard?.writeText(el.dataset.copy);
+    el.classList.add('copied'); setTimeout(() => el.classList.remove('copied'), 1200);
+  }));
+  $$('form[data-confirm]').forEach(f => f.addEventListener('submit', e => { if (!confirm(f.dataset.confirm)) e.preventDefault(); }));
+  $$('[data-autosubmit]').forEach(el => el.addEventListener('change', () => el.form.submit()));
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  initHeader(); initSteppers(); initQuick(); initBook(); initRazorpay(); initMisc();
   applyLang();
-  const y = $("#year"); if (y) y.textContent = new Date().getFullYear();
 });

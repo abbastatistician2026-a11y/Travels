@@ -1,0 +1,299 @@
+<?php
+require __DIR__ . '/inc/bootstrap.php';
+
+$airports = cfg('airports', []);
+$me = current_customer();
+$v = [
+    'type' => get('type', 'shared'), 'from' => get('from'), 'to' => get('to'),
+    'dir' => get('dir', 'drop'), 'airport' => get('airport', 'MAA'), 'town' => get('town'),
+    'pkg' => get('pkg'), 'date' => get('date', date('Y-m-d', strtotime('+1 day'))), 'time' => '06:00',
+    'seats' => (int) get('seats', '1'), 'address' => '', 'flight_no' => '', 'flight_date' => '', 'flight_time' => '',
+    'price_choice' => 'request', 'offer' => '', 'extra' => '', 'coupon' => get('coupon'), 'utt_ref' => '',
+    'name' => $me['name'] ?? '', 'phone' => $me ? substr($me['phone'], 2) : '', 'email' => $me['email'] ?? '', 'notes' => '',
+];
+if (!array_key_exists($v['type'], TRIP_TYPES)) $v['type'] = 'shared';
+if ($v['type'] === 'tour' && $v['pkg'] && !$v['from']) $v['from'] = '';
+$errors = [];
+
+/* Booking seats on a ride offered by a Pilot (approved by the owner). */
+$ride = null;
+if (($rideId = (int) (post('ride') ?: get('ride'))) > 0) {
+    $ride = ride_bookable($rideId);
+    if (!$ride) { flash('Sorry, that ride is full or no longer available.', 'err'); redirect(url('#rides')); }
+    $v['type'] = 'shared'; $v['from'] = $ride['from_place']; $v['to'] = $ride['to_place']; $v['date'] = $ride['ride_date'];
+    if ($ride['ride_time']) $v['time'] = $ride['ride_time'];
+    $v['seats'] = min(max(1, $v['seats']), (int) $ride['seats_left']);
+}
+
+if (is_post()) {
+    csrf_check();
+    foreach ($v as $k => $_) if (isset($_POST[$k])) $v[$k] = post($k);
+    $v['seats'] = (int) $v['seats'];
+    $type = array_key_exists($v['type'], TRIP_TYPES) ? $v['type'] : 'shared';
+    if ($ride) {   // ride details are fixed by the ride, not by the form
+        $type = 'shared'; $v['from'] = $ride['from_place']; $v['to'] = $ride['to_place']; $v['date'] = $ride['ride_date'];
+        if ($ride['ride_time']) $v['time'] = $ride['ride_time'];
+        if ($v['seats'] > (int) $ride['seats_left']) $errors['seats'] = 'Only ' . $ride['seats_left'] . ' seat(s) left on this ride';
+    }
+
+    if (post('website') !== '') { http_response_code(400); exit; } // spam bot honeypot
+
+    // --- Where ---
+    $from = mb_substr($v['from'], 0, 120);
+    $to = mb_substr($v['to'], 0, 120);
+    $airport = null; $dir = null;
+    if ($type === 'airport') {
+        $airport = array_key_exists($v['airport'], $airports) ? $v['airport'] : null;
+        $dir = $v['dir'] === 'pickup' ? 'pickup' : 'drop';
+        if (!$airport) $errors['airport'] = 'Choose an airport';
+        if (mb_strlen($v['town']) < 2) $errors['town'] = 'Enter your town / area';
+        [$from, $to] = $dir === 'drop' ? [$v['town'], airport_place((string) $airport)] : [airport_place((string) $airport), $v['town']];
+        $fn = strtoupper(preg_replace('/\s+/', '', $v['flight_no']));
+        if (!preg_match('/^[A-Z0-9]{2,3}\d{1,5}$/', $fn)) $errors['flight_no'] = 'Enter your flight number, e.g. 6E 1234';
+        if (!valid_date($v['flight_date'])) $errors['flight_date'] = 'Enter the flight date';
+        if (!valid_time($v['flight_time'])) $errors['flight_time'] = 'Enter the flight time';
+    } elseif ($type === 'tour') {
+        $to = mb_substr($v['pkg'] ?: $v['to'], 0, 120);
+        if (mb_strlen($to) < 2) $errors['pkg'] = 'Choose a tour package';
+    }
+    if (mb_strlen($from) < 2) $errors['from'] = 'Enter where you start from';
+    if ($type !== 'tour' && $type !== 'airport' && mb_strlen($to) < 2) $errors['to'] = 'Enter your destination';
+    if ($type !== 'tour' && strcasecmp(trim($from), trim($to)) === 0) $errors['to'] = 'From and To cannot be the same';
+
+    // --- When ---
+    if (!valid_date($v['date'])) $errors['date'] = 'Choose a date';
+    if (!valid_time($v['time'])) $errors['time'] = 'Choose a pickup time';
+    if (!$errors && strtotime($v['date'] . ' ' . $v['time']) < time() + 3600) $errors['time'] = 'Pickup must be at least 1 hour from now';
+    if ($v['seats'] < 1 || $v['seats'] > 7) $errors['seats'] = 'Seats must be between 1 and 7';
+    if (mb_strlen($v['address']) < 5) $errors['address'] = 'Enter your pickup address / landmark';
+
+    // --- Who ---
+    $phone = norm_phone($v['phone']);
+    if (mb_strlen($v['name']) < 2) $errors['name'] = 'Enter your name';
+    if (!$phone) $errors['phone'] = 'Enter a valid 10-digit mobile number';
+    if ($v['email'] !== '' && !filter_var($v['email'], FILTER_VALIDATE_EMAIL)) $errors['email'] = 'Enter a valid email or leave it empty';
+    if (!post('agree')) $errors['agree'] = 'Please accept the cancellation policy';
+
+    // --- Price ---
+    $route = route_fare($from, $to);
+    $unit = $type === 'tour' ? null : route_unit_fare($route, $type);
+    $pilotFare = route_pilot_fare($route, $type);
+    if ($ride) { $unit = (int) $ride['fare_per_seat']; $pilotFare = (int) $ride['pilot_fare']; }
+    $extra = max(0, min(5000, (int) $v['extra']));
+    if ($unit !== null) {
+        $mode = 'fixed'; $fare = $unit;
+    } elseif ($v['price_choice'] === 'offer') {
+        $mode = 'offer'; $fare = (int) $v['offer']; $extra = 0;
+        if ($fare < 100 || $fare > 100000) $errors['offer'] = 'Enter the amount you want to offer (₹100 or more)';
+    } else {
+        $mode = 'request'; $fare = null; $extra = 0;
+    }
+
+    $coupon = null;
+    if ($v['coupon'] !== '' && $phone) {
+        [$coupon, $cerr] = coupon_find($v['coupon'], $phone);
+        if (!$coupon) $errors['coupon'] = $cerr;
+    }
+
+    if (!$errors && (rate_limited('book-ip:' . client_ip(), 8, 3600) || rate_limited("book-ph:$phone", 6, 86400))) {
+        $errors['form'] = 'Too many bookings from this device/number. Please call or WhatsApp us.';
+    }
+
+    // Reserve the seats on the Pilot's ride (atomic, so two customers can't take the last seat).
+    if (!$errors && $ride && q('UPDATE rides SET seats_left = seats_left - ? WHERE id = ? AND seats_left >= ?', [$v['seats'], $ride['id'], $v['seats']])->rowCount() === 0) {
+        $errors['seats'] = 'Sorry, those seats were just taken. Please choose fewer seats.';
+    }
+
+    if (!$errors) {
+        $c = upsert_customer($phone, mb_substr($v['name'], 0, 100), mb_substr($v['email'], 0, 150));
+        do { $ref = 'UG-' . rand_code(6); } while (val('SELECT 1 FROM bookings WHERE ref = ?', [$ref]));
+        $id = insert('bookings', [
+            'ref' => $ref, 'token' => rand_token(16), 'customer_id' => $c['id'], 'trip_type' => $type,
+            'airport_code' => $airport, 'airport_dir' => $dir,
+            'flight_no' => $type === 'airport' ? $fn : null,
+            'flight_date' => $type === 'airport' ? $v['flight_date'] : null,
+            'flight_time' => $type === 'airport' ? $v['flight_time'] : null,
+            'utt_ref' => $type === 'airport' && $v['utt_ref'] !== '' ? mb_substr($v['utt_ref'], 0, 30) : null,
+            'from_place' => trim($from), 'to_place' => trim($to), 'pickup_address' => mb_substr($v['address'], 0, 255),
+            'travel_date' => $v['date'], 'travel_time' => $v['time'], 'seats' => $v['seats'],
+            'fare_mode' => $mode, 'fare_per_seat' => $fare,
+            'pilot_fare' => $mode === 'fixed' ? $pilotFare : null, 'extra_per_seat' => $extra,
+            'ride_id' => $ride['id'] ?? null,
+            'coupon_code' => $coupon['code'] ?? null, 'notes' => mb_substr($v['notes'], 0, 500),
+            'status' => 'requested', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        if ($coupon) coupon_use($coupon['code'], -1);
+        $b = booking_recalc($id);
+        booking_log($id, 'requested', 'Booking placed (' . $mode . ')' . ($ride ? " on Pilot {$ride['pilot_name']}'s ride #{$ride['id']}" : ''), 'customer');
+        notify_new_booking($b);
+        $_SESSION['my_bookings'][] = $id;
+        flash('Booking received! Our team will call you shortly to confirm.', 'ok', 'bk.received');
+        redirect(booking_link($b));
+    }
+}
+
+function err(array $errors, string $k): string {
+    return isset($errors[$k]) ? '<span class="field-err">' . e($errors[$k]) . '</span>' : '';
+}
+page_head('Book a ride', ['body' => 'page-book']);
+?>
+<section class="page-top">
+  <div class="container">
+    <h1 data-i18n="bf.title">Book your ride</h1>
+    <p data-i18n="bf.sub">No payment now. We call you to confirm, match a Pilot, then you pay online.</p>
+  </div>
+</section>
+
+<div class="container book-layout">
+  <form method="post" id="bookForm" class="book-main" novalidate<?= $ride ? ' data-ride-fare="' . (int) $ride['fare_per_seat'] . '"' : '' ?>>
+    <?= csrf_field() ?>
+    <?php if ($ride): ?><input type="hidden" name="ride" value="<?= (int) $ride['id'] ?>"><?php endif; ?>
+    <input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <input type="hidden" name="type" id="bType" value="<?= e($v['type']) ?>">
+    <?php if (!empty($errors['form'])): ?><div class="alert alert-err"><?= e($errors['form']) ?></div><?php endif; ?>
+    <?php if ($errors && empty($errors['form'])): ?><div class="alert alert-err" data-i18n="bf.fix">Please correct the highlighted fields.</div><?php endif; ?>
+
+    <!-- 1. Trip -->
+    <div class="panel">
+      <h2 class="panel-title"><span class="num">1</span><span data-i18n="bf.s1">Your trip</span></h2>
+      <?php if ($ride): ?>
+        <div class="ride-banner">
+          <div><span class="badge green" data-i18n="rd.badge">Pilot ride</span>
+            <h3><?= e($ride['from_place']) ?> → <?= e($ride['to_place']) ?></h3>
+            <p class="small"><?= e(date('D, d M Y', strtotime($ride['ride_date']))) ?><?= $ride['ride_time'] ? ' · ' . e(date('g:i A', strtotime($ride['ride_time']))) : '' ?> · 🧑‍✈️ <?= e($ride['pilot_name']) ?> · <?= e($ride['vehicle_type']) ?></p></div>
+          <div class="price"><strong><?= money($ride['fare_per_seat']) ?></strong><span data-i18n="rt.perseat">per seat</span><span class="seats"><?= (int) $ride['seats_left'] ?> <span data-i18n="rd.left">seats left</span></span></div>
+        </div>
+        <input type="hidden" name="from" value="<?= e($ride['from_place']) ?>"><input type="hidden" name="to" value="<?= e($ride['to_place']) ?>">
+      <?php endif; ?>
+      <div class="type-pick<?= $ride ? ' hidden' : '' ?>">
+        <?php foreach (['shared' => ['🚖', 'bk.shared'], 'full' => ['🚘', 'bk.full'], 'airport' => ['✈️', 'bk.airport'], 'tour' => ['🛕', 'bk.tour']] as $t => [$ico, $key]): ?>
+          <button type="button" data-mode="<?= $t ?>" class="<?= $v['type'] === $t ? 'active' : '' ?>"><span class="emoji"><?= $ico ?></span><span data-i18n="<?= $key ?>"><?= e(TRIP_TYPES[$t]) ?></span></button>
+        <?php endforeach; ?>
+      </div>
+
+      <div data-show="shared full"<?= $ride ? ' style="display:none"' : '' ?>>
+        <div class="row">
+          <div class="field"><label for="from" data-i18n="bk.from">From</label>
+            <input id="from" name="from" list="places" value="<?= e($v['from']) ?>" placeholder="Lalpet" autocomplete="off"><?= err($errors, 'from') ?></div>
+          <div class="field"><label for="to" data-i18n="bk.to">To</label>
+            <input id="to" name="to" list="places" value="<?= e($v['to']) ?>" placeholder="Chennai" autocomplete="off"><?= err($errors, 'to') ?></div>
+        </div>
+      </div>
+
+      <div data-show="tour">
+        <div class="row">
+          <div class="field"><label for="pkg" data-i18n="bf.pkg">Tour package</label>
+            <select id="pkg" name="pkg"><?php foreach (PACKAGES as $p) echo '<option' . ($v['pkg'] === $p ? ' selected' : '') . '>' . e($p) . '</option>'; ?></select><?= err($errors, 'pkg') ?></div>
+          <div class="field"><label for="tourFrom" data-i18n="bf.startFrom">Start from</label>
+            <input id="tourFrom" name="from" list="places" value="<?= e($v['from']) ?>" placeholder="Chidambaram" autocomplete="off" disabled></div>
+        </div>
+      </div>
+
+      <div data-show="airport">
+        <div class="seg">
+          <label><input type="radio" name="dir" value="drop" <?= $v['dir'] !== 'pickup' ? 'checked' : '' ?>><span data-i18n="bk.drop">Drop to airport</span></label>
+          <label><input type="radio" name="dir" value="pickup" <?= $v['dir'] === 'pickup' ? 'checked' : '' ?>><span data-i18n="bk.pickup">Pickup from airport</span></label>
+        </div>
+        <div class="row">
+          <div class="field"><label for="airport" data-i18n="bk.airportSel">Airport</label>
+            <select id="airport" name="airport"><?= airport_options($v['airport']) ?></select><?= err($errors, 'airport') ?></div>
+          <div class="field"><label for="town" data-i18n="bk.town">Your town</label>
+            <input id="town" name="town" list="places" value="<?= e($v['town']) ?>" placeholder="Chidambaram" autocomplete="off"><?= err($errors, 'town') ?></div>
+        </div>
+        <div class="info-box">
+          <strong data-i18n="bf.flightInfo">Flight details (required)</strong>
+          <div class="row3">
+            <div class="field"><label for="flight_no" data-i18n="bf.flightNo">Flight number</label>
+              <input id="flight_no" name="flight_no" value="<?= e($v['flight_no']) ?>" placeholder="6E 1234" style="text-transform:uppercase"><?= err($errors, 'flight_no') ?></div>
+            <div class="field"><label for="flight_date"><span data-show-dir="drop" data-i18n="bf.depDate">Departure date</span><span data-show-dir="pickup" data-i18n="bf.arrDate">Arrival date</span></label>
+              <input id="flight_date" name="flight_date" type="date" value="<?= e($v['flight_date']) ?>"><?= err($errors, 'flight_date') ?></div>
+            <div class="field"><label for="flight_time"><span data-show-dir="drop" data-i18n="bf.depTime">Departure time</span><span data-show-dir="pickup" data-i18n="bf.arrTime">Arrival time</span></label>
+              <input id="flight_time" name="flight_time" type="time" value="<?= e($v['flight_time']) ?>"><?= err($errors, 'flight_time') ?></div>
+          </div>
+          <p class="small" data-show-dir="drop" data-i18n="bf.dropTip">Tip: we suggest reaching the airport 2–3 hours before departure. We'll set the pickup time for you — change it if you like.</p>
+          <p class="small" data-show-dir="pickup" data-i18n="bf.pickTip">Your Pilot will track your flight and wait at arrivals.</p>
+          <div class="field" style="margin-top:10px"><label for="utt_ref" data-i18n="bf.utt">Booked this flight with Unicorn Travel & Tourism? Enter UTT booking ref (optional)</label>
+            <input id="utt_ref" name="utt_ref" value="<?= e($v['utt_ref']) ?>" placeholder="UTT-12345"></div>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="field"><label for="date" data-i18n="bf.pDate">Pickup date</label>
+          <input id="date" name="date" type="date" min="<?= date('Y-m-d') ?>" value="<?= e($v['date']) ?>"<?= $ride ? ' readonly' : '' ?>><?= err($errors, 'date') ?></div>
+        <div class="field"><label for="time" data-i18n="bf.pTime">Pickup time</label>
+          <input id="time" name="time" type="time" value="<?= e($v['time']) ?>"<?= $ride && $ride['ride_time'] ? ' readonly' : '' ?>><?= err($errors, 'time') ?></div>
+      </div>
+      <div class="row">
+        <div class="field"><label for="seats"><span data-hide="full" data-i18n="bk.seats">Seats</span><span data-show="full" data-i18n="bf.passengers">Passengers</span></label>
+          <div class="stepper"><button type="button" data-step="-1" aria-label="Less">−</button><input id="seats" name="seats" type="number" min="1" max="<?= $ride ? (int) $ride['seats_left'] : 7 ?>" value="<?= (int) $v['seats'] ?>" inputmode="numeric"><button type="button" data-step="1" aria-label="More">+</button></div>
+          <?= err($errors, 'seats') ?></div>
+        <div class="field"><label for="address" data-i18n="bf.address">Pickup address / landmark</label>
+          <input id="address" name="address" value="<?= e($v['address']) ?>" placeholder="Door no, street, landmark"><?= err($errors, 'address') ?></div>
+      </div>
+    </div>
+
+    <!-- 2. Price -->
+    <div class="panel">
+      <h2 class="panel-title"><span class="num">2</span><span data-i18n="bf.s2">Fare</span></h2>
+      <div id="fixedBox" class="hidden">
+        <p><span data-i18n="bf.fixed">Fixed fare on this route:</span> <strong id="fixedFare"></strong> <span class="small" id="fixedPer"></span></p>
+        <div class="field"><label for="extra" data-i18n="bf.extra">Want it faster? Add extra (optional) — higher offers get matched with a Pilot first</label>
+          <div class="money-input"><span>₹</span><input id="extra" name="extra" type="number" min="0" max="5000" step="10" value="<?= e($v['extra']) ?>" placeholder="0"></div>
+          <div class="chips" data-target="extra"><button type="button" data-val="50">+₹50</button><button type="button" data-val="100">+₹100</button><button type="button" data-val="200">+₹200</button></div>
+        </div>
+      </div>
+      <div id="openBox">
+        <p class="small" data-i18n="bf.noFixed">There is no fixed fare for this trip yet. Choose one:</p>
+        <div class="choice">
+          <label class="choice-card"><input type="radio" name="price_choice" value="request" <?= $v['price_choice'] !== 'offer' ? 'checked' : '' ?>>
+            <span><strong data-i18n="bf.req">Request a price</strong><small data-i18n="bf.reqD">We ask our Pilots and call you with the best price.</small></span></label>
+          <label class="choice-card"><input type="radio" name="price_choice" value="offer" <?= $v['price_choice'] === 'offer' ? 'checked' : '' ?>>
+            <span><strong data-i18n="bf.offer">Offer my price — book now</strong><small data-i18n="bf.offerD">Tell us what you will pay. Fair offers are confirmed fastest.</small></span></label>
+        </div>
+        <div class="field" id="offerField"><label for="offer"><span data-i18n="bf.offerAmt">Your offer</span> <span class="small" id="offerPer"></span></label>
+          <div class="money-input"><span>₹</span><input id="offer" name="offer" type="number" min="100" step="10" value="<?= e($v['offer']) ?>" placeholder="900"></div><?= err($errors, 'offer') ?></div>
+      </div>
+      <div class="field"><label for="coupon" data-i18n="bf.coupon">Coupon code (optional)</label>
+        <div class="inline-btn"><input id="coupon" name="coupon" value="<?= e($v['coupon']) ?>" placeholder="UTTXXXXX" style="text-transform:uppercase"><button type="button" class="btn btn-ghost btn-sm" id="applyCoupon" data-i18n="bf.apply">Apply</button></div>
+        <span class="field-msg" id="couponMsg"></span><?= err($errors, 'coupon') ?></div>
+    </div>
+
+    <!-- 3. You -->
+    <div class="panel">
+      <h2 class="panel-title"><span class="num">3</span><span data-i18n="bf.s3">Your details</span></h2>
+      <div class="row">
+        <div class="field"><label for="name" data-i18n="pr.name">Full name</label><input id="name" name="name" value="<?= e($v['name']) ?>" autocomplete="name"><?= err($errors, 'name') ?></div>
+        <div class="field"><label for="phone" data-i18n="au.mobile">Mobile number</label>
+          <div class="phone-input"><span>+91</span><input id="phone" name="phone" type="tel" inputmode="numeric" maxlength="11" value="<?= e($v['phone']) ?>" placeholder="98765 43210" autocomplete="tel-national"></div><?= err($errors, 'phone') ?></div>
+      </div>
+      <div class="row">
+        <div class="field"><label for="email" data-i18n="bf.email">Email (optional, for receipts)</label><input id="email" name="email" type="email" value="<?= e($v['email']) ?>" autocomplete="email"><?= err($errors, 'email') ?></div>
+        <div class="field"><label for="notes" data-i18n="bf.notes">Notes for us (optional)</label><input id="notes" name="notes" value="<?= e($v['notes']) ?>" placeholder="Luggage, elderly passenger, ladies seat…"></div>
+      </div>
+      <label class="check"><input type="checkbox" name="agree" value="1" <?= post('agree') ? 'checked' : '' ?>>
+        <span><span data-i18n="bf.agree">I agree to the</span> <a href="<?= e(url('policy.php')) ?>" target="_blank" data-i18n="nav.policy">cancellation policy</a></span></label>
+      <?= err($errors, 'agree') ?>
+    </div>
+    <button class="btn btn-gold btn-block btn-lg" type="submit" data-i18n="bf.submit">Send booking request</button>
+  </form>
+
+  <aside class="book-side">
+    <div class="summary" id="summary">
+      <h3 data-i18n="bf.summary">Summary</h3>
+      <div class="sum-route" id="sumRoute">—</div>
+      <div class="sum-row"><span data-i18n="bf.fareLine">Fare</span><span id="sumFare">—</span></div>
+      <div class="sum-row"><span data-i18n="bf.extraLine">Your extra</span><span id="sumExtra">₹0</span></div>
+      <div class="sum-row"><span data-i18n="bf.discount">Coupon discount</span><span id="sumDisc">₹0</span></div>
+      <div class="sum-total"><span data-i18n="bf.total">Total</span><strong id="sumTotal">—</strong></div>
+      <p class="small" data-i18n="bf.payLater">You pay only after we confirm and assign your Pilot.</p>
+      <ul class="mini-policy">
+        <li data-i18n="po.l1">48+ hrs before pickup: 100% refund</li>
+        <li data-i18n="po.l2">24–48 hrs before: 50% refund</li>
+        <li data-i18n="po.l3">Under 24 hrs / no-show: no refund</li>
+      </ul>
+    </div>
+    <?= utt_ad('side') ?>
+  </aside>
+  <?= places_datalist() ?>
+</div>
+<?php page_foot();

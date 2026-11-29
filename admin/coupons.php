@@ -1,0 +1,82 @@
+<?php
+require dirname(__DIR__) . '/inc/bootstrap.php';
+require_role('admin');
+if (is_post()) {
+    csrf_check();
+    $a = post('action');
+    if ($a === 'utt') {
+        $phone = norm_phone(post('phone'));
+        if (!$phone || post('utt_ref') === '') { flash('Enter the customer mobile and UTT booking ref.', 'err'); }
+        else {
+            $c = issue_utt_coupon($phone, mb_substr(post('utt_ref'), 0, 30));
+            notify_whatsapp(null, $phone, 'customer', "Thank you for booking your flight with Unicorn Travel & Tourism! Here is your UniGo airport taxi coupon: {$c['code']} — " . coupon_describe($c) . '. Book: ' . url('book.php?type=airport&coupon=' . $c['code']));
+            flash("UTT coupon {$c['code']} created and sent to the customer.");
+        }
+    }
+    if ($a === 'create') {
+        $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', post('code')));
+        $data = [
+            'kind' => post('kind') === 'flat' ? 'flat' : 'percent', 'value' => max(1, (int) post('value')),
+            'max_discount' => post('max') === '' ? null : (int) post('max'), 'min_amount' => (int) post('min'),
+            'uses_left' => post('uses') === '' ? null : max(1, (int) post('uses')),
+            'phone' => norm_phone(post('phone')), 'source' => 'promo', 'note' => mb_substr(post('note'), 0, 150),
+            'expires_at' => valid_date(post('expires')) ? post('expires') . ' 23:59:59' : null,
+        ];
+        if ($code !== '') {
+            if (val('SELECT 1 FROM coupons WHERE code = ?', [$code])) flash('That code already exists.', 'err');
+            else { insert('coupons', $data + ['code' => $code, 'active' => 1, 'created_at' => now()]); flash("Coupon $code created."); }
+        } else { $c = coupon_create($data); flash("Coupon {$c['code']} created."); }
+    }
+    if ($a === 'toggle') { q('UPDATE coupons SET active = 1 - active WHERE id = ?', [(int) post('id')]); }
+    redirect(url('admin/coupons.php'));
+}
+$list = rows('SELECT * FROM coupons ORDER BY id DESC LIMIT 300');
+admin_head('Coupons');
+?>
+<h1>Coupons</h1>
+<div class="admin-grid" style="grid-template-columns:1fr 1fr">
+  <form method="post" class="panel"><?= csrf_field() ?><input type="hidden" name="action" value="utt">
+    <h3>✈️ UTT flight customer coupon</h3>
+    <p class="small">For customers who booked their flight with Unicorn Travel &amp; Tourism. Creates a one-time code locked to their mobile (<?= e(coupon_describe(['kind' => cfg('utt_coupon.kind'), 'value' => cfg('utt_coupon.value'), 'max_discount' => cfg('utt_coupon.max_discount')])) ?>, valid <?= (int) cfg('utt_coupon.valid_days') ?> days) and sends it on WhatsApp.</p>
+    <div class="row">
+      <div class="field"><label>Customer mobile</label><input name="phone" value="<?= e(get('phone')) ?>" required></div>
+      <div class="field"><label>UTT flight booking ref</label><input name="utt_ref" value="<?= e(get('utt')) ?>" required></div>
+    </div>
+    <button class="btn btn-gold">Create & send coupon</button>
+  </form>
+  <form method="post" class="panel"><?= csrf_field() ?><input type="hidden" name="action" value="create">
+    <h3>Create a coupon</h3>
+    <div class="row">
+      <div class="field"><label>Code (empty = random)</label><input name="code" placeholder="DIWALI100" style="text-transform:uppercase"></div>
+      <div class="field"><label>Type</label><select name="kind"><option value="percent">% off</option><option value="flat">₹ off</option></select></div>
+    </div>
+    <div class="row">
+      <div class="field"><label>Value</label><input name="value" type="number" min="1" required></div>
+      <div class="field"><label>Max discount ₹ (for %)</label><input name="max" type="number" min="0"></div>
+    </div>
+    <div class="row">
+      <div class="field"><label>Min booking ₹</label><input name="min" type="number" min="0" value="0"></div>
+      <div class="field"><label>Total uses (empty = unlimited)</label><input name="uses" type="number" min="1"></div>
+    </div>
+    <div class="row">
+      <div class="field"><label>Only for mobile (optional)</label><input name="phone"></div>
+      <div class="field"><label>Expires on</label><input name="expires" type="date"></div>
+    </div>
+    <div class="field"><label>Note</label><input name="note"></div>
+    <button class="btn btn-navy">Create coupon</button>
+  </form>
+</div>
+<p class="small" style="margin:12px 0">Reward coupons are created automatically after each completed ride until <strong><?= e(cfg('promo.ride_reward_until')) ?></strong> (change <code>promo.ride_reward_until</code> in the config).</p>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Code</th><th>Offer</th><th>Source</th><th>For</th><th>Uses left</th><th>Expires</th><th>Note</th><th></th></tr>
+  <?php foreach ($list as $c): ?>
+  <tr style="<?= $c['active'] ? '' : 'opacity:.5' ?>">
+    <td><strong><?= e($c['code']) ?></strong></td><td><?= e(coupon_describe($c)) ?><?= $c['min_amount'] ? '<br><small class="small">min ' . money($c['min_amount']) . '</small>' : '' ?></td>
+    <td><span class="badge"><?= e($c['source']) ?></span></td><td><?= e($c['phone'] ? show_phone($c['phone']) : 'Anyone') ?></td>
+    <td><?= $c['uses_left'] === null ? '∞' : (int) $c['uses_left'] ?></td><td><?= $c['expires_at'] ? e(date('d M Y', strtotime($c['expires_at']))) : '—' ?></td>
+    <td class="small"><?= e($c['note']) ?></td>
+    <td><form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="toggle"><input type="hidden" name="id" value="<?= (int) $c['id'] ?>"><button class="btn btn-ghost btn-sm"><?= $c['active'] ? 'Disable' : 'Enable' ?></button></form></td>
+  </tr>
+  <?php endforeach; ?>
+</table></div>
+<?php admin_foot();

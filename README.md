@@ -1,35 +1,48 @@
-# UniGo — Shared taxi website (by Unicorn Travel & Tourism)
+# UniGo — shared taxi booking (by Unicorn Travel & Tourism)
 
-Static, bilingual (English / தமிழ்) website for the UniGo shared-taxi service:
-Lalpet · Chidambaram · Kattumannarkoil and nearby towns ⇄ Chennai, airport drops/pickups and tour packages.
-Drivers are called **Pilots** throughout.
+Bilingual (English / தமிழ்) booking website for UniGo: shared seats, full cabs, airport drops & pickups
+and tour packages from Lalpet, Chidambaram, Kattumannarkoil and surrounding towns to Chennai and beyond.
+Drivers are called **Pilots**. Built to run on ordinary Hostinger web hosting (PHP 8 + MySQL), with no build step.
 
-## Pages
-| File | Purpose |
+**➡ Setup, messages, email, OTP, payments and hosting: [docs/SETUP-GUIDE.md](docs/SETUP-GUIDE.md)**
+
+## How a booking flows
+
+1. **Customer books** (no login needed): fixed route fare, **request a price**, or **offer my price**. They can add
+   **extra** for faster matching, change the number of seats, use coupons, and must give **flight details** for airport trips.
+2. **Owner is emailed and alerted** with the customer's contact → calls the customer → **confirms**.
+3. Owner **matches a Pilot** (or accepts a Pilot's price quote). Pilot gets the customer's details; customer gets the
+   Pilot's details and a **payment link**; owner gets an email with both.
+4. Customer **pays online** (UPI or Razorpay) → **travel confirmed** for everyone.
+5. After the ride → customer gets a **feedback link** (Pilot ⭐, car ⭐, UniGo ⭐, complaints) and a random **reward
+   coupon** during the launch period.
+6. **Cancellation**: 48h+ before pickup 100% refund, 24–48h 50%, under 24h none (configurable).
+
+Also included:
+- **Pilot rides**: Pilots post a trip (date, optional time, minimum fare per person, seats). The owner approves or
+  edits it and sets the commission, and it appears on the home page for customers to book.
+- **Owner panel**: Routes & fares with a commission/profit calculator, Pilot approval, coupons, feedback, and a
+  message log with one-tap WhatsApp.
+- **UTT ad banner** and **coupons for customers who booked their flights through UTT**.
+
+## Structure
+
+| Path | What |
 |---|---|
-| `index.html` | Home: booking widget, services, routes, how it works, tour packages, pilot recruitment, FAQ |
-| `login.html` | One login screen with **Customer / Pilot** switch, mobile + OTP (`?role=pilot` preselects Pilot) |
-| `pilot-register.html` | "Become a Pilot" application form |
-| `dashboard.html` | Customer view (my rides) or Pilot view (assigned trips, online toggle) based on who logged in |
+| `index.php`, `book.php`, `booking.php`, `feedback.php`, `my-bookings.php`, `login.php`, `pilot-register.php`, `policy.php`, `terms.php`, `privacy.php` | Customer pages |
+| `pilot/` | Pilot app: trips, offer a ride, price requests |
+| `admin/` | Owner panel |
+| `api/` | Fare & coupon lookups, Razorpay webhook |
+| `inc/` | PHP core (config, DB, security, notifications, OTP, payments, booking rules). Blocked from the web. |
+| `sql/schema.sql` | Database tables (created by `install.php`) |
+| `assets/` | CSS, JS (`i18n.js` = Tamil text), logo, UTT ad |
 
 ## Run locally
-Open `index.html` in a browser, or serve the folder:
 
-    python3 -m http.server 8080
+```bash
+cp inc/config.sample.php inc/config.php   # set 'env' => 'local', db driver 'sqlite', app_url 'http://127.0.0.1:8080'
+php -S 127.0.0.1:8080
+# open http://127.0.0.1:8080/install.php
+```
 
-## Before going live (TODO)
-- `assets/js/app.js` → `CONFIG.whatsapp`: set the real WhatsApp number (bookings and enquiries open WhatsApp with a prefilled message).
-- `CONFIG.fares` and the route cards in `index.html`: the fares are **sample values**.
-- Footer phone/email placeholders.
-- Login is a **demo** (OTP `1234`, session in `localStorage`). Connect a real OTP provider (e.g. Firebase Auth, which the Android app can share) and a backend for bookings/pilots.
-- Dashboard numbers are demo data.
-
-## Translations
-English text lives in the HTML. Tamil lives in `assets/js/i18n.js`. To add text: give the element
-`data-i18n="some.key"` and add `"some.key": "தமிழ் உரை"` to the file. The chosen language is remembered.
-
-## Brand
-- Name: **UniGo**, "Uni" from Unicorn, "Go" for travel
-- Tagline: *Share the ride. Arrive in comfort.* / *பகிர்ந்து பயணியுங்கள். சௌகரியமாகச் சேருங்கள்.*
-- Colours: Navy `#14213D` / `#0A1128`, Gold `#D4A23A` / `#F6D47A`, Cream `#FBF8F1`
-- Logo: `assets/img/logo.svg` (full) and `assets/img/logo-mark.svg` (icon, also the favicon and a good start for the app icon). The mark is a gold U-shaped road with a unicorn-horn spark.
+Local mode shows OTPs on screen and writes messages to `storage/*.log` instead of sending them.

@@ -1,0 +1,48 @@
+<?php
+require dirname(__DIR__) . '/inc/bootstrap.php';
+require_role('admin');
+if (is_post()) {
+    csrf_check();
+    $pl = row('SELECT * FROM pilots WHERE id = ?', [(int) post('id')]);
+    $to = ['approve' => 'approved', 'block' => 'blocked', 'pending' => 'pending'][post('action')] ?? null;
+    if ($pl && $to) {
+        update('pilots', (int) $pl['id'], ['status' => $to, 'online' => $to === 'approved' ? $pl['online'] : 0]);
+        if ($to === 'approved' && $pl['status'] !== 'approved') {
+            notify_whatsapp(null, $pl['phone'], 'pilot', "Welcome to UniGo, {$pl['name']}! You are now an approved Pilot. Log in with your mobile number to see trips and quote prices: " . url('login.php?role=pilot'));
+        }
+        flash("{$pl['name']} is now $to.");
+    }
+    redirect(url('admin/pilots.php?status=' . get('status', 'all')));
+}
+$st = get('status', 'all');
+$list = rows('SELECT p.*, (SELECT COUNT(*) FROM bookings b WHERE b.pilot_id = p.id AND b.status = ?) AS done,
+    (SELECT AVG(pilot_rating) FROM feedback f WHERE f.pilot_id = p.id) AS rating,
+    (SELECT COUNT(*) FROM feedback f WHERE f.pilot_id = p.id AND f.complaint <> ?) AS complaints
+    FROM pilots p' . ($st !== 'all' ? ' WHERE p.status = ?' : '') . ' ORDER BY p.status = ? DESC, p.created_at DESC',
+    $st !== 'all' ? ['completed', '', $st, 'pending'] : ['completed', '', 'pending']);
+admin_head('Pilots');
+?>
+<h1>Pilots</h1>
+<div class="filters"><?php foreach (['all' => 'All', 'pending' => 'Waiting for approval', 'approved' => 'Approved', 'blocked' => 'Blocked'] as $k => $l): ?>
+  <a class="<?= $st === $k ? 'on' : '' ?>" href="?status=<?= $k ?>"><?= e($l) ?></a><?php endforeach; ?></div>
+<p class="small" style="margin-bottom:12px">Before approving: call the Pilot, check the driving licence, RC, insurance, permit and police verification. Approved Pilots can log in with OTP.</p>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>Pilot</th><th>Vehicle</th><th>Licence</th><th>Town</th><th>Trips</th><th>Rating</th><th>Status</th><th></th></tr>
+  <?php foreach ($list as $pl): ?>
+  <tr>
+    <td><strong><?= e($pl['name']) ?></strong> <?= $pl['online'] ? '🟢' : '' ?><br><a class="small" href="tel:+<?= e($pl['phone']) ?>"><?= e(show_phone($pl['phone'])) ?></a> · <a class="small" target="_blank" href="<?= e(wa_link($pl['phone'])) ?>">WhatsApp</a></td>
+    <td><?= e($pl['vehicle_type']) ?><br><small class="small"><?= e($pl['vehicle_no']) ?></small></td>
+    <td><?= e($pl['licence_no']) ?><br><small class="small"><?= (int) $pl['experience'] ?> yrs</small></td>
+    <td><?= e($pl['town']) ?></td>
+    <td><?= (int) $pl['done'] ?></td>
+    <td><?= $pl['rating'] ? '⭐ ' . number_format((float) $pl['rating'], 1) : '—' ?><?= $pl['complaints'] ? '<br><span class="badge red">' . (int) $pl['complaints'] . ' complaints</span>' : '' ?></td>
+    <td><span class="badge <?= ['approved' => 'green', 'blocked' => 'red'][$pl['status']] ?? '' ?>"><?= e($pl['status']) ?></span></td>
+    <td><form method="post" style="display:flex;gap:6px"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $pl['id'] ?>">
+      <?php if ($pl['status'] !== 'approved'): ?><button class="btn btn-gold btn-sm" name="action" value="approve">Approve</button><?php endif; ?>
+      <?php if ($pl['status'] !== 'blocked'): ?><button class="btn btn-ghost btn-sm" name="action" value="block" onclick="return confirm('Block this Pilot?')">Block</button><?php endif; ?>
+    </form></td>
+  </tr>
+  <?php endforeach; ?>
+  <?php if (!$list): ?><tr><td colspan="8" class="center small">No Pilots yet. Share <?= e(url('pilot-register.php')) ?> with drivers.</td></tr><?php endif; ?>
+</table></div>
+<?php admin_foot();

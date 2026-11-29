@@ -1,0 +1,226 @@
+<?php
+require __DIR__ . '/inc/bootstrap.php';
+
+/* Access: secret link (ref + token) or the logged-in customer who owns it. */
+$b = booking_by_ref(get('ref'), get('t'));
+if (!$b && ($me = current_customer()) && get('ref')) {
+    $b = row('SELECT * FROM bookings WHERE ref = ? AND customer_id = ?', [strtoupper(get('ref')), $me['id']]);
+}
+if (!$b) { http_response_code(404); page_head('Booking not found', ['noindex' => true]); echo '<section><div class="container center"><h1>Booking not found</h1><p>Please open the link from your WhatsApp / email again.</p></div></section>'; page_foot(); exit; }
+
+$self = booking_link($b);
+$c = customer_of($b);
+
+if (is_post()) {
+    csrf_check();
+    $action = post('action');
+
+    if ($action === 'seats' && can_edit_seats($b)) {
+        $n = (int) post('seats');
+        $delta = $n - (int) $b['seats'];
+        if ($n >= 1 && $n <= 7 && $delta !== 0 && $b['ride_id']
+            && q('UPDATE rides SET seats_left = seats_left - ? WHERE id = ? AND seats_left >= ?', [$delta, $b['ride_id'], $delta])->rowCount() === 0) {
+            flash('Not enough seats left on this ride.', 'err'); redirect($self);
+        }
+        if ($n >= 1 && $n <= 7 && $delta !== 0) {
+            update('bookings', (int) $b['id'], ['seats' => $n]);
+            $b = booking_recalc((int) $b['id']);
+            booking_log((int) $b['id'], $b['status'], "Seats changed to $n", 'customer');
+            notify_whatsapp((int) $b['id'], (string) cfg('owner.phone'), 'owner', "Customer changed seats for {$b['ref']} to $n. New total " . money($b['total_amount']) . '. ' . admin_link($b), $b['ref']);
+            owner_email($b, "Seats changed to $n", 'The customer changed the number of seats.');
+            flash('Seats updated.', 'ok', 'bv.seatsOk');
+        }
+        redirect($self);
+    }
+
+    if ($action === 'cancel' && can_cancel($b)) {
+        if (!post('confirm')) { flash('Tick the box to confirm cancellation.', 'err'); redirect($self . '#cancel'); }
+        booking_cancel($b, 'customer', post('reason') ?: 'Cancelled by customer');
+        flash('Your booking has been cancelled.', 'ok', 'bv.cancelOk');
+        redirect($self);
+    }
+
+    if ($action === 'upi' && $b['status'] === 'matched' && cfg('upi.enabled')) {
+        $utr = preg_replace('/\D/', '', post('utr'));
+        if (strlen($utr) !== 12) { flash('Enter the 12-digit UPI transaction ID (UTR).', 'err', 'bv.utrErr'); redirect($self . '#pay'); }
+        if (val('SELECT 1 FROM bookings WHERE payment_ref = ? AND id <> ?', [$utr, $b['id']])) { flash('This transaction ID was already used.', 'err'); redirect($self . '#pay'); }
+        $b = booking_set_status($b, 'payment_review', ['payment_method' => 'upi', 'payment_ref' => $utr], "UPI UTR $utr submitted", 'customer');
+        notify_payment_review($b);
+        flash('Thanks! We are verifying your payment.', 'ok', 'bv.utrOk');
+        redirect($self);
+    }
+
+    if ($action === 'rzp_order' && $b['status'] === 'matched' && rzp_enabled()) {
+        $order = rzp_create_order($b);
+        if (!$order) json_out(['ok' => false, 'msg' => 'Payment could not be started. Please try UPI or contact us.'], 502);
+        json_out(['ok' => true, 'key' => cfg('razorpay.key_id'), 'order_id' => $order, 'amount' => (int) $b['total_amount'] * 100,
+            'name' => 'UniGo', 'description' => 'Booking ' . $b['ref'],
+            'prefill' => ['name' => $c['name'], 'contact' => '+' . $c['phone'], 'email' => $c['email']]]);
+    }
+
+    if ($action === 'rzp_verify' && rzp_enabled()) {
+        $oid = post('razorpay_order_id'); $pid = post('razorpay_payment_id'); $sig = post('razorpay_signature');
+        if ($oid !== '' && $oid === $b['rzp_order_id'] && rzp_verify_signature($oid, $pid, $sig)) {
+            mark_paid($b, 'razorpay', $pid, 'customer');
+            flash('Payment successful. Your travel is confirmed!', 'ok', 'bv.paidOk');
+        } else {
+            flash('We could not verify the payment. If money was debited, it will be confirmed automatically or refunded.', 'err');
+        }
+        redirect($self);
+    }
+    redirect($self);
+}
+
+$p = pilot_of($b);
+$pol = refund_policy($b);
+$steps = ['requested' => 'bv.st1', 'confirmed' => 'bv.st2', 'matched' => 'bv.st3', 'paid' => 'bv.st4', 'completed' => 'bv.st5'];
+$order = array_keys($steps);
+$curIdx = array_search($b['status'] === 'payment_review' ? 'matched' : $b['status'], $order, true);
+page_head('Booking ' . $b['ref'], ['noindex' => true]);
+?>
+<section class="page-top">
+  <div class="container">
+    <p class="small light"><span data-i18n="bv.booking">Booking</span> · <?= e(date('d M Y, g:i A', strtotime($b['created_at']))) ?></p>
+    <h1><?= e($b['ref']) ?> <?= status_badge($b['status']) ?></h1>
+  </div>
+</section>
+
+<div class="container narrow" style="padding-bottom:60px">
+  <?= flashes() ?>
+
+  <?php if ($b['status'] !== 'cancelled'): ?>
+  <ol class="progress">
+    <?php foreach ($steps as $s => $key): $i = array_search($s, $order, true); ?>
+      <li class="<?= $curIdx !== false && ($i < $curIdx || $b['status'] === 'completed') ? 'done' : ($i === $curIdx ? 'now' : '') ?>"><span data-i18n="<?= $key ?>"><?= e(['Booked', 'Confirmed', 'Pilot matched', 'Paid', 'Completed'][$i]) ?></span></li>
+    <?php endforeach; ?>
+  </ol>
+  <?php endif; ?>
+
+  <div class="panel status-box">
+  <?php switch ($b['status']):
+    case 'requested': ?>
+      <h3 data-i18n="bv.reqT">We have your booking 🎉</h3>
+      <p><span data-i18n="bv.reqD">Our team will call you shortly on</span> <strong><?= e(show_phone($c['phone'])) ?></strong> <span data-i18n="bv.reqD2">to confirm the details.</span></p>
+      <?php if ($b['fare_mode'] === 'request'): ?><p class="small" data-i18n="bv.reqPrice">You asked for a price — we are collecting the best price from our Pilots.</p><?php endif; ?>
+      <?php break;
+    case 'confirmed': ?>
+      <h3 data-i18n="bv.confT">Confirmed ✅</h3>
+      <p data-i18n="bv.confD">We are now matching a Pilot for you. You will get the Pilot's details and a payment link on WhatsApp.</p>
+      <?php break;
+    case 'matched': ?>
+      <h3 data-i18n="bv.matchT">Your Pilot is ready — please pay to confirm</h3>
+      <?php break;
+    case 'payment_review': ?>
+      <h3 data-i18n="bv.revT">Verifying your payment</h3>
+      <p><span data-i18n="bv.revD">We received your UPI transaction ID</span> <strong><?= e($b['payment_ref']) ?></strong>. <span data-i18n="bv.revD2">You'll get a confirmation message once it is verified.</span></p>
+      <?php break;
+    case 'paid': ?>
+      <h3 data-i18n="bv.paidT">Travel confirmed 🚖</h3>
+      <p data-i18n="bv.paidD">Your Pilot will call you before pickup. Happy journey!</p>
+      <?php break;
+    case 'completed': ?>
+      <h3 data-i18n="bv.doneT">Thanks for riding with UniGo!</h3>
+      <?php if (!val('SELECT 1 FROM feedback WHERE booking_id = ?', [$b['id']])): ?>
+        <a class="btn btn-gold" href="<?= e(feedback_link($b)) ?>" data-i18n="bv.rate">⭐ Rate your ride</a>
+      <?php else: ?><p data-i18n="bv.rated">Thank you for your feedback.</p><?php endif; ?>
+      <?php if ($b['reward_coupon'] && ($rc = row('SELECT * FROM coupons WHERE code = ?', [$b['reward_coupon']]))): ?>
+        <div class="coupon-card"><span data-i18n="bv.gift">Your gift for the next ride</span><strong><?= e($rc['code']) ?></strong><small><?= e(coupon_describe($rc)) ?> · <span data-i18n="bv.validTill">valid till</span> <?= e(date('d M Y', strtotime($rc['expires_at']))) ?></small>
+          <a class="btn btn-navy btn-sm" href="<?= e(url('book.php?coupon=' . $rc['code'])) ?>" data-i18n="bv.useNow">Book with this code</a></div>
+      <?php endif; ?>
+      <?php break;
+    case 'cancelled': ?>
+      <h3 data-i18n="bv.canT">This booking was cancelled</h3>
+      <?php if ($b['refund_amount']): ?>
+        <p><span data-i18n="bv.refund">Refund</span>: <strong><?= money($b['refund_amount']) ?></strong> (<?= (int) $b['refund_percent'] ?>%) — <?= e($b['refund_status'] === 'refunded' ? 'processed' : 'will be processed in 5–7 working days') ?></p>
+      <?php elseif ($b['paid_at']): ?>
+        <p data-i18n="bv.noRefund">As per our cancellation policy, this cancellation is not eligible for a refund.</p>
+      <?php endif; ?>
+      <?php break;
+  endswitch; ?>
+
+  <?php if ($p && in_array($b['status'], ['matched', 'payment_review', 'paid'], true)): ?>
+    <div class="pilot-card">
+      <div class="avatar">🧑‍✈️</div>
+      <div><strong><?= e($p['name']) ?></strong><div class="small"><?= e($p['vehicle_type']) ?> · <?= e($p['vehicle_no']) ?></div>
+        <?php $avg = val('SELECT AVG(pilot_rating) FROM feedback WHERE pilot_id = ?', [$p['id']]); if ($avg): ?><div class="small">⭐ <?= number_format((float) $avg, 1) ?></div><?php endif; ?></div>
+      <a class="btn btn-ghost btn-sm" href="tel:+<?= e($p['phone']) ?>" data-i18n="bv.call">📞 Call</a>
+    </div>
+  <?php endif; ?>
+
+  <?php if ($b['status'] === 'matched'): ?>
+    <div id="pay" class="pay-box">
+      <div class="pay-amount"><span data-i18n="bv.toPay">Amount to pay</span><strong><?= money($b['total_amount']) ?></strong></div>
+      <?php if (rzp_enabled()): ?>
+        <button class="btn btn-gold btn-block btn-lg" id="rzpBtn" data-i18n="bv.payOnline">Pay online (UPI / Card / Netbanking)</button>
+        <form method="post" id="rzpForm" class="hidden"><?= csrf_field() ?><input type="hidden" name="action" value="rzp_verify">
+          <input type="hidden" name="razorpay_order_id"><input type="hidden" name="razorpay_payment_id"><input type="hidden" name="razorpay_signature"></form>
+        <script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
+      <?php endif; ?>
+      <?php if (cfg('upi.enabled')): ?>
+        <details class="upi" <?= rzp_enabled() ? '' : 'open' ?>>
+          <summary data-i18n="bv.upiT">Pay directly by UPI (GPay / PhonePe / Paytm)</summary>
+          <a class="btn btn-navy btn-block upi-app" href="<?= e(upi_link($b)) ?>" data-i18n="bv.upiOpen">Open UPI app to pay</a>
+          <p class="small"><span data-i18n="bv.upiOr">Or pay to UPI ID</span> <strong class="copy" data-copy="<?= e(cfg('upi.vpa')) ?>"><?= e(cfg('upi.vpa')) ?></strong> — <?= money($b['total_amount']) ?></p>
+          <form method="post" class="inline-btn">
+            <?= csrf_field() ?><input type="hidden" name="action" value="upi">
+            <input name="utr" inputmode="numeric" maxlength="12" placeholder="12-digit UTR / Transaction ID" data-i18n-ph="bv.utrPh" required>
+            <button class="btn btn-gold btn-sm" data-i18n="bv.utrBtn">I have paid</button>
+          </form>
+        </details>
+      <?php endif; ?>
+    </div>
+  <?php endif; ?>
+  </div>
+
+  <div class="panel">
+    <h3 data-i18n="bv.details">Trip details</h3>
+    <dl class="kv">
+      <dt data-i18n="bv.type">Type</dt><dd data-i18n="bk.<?= e($b['trip_type']) ?>"><?= e(TRIP_TYPES[$b['trip_type']]) ?></dd>
+      <dt data-i18n="bk.from">From</dt><dd><?= e($b['from_place']) ?></dd>
+      <dt data-i18n="bk.to">To</dt><dd><?= e($b['to_place']) ?></dd>
+      <dt data-i18n="bv.pickup">Pickup</dt><dd><?= e(date('D, d M Y', strtotime($b['travel_date']))) ?> · <?= e(date('g:i A', strtotime($b['travel_time']))) ?><br><span class="small"><?= e($b['pickup_address']) ?></span></dd>
+      <?php if ($b['trip_type'] === 'airport'): ?><dt data-i18n="bv.flight">Flight</dt><dd><?= e(flight_line($b)) ?></dd><?php endif; ?>
+      <dt><?= $b['trip_type'] === 'full' ? '<span data-i18n="bf.passengers">Passengers</span>' : '<span data-i18n="bk.seats">Seats</span>' ?></dt>
+      <dd><?= (int) $b['seats'] ?>
+        <?php if (can_edit_seats($b)): ?>
+          <form method="post" class="seat-edit"><?= csrf_field() ?><input type="hidden" name="action" value="seats">
+            <div class="stepper sm"><button type="button" data-step="-1">−</button><input name="seats" type="number" min="1" max="7" value="<?= (int) $b['seats'] ?>"><button type="button" data-step="1">+</button></div>
+            <button class="btn btn-ghost btn-sm" data-i18n="bv.update">Update</button></form>
+        <?php endif; ?></dd>
+    </dl>
+    <h3 style="margin-top:18px" data-i18n="bf.s2">Fare</h3>
+    <dl class="kv">
+      <?php if ($b['fare_per_seat'] !== null): ?>
+        <dt data-i18n="bf.fareLine">Fare</dt><dd><?= money($b['fare_per_seat']) ?> <?= e(unit_label($b)) ?><?= $b['fare_mode'] === 'offer' ? ' <span class="badge">your offer</span>' : '' ?></dd>
+        <?php if ($b['extra_per_seat']): ?><dt data-i18n="bf.extraLine">Your extra</dt><dd>+<?= money($b['extra_per_seat']) ?> <?= e(unit_label($b)) ?></dd><?php endif; ?>
+        <?php if ($b['discount']): ?><dt data-i18n="bf.discount">Coupon discount</dt><dd>−<?= money($b['discount']) ?> (<?= e($b['coupon_code']) ?>)</dd><?php endif; ?>
+        <dt data-i18n="bf.total">Total</dt><dd><strong class="big-money"><?= money($b['total_amount']) ?></strong></dd>
+      <?php else: ?>
+        <dt data-i18n="bf.total">Total</dt><dd data-i18n="bv.priceSoon">We will call you with the price.</dd>
+        <?php if ($b['coupon_code']): ?><dt data-i18n="bf.coupon">Coupon</dt><dd><?= e($b['coupon_code']) ?></dd><?php endif; ?>
+      <?php endif; ?>
+    </dl>
+  </div>
+
+  <?php if (can_cancel($b)): ?>
+  <details class="panel" id="cancel">
+    <summary class="danger-link" data-i18n="bv.cancelT">Cancel this booking</summary>
+    <p class="small" style="margin:10px 0"><a href="<?= e(url('policy.php')) ?>" target="_blank" data-i18n="nav.policy">Cancellation policy</a>:
+      <span data-i18n="po.short">100% refund 48+ hrs before pickup, 50% at 24–48 hrs, no refund within 24 hrs.</span></p>
+    <?php if ($pol['paid'] > 0): ?>
+      <div class="alert <?= $pol['percent'] ? 'alert-ok' : 'alert-err' ?>"><span data-i18n="bv.ifCancel">If you cancel now, your refund is</span> <strong><?= money($pol['amount']) ?></strong> (<?= $pol['percent'] ?>%).</div>
+    <?php else: ?>
+      <p class="small" data-i18n="bv.notPaid">You have not paid yet, so there is no charge for cancelling.</p>
+    <?php endif; ?>
+    <form method="post">
+      <?= csrf_field() ?><input type="hidden" name="action" value="cancel">
+      <div class="field"><label data-i18n="bv.reason">Reason (optional)</label><input name="reason" maxlength="200"></div>
+      <label class="check"><input type="checkbox" name="confirm" value="1"><span data-i18n="bv.confirmCancel">Yes, cancel my booking</span></label>
+      <button class="btn btn-danger" data-i18n="bv.cancelBtn">Cancel booking</button>
+    </form>
+  </details>
+  <?php endif; ?>
+
+  <?= utt_ad('wide') ?>
+</div>
+<?php page_foot();

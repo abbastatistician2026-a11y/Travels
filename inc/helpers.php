@@ -1,0 +1,125 @@
+<?php
+/* Shared helpers: escaping, CSRF, sessions, validation, rate limits. */
+
+function e($s): string { return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8'); }
+function now(): string { return date('Y-m-d H:i:s'); }
+function url(string $path = ''): string { return rtrim((string) cfg('app_url'), '/') . '/' . ltrim($path, '/'); }
+function redirect(string $to): never { header('Location: ' . $to); exit; }
+function is_post(): bool { return ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'; }
+function post(string $k, $d = '') { return is_string($_POST[$k] ?? null) ? trim($_POST[$k]) : $d; }
+function get(string $k, $d = '') { return is_string($_GET[$k] ?? null) ? trim($_GET[$k]) : $d; }
+function client_ip(): string { return $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'; }
+function money($n): string { return $n === null ? '—' : '₹' . number_format((int) $n); }
+function rand_token(int $bytes = 24): string { return bin2hex(random_bytes($bytes)); }
+
+/** Human-friendly code without look-alike characters (0/O, 1/I). */
+function rand_code(int $len = 6): string {
+    $abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    $s = '';
+    for ($i = 0; $i < $len; $i++) $s .= $abc[random_int(0, strlen($abc) - 1)];
+    return $s;
+}
+
+/** Returns 91XXXXXXXXXX for a valid Indian mobile, or null. */
+function norm_phone(string $p): ?string {
+    $d = preg_replace('/\D/', '', $p);
+    if (strlen($d) === 12 && str_starts_with($d, '91')) $d = substr($d, 2);
+    if (strlen($d) === 11 && $d[0] === '0') $d = substr($d, 1);
+    return preg_match('/^[6-9]\d{9}$/', $d) ? '91' . $d : null;
+}
+function show_phone(?string $p): string {
+    if (!$p) return '';
+    $d = substr($p, -10);
+    return '+91 ' . substr($d, 0, 5) . ' ' . substr($d, 5);
+}
+function valid_date(string $d): bool {
+    $x = DateTime::createFromFormat('Y-m-d', $d);
+    return $x && $x->format('Y-m-d') === $d;
+}
+function valid_time(string $t): bool { return (bool) preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $t); }
+
+/* ---- CSRF ---- */
+function csrf_token(): string {
+    if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = rand_token(16);
+    return $_SESSION['csrf'];
+}
+function csrf_field(): string { return '<input type="hidden" name="csrf" value="' . e(csrf_token()) . '">'; }
+function csrf_check(): void {
+    $t = $_POST['csrf'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
+    if (!is_string($t) || !hash_equals(csrf_token(), $t)) {
+        http_response_code(419);
+        exit('Session expired. Please go back, refresh the page and try again.');
+    }
+}
+
+/* ---- Flash messages ---- */
+function flash(string $msg, string $type = 'ok', string $i18n = ''): void {
+    $_SESSION['flash'][] = [$type, $msg, $i18n];
+}
+function flashes(): string {
+    $out = '';
+    foreach ($_SESSION['flash'] ?? [] as [$type, $msg, $key]) {
+        $out .= '<div class="alert alert-' . e($type) . '"' . ($key ? ' data-i18n="' . e($key) . '"' : '') . '>' . e($msg) . '</div>';
+    }
+    unset($_SESSION['flash']);
+    return $out;
+}
+
+/* ---- Rate limiting (per key in a time window) ---- */
+function rate_limited(string $key, int $max, int $seconds): bool {
+    $since = date('Y-m-d H:i:s', time() - $seconds);
+    if (random_int(1, 50) === 1) q('DELETE FROM rate_limits WHERE created_at < ?', [date('Y-m-d H:i:s', time() - 86400)]);
+    $n = (int) val('SELECT COUNT(*) FROM rate_limits WHERE rkey = ? AND created_at > ?', [$key, $since]);
+    if ($n >= $max) return true;
+    insert('rate_limits', ['rkey' => $key, 'created_at' => now()]);
+    return false;
+}
+
+/* ---- Logged-in users ---- */
+function login_user(string $role, int $id, string $phone = ''): void {
+    session_regenerate_id(true);
+    $_SESSION['user'] = ['role' => $role, 'id' => $id, 'phone' => $phone];
+}
+function logout_user(): void {
+    $_SESSION = [];
+    session_regenerate_id(true);
+}
+function user(?string $role = null): ?array {
+    $u = $_SESSION['user'] ?? null;
+    if (!$u || ($role && $u['role'] !== $role)) return null;
+    return $u;
+}
+function require_role(string $role): array {
+    $u = user($role);
+    if (!$u) redirect($role === 'admin' ? url('admin/login.php') : url('login.php?role=' . $role));
+    return $u;
+}
+function current_customer(): ?array {
+    $u = user('customer');
+    return $u ? row('SELECT * FROM customers WHERE id = ?', [$u['id']]) : null;
+}
+function current_pilot(): ?array {
+    $u = user('pilot');
+    return $u ? row('SELECT * FROM pilots WHERE id = ?', [$u['id']]) : null;
+}
+
+/** Find or create a customer by phone, updating name/email if given. */
+function upsert_customer(string $phone, string $name = '', string $email = ''): array {
+    $c = row('SELECT * FROM customers WHERE phone = ?', [$phone]);
+    if (!$c) {
+        $id = insert('customers', ['phone' => $phone, 'name' => $name, 'email' => $email, 'created_at' => now()]);
+        return row('SELECT * FROM customers WHERE id = ?', [$id]);
+    }
+    $upd = [];
+    if ($name !== '' && $name !== $c['name']) $upd['name'] = $name;
+    if ($email !== '' && $email !== $c['email']) $upd['email'] = $email;
+    if ($upd) { update('customers', (int) $c['id'], $upd); $c = array_merge($c, $upd); }
+    return $c;
+}
+
+function json_out($data, int $code = 200): never {
+    http_response_code($code);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($data);
+    exit;
+}

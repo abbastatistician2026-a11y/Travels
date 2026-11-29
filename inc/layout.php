@@ -1,0 +1,156 @@
+<?php
+/* Page chrome shared by all pages. */
+
+function asset(string $p): string {
+    $f = ROOT . '/assets/' . $p;
+    return url('assets/' . $p) . (is_file($f) ? '?v=' . filemtime($f) : '');
+}
+
+function page_head(string $title, array $o = []): void {
+    $desc = $o['desc'] ?? 'UniGo by Unicorn Travel & Tourism — shared taxis, airport drops & pickups and tour packages from Lalpet, Chidambaram, Kattumannarkoil and nearby towns.';
+    $u = user();
+    ?><!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><?= e($title) ?> — UniGo</title>
+  <meta name="description" content="<?= e($desc) ?>">
+  <meta name="theme-color" content="#14213D">
+  <meta name="csrf" content="<?= e(csrf_token()) ?>">
+  <?php if (!empty($o['noindex'])): ?><meta name="robots" content="noindex"><?php endif; ?>
+  <link rel="icon" href="<?= e(url('favicon.svg')) ?>" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="<?= e(asset('css/style.css')) ?>">
+</head>
+<body class="<?= e($o['body'] ?? '') ?>">
+<header class="header">
+  <div class="container">
+    <a href="<?= e(url('')) ?>" class="brand"><img src="<?= e(asset('img/logo.svg')) ?>" alt="UniGo by Unicorn Travel & Tourism"></a>
+    <nav class="nav">
+      <a href="<?= e(url('#routes')) ?>" data-i18n="nav.routes">Routes</a>
+      <a href="<?= e(url('#services')) ?>" data-i18n="nav.services">Services</a>
+      <a href="<?= e(url('#packages')) ?>" data-i18n="nav.packages">Tours</a>
+      <a href="<?= e(url('#pilots')) ?>" data-i18n="nav.pilots">Pilots</a>
+      <a href="<?= e(url('policy.php')) ?>" data-i18n="nav.policy">Cancellation</a>
+      <?php if ($u && $u['role'] === 'customer'): ?>
+        <a href="<?= e(url('my-bookings.php')) ?>" data-i18n="nav.my">My bookings</a>
+      <?php elseif ($u && $u['role'] === 'pilot'): ?>
+        <a href="<?= e(url('pilot/')) ?>" data-i18n="nav.pilotApp">Pilot app</a>
+      <?php else: ?>
+        <a href="<?= e(url('login.php')) ?>" data-i18n="btn.login">Log in</a>
+      <?php endif; ?>
+    </nav>
+    <div class="header-actions">
+      <div class="lang-toggle" aria-label="Language"><button data-lang="en" class="active">EN</button><button data-lang="ta">தமிழ்</button></div>
+      <a href="<?= e(url('book.php')) ?>" class="btn btn-gold btn-sm" data-i18n="btn.book">Book now</a>
+      <button class="menu-btn" aria-label="Menu">☰</button>
+    </div>
+  </div>
+</header>
+<?php
+}
+
+function utt_ad(string $variant = 'wide'): string {
+    return '<a class="utt-ad utt-' . e($variant) . '" href="' . e(cfg('utt_url', 'https://unicorntravelandtourism.com/')) . '" target="_blank" rel="noopener sponsored">'
+        . '<img src="' . e(asset('img/utt-ad.svg')) . '" alt="Book your flight with Unicorn Travel & Tourism and get a UniGo airport taxi coupon" loading="lazy"></a>';
+}
+
+function page_foot(): void {
+    ?>
+<footer class="footer">
+  <div class="container">
+    <div class="grid">
+      <div>
+        <div class="brand-light"><img src="<?= e(asset('img/logo-mark.svg')) ?>" alt=""><span>Uni<span class="gold">Go</span></span></div>
+        <p data-i18n="ft.tag">Share the ride. Arrive in comfort. The shared-taxi service of Unicorn Travel & Tourism.</p>
+      </div>
+      <div>
+        <h4 data-i18n="ft.services">Services</h4>
+        <ul>
+          <li><a href="<?= e(url('book.php?type=shared')) ?>" data-i18n="sv.1t">Shared Taxi</a></li>
+          <li><a href="<?= e(url('book.php?type=airport')) ?>" data-i18n="sv.2t">Airport Drop & Pickup</a></li>
+          <li><a href="<?= e(url('book.php?type=full')) ?>" data-i18n="sv.3t">Private Cab</a></li>
+          <li><a href="<?= e(url('#packages')) ?>" data-i18n="sv.4t">Tour Packages</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4 data-i18n="ft.company">Company</h4>
+        <ul>
+          <li><a href="<?= e(cfg('utt_url')) ?>" target="_blank" rel="noopener" data-i18n="ft.about">About UTT</a></li>
+          <li><a href="<?= e(url('pilot-register.php')) ?>" data-i18n="pi.join">Join as Pilot</a></li>
+          <li><a href="<?= e(url('policy.php')) ?>" data-i18n="nav.policy">Cancellation policy</a></li>
+          <li><a href="<?= e(url('terms.php')) ?>">Terms</a> · <a href="<?= e(url('privacy.php')) ?>">Privacy</a></li>
+          <li><a href="<?= e(url('admin/')) ?>">Owner login</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4 data-i18n="ft.contact">Contact</h4>
+        <ul>
+          <li>📞 <a href="tel:+<?= e(cfg('owner.phone')) ?>"><?= e(show_phone((string) cfg('owner.phone'))) ?></a></li>
+          <li>✉️ <a href="mailto:<?= e(cfg('mail.from_email')) ?>"><?= e(cfg('mail.from_email')) ?></a></li>
+          <li>📍 <span data-i18n="pl.lalpet">Lalpet</span>, Cuddalore Dt.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© <?= date('Y') ?> UniGo by Unicorn Travel & Tourism. <span data-i18n="ft.rights">All rights reserved.</span></span>
+      <span>Made with ♥ in Tamil Nadu</span>
+    </div>
+  </div>
+</footer>
+<a class="wa" href="<?= e(wa_link((string) cfg('owner.phone'), 'Hi UniGo! I need help with a booking.')) ?>" target="_blank" rel="noopener" aria-label="WhatsApp">
+  <svg viewBox="0 0 32 32"><path d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3zm0 23.7c-2 0-4-.6-5.7-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.7 10.7 0 1 1 16 26.7zm5.9-8c-.3-.2-1.9-1-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7 0a8.8 8.8 0 0 1-4.4-3.8c-.3-.6.3-.5 1-1.7.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.9.4 3.7 3.7 0 0 0-1.1 2.7 6.4 6.4 0 0 0 1.3 3.4 14.6 14.6 0 0 0 5.6 5c2.1.9 2.9 1 4 .8a3.4 3.4 0 0 0 2.2-1.6 2.8 2.8 0 0 0 .2-1.6c0-.1-.3-.2-.6-.4z"/></svg>
+</a>
+<script src="<?= e(asset('js/i18n.js')) ?>"></script>
+<script src="<?= e(asset('js/app.js')) ?>"></script>
+</body>
+</html>
+<?php
+}
+
+/* ---------------- Owner admin ---------------- */
+
+function admin_head(string $title): void {
+    $pending = (int) val("SELECT COUNT(*) FROM outbox WHERE channel = 'whatsapp' AND status IN ('pending','failed')");
+    $newB = (int) val("SELECT COUNT(*) FROM bookings WHERE status IN ('requested','payment_review')");
+    $newP = (int) val("SELECT COUNT(*) FROM pilots WHERE status = 'pending'");
+    $newR = (int) val("SELECT COUNT(*) FROM rides WHERE status = 'pending'");
+    $cur = basename($_SERVER['SCRIPT_NAME'] ?? '');
+    $link = function (string $file, string $label, int $n = 0) use ($cur) {
+        return '<a class="' . ($cur === $file ? 'on' : '') . '" href="' . e(url('admin/' . $file)) . '">' . e($label)
+            . ($n ? ' <span class="count">' . $n . '</span>' : '') . '</a>';
+    };
+    ?><!DOCTYPE html>
+<html lang="en"><head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex"><meta name="csrf" content="<?= e(csrf_token()) ?>">
+  <title><?= e($title) ?> — UniGo Admin</title>
+  <link rel="icon" href="<?= e(url('favicon.svg')) ?>" type="image/svg+xml">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="<?= e(asset('css/style.css')) ?>">
+</head><body class="admin">
+<header class="admin-top">
+  <div class="container">
+    <a href="<?= e(url('admin/')) ?>" class="brand-light"><img src="<?= e(asset('img/logo-mark.svg')) ?>" alt=""><span>Uni<span class="gold">Go</span> <small>Owner</small></span></a>
+    <nav class="admin-nav">
+      <?= $link('index.php', 'Bookings', $newB) ?>
+      <?= $link('outbox.php', 'Messages', $pending) ?>
+      <?= $link('rides.php', 'Pilot rides', $newR) ?>
+      <?= $link('pilots.php', 'Pilots', $newP) ?>
+      <?= $link('routes.php', 'Routes & fares') ?>
+      <?= $link('coupons.php', 'Coupons') ?>
+      <?= $link('feedback.php', 'Feedback') ?>
+      <a href="<?= e(url('logout.php')) ?>">Log out</a>
+    </nav>
+  </div>
+</header>
+<main class="container admin-main">
+<?= flashes() ?>
+<?php
+}
+function admin_foot(): void {
+    echo '</main><script src="' . e(asset('js/app.js')) . '"></script></body></html>';
+}
