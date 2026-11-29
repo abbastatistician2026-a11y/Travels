@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UniGo — Shared Taxi from Lalpet, Chidambaram & Kattumannarkoil to Chennai</title>
+  <meta name="description" content="UniGo by Unicorn Travel & Tourism: premium shared taxis, Chennai & Trichy airport drops and pickups, and tour packages from Lalpet, Chidambaram, Kattumannarkoil and nearby towns.">
+  <meta name="theme-color" content="#14213D">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+<header class="header">
+  <div class="container">
+    <a href="index.html" class="brand"><img src="assets/img/logo.svg" alt="UniGo by Unicorn Travel & Tourism"></a>
+    <nav class="nav">
+      <a href="#routes" data-i18n="nav.routes">Routes</a>
+      <a href="#services" data-i18n="nav.services">Services</a>
+      <a href="#packages" data-i18n="nav.packages">Tours</a>
+      <a href="#pilots" data-i18n="nav.pilots">Pilots</a>
+      <a href="#faq" data-i18n="nav.faq">FAQ</a>
+    </nav>
+    <div class="header-actions">
+      <div class="lang-toggle" aria-label="Language">
+        <button data-lang="en" class="active">EN</button>
+        <button data-lang="ta">தமிழ்</button>
+      </div>
+      <a href="login.html" class="btn btn-navy btn-sm" data-i18n="btn.login">Log in</a>
+      <button class="menu-btn" aria-label="Menu">☰</button>
+    </div>
+  </div>
+</header>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="container">
+    <div>
+      <span class="eyebrow" data-i18n="hero.eyebrow">Lalpet • Chidambaram • Kattumannarkoil ⇄ Chennai</span>
+      <h1 data-i18n="hero.title">Share the ride.<br><span class="gold">Arrive in comfort.</span></h1>
+      <p class="lead" data-i18n="hero.lead">Premium shared taxis from your hometown to Chennai and the airport — verified pilots, fixed seat fares and doorstep pickup.</p>
+      <div class="hero-stats">
+        <div><strong data-i18n="hero.s1v">Daily</strong><span data-i18n="hero.s1">Departures to Chennai</span></div>
+        <div><strong>100%</strong><span data-i18n="hero.s2">Verified pilots</span></div>
+        <div><strong>24×7</strong><span data-i18n="hero.s3">WhatsApp support</span></div>
+      </div>
+    </div>
+
+    <form class="book-card" id="bookForm">
+      <div class="tabs">
+        <button type="button" class="active" data-mode="shared" data-i18n="bk.shared">Shared seat</button>
+        <button type="button" data-mode="airport" data-i18n="bk.airport">Airport</button>
+        <button type="button" data-mode="full" data-i18n="bk.full">Full cab</button>
+      </div>
+      <div class="field">
+        <label for="from" data-i18n="bk.from">From</label>
+        <select id="from">
+          <option value="lalpet" data-i18n="pl.lalpet">Lalpet</option>
+          <option value="chidambaram" data-i18n="pl.chidambaram">Chidambaram</option>
+          <option value="kattumannarkoil" data-i18n="pl.kattumannarkoil">Kattumannarkoil</option>
+          <option value="sethiathope" data-i18n="pl.sethiathope">Sethiathope</option>
+          <option value="bhuvanagiri" data-i18n="pl.bhuvanagiri">Bhuvanagiri</option>
+          <option value="srimushnam" data-i18n="pl.srimushnam">Srimushnam</option>
+          <option value="chennai" data-i18n="pl.chennai">Chennai</option>
+          <option value="maa" data-i18n="pl.maa">Chennai Airport (MAA)</option>
+        </select>
+      </div>
+      <div class="swap"><button type="button" id="swapBtn" aria-label="Swap">⇅</button></div>
+      <div class="field">
+        <label for="to" data-i18n="bk.to">To</label>
+        <select id="to">
+          <option value="chennai" data-i18n="pl.chennai">Chennai</option>
+          <option value="maa" data-i18n="pl.maa">Chennai Airport (MAA)</option>
+          <option value="trz" data-i18n="pl.trz">Trichy Airport (TRZ)</option>
+          <option value="pondy" data-i18n="pl.pondy">Pondicherry</option>
+          <option value="lalpet" data-i18n="pl.lalpet">Lalpet</option>
+          <option value="chidambaram" data-i18n="pl.chidambaram">Chidambaram</option>
+          <option value="kattumannarkoil" data-i18n="pl.kattumannarkoil">Kattumannarkoil</option>
+        </select>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="date" data-i18n="bk.date">Date</label>
+          <input type="date" id="date" required>
+        </div>
+        <div class="field">
+          <label for="time" data-i18n="bk.time">Time</label>
+          <select id="time">
+            <option data-i18n="bk.morning">Morning (5–8 AM)</option>
+            <option data-i18n="bk.noon">Noon (11 AM–2 PM)</option>
+            <option data-i18n="bk.night">Night (9–11 PM)</option>
+          </select>
+        </div>
+      </div>
+      <div class="field" id="seatField">
+        <label for="seats" data-i18n="bk.seats">Seats</label>
+        <select id="seats"><option>1</option><option>2</option><option>3</option><option>4</option></select>
+      </div>
+      <div class="fare-hint">
+        <span><span data-i18n="bk.fare">Estimated fare</span> · <span id="fareLabel" data-i18n="bk.perseat">per seat</span></span>
+        <strong id="fare">—</strong>
+      </div>
+      <button class="btn btn-gold btn-block" type="submit" data-i18n="bk.find">Book my ride</button>
+      <p class="small" style="text-align:center;margin-top:10px" data-i18n="bk.note">Book now — we confirm on WhatsApp</p>
+    </form>
+  </div>
+</section>
+
+<!-- SERVICES -->
+<section id="services">
+  <div class="container">
+    <div class="section-head">
+      <span class="eyebrow" data-i18n="sv.eyebrow">What we do</span>
+      <h2 data-i18n="sv.title">One ride partner for every journey</h2>
+      <p data-i18n="sv.sub">A single seat, an airport drop or a family tour — all in one place.</p>
+    </div>
+    <div class="grid grid-4">
+      <div class="card"><div class="icon">🚖</div><h3 data-i18n="sv.1t">Shared Taxi</h3><p data-i18n="sv.1d">Book a single seat in a sedan or SUV to Chennai. Pay only for your seat.</p></div>
+      <div class="card"><div class="icon">✈️</div><h3 data-i18n="sv.2t">Airport Drop & Pickup</h3><p data-i18n="sv.2d">On-time drops to Chennai (MAA) and Trichy airports, with flight tracking for pickups.</p></div>
+      <div class="card"><div class="icon">🚘</div><h3 data-i18n="sv.3t">Private Cab</h3><p data-i18n="sv.3d">Book the full car for family trips, functions or hospital visits.</p></div>
+      <div class="card"><div class="icon">🛕</div><h3 data-i18n="sv.4t">Tour Packages</h3><p data-i18n="sv.4d">Temple circuits, beach getaways and hill-station tours, planned end to end.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ROUTES -->
+<section id="routes" class="bg-cream">
+  <div class="container">
+    <div class="section-head">
+      <span class="eyebrow" data-i18n="rt.eyebrow">Popular routes</span>
+      <h2 data-i18n="rt.title">From our towns to Chennai, every day</h2>
+      <p data-i18n="rt.sub">Doorstep pickup across Lalpet, Chidambaram, Kattumannarkoil, Sethiathope, Bhuvanagiri, Srimushnam and nearby villages.</p>
+    </div>
+    <!-- Fares below are SAMPLE values — keep in sync with CONFIG.fares in assets/js/app.js -->
+    <div class="grid grid-3">
+      <div class="card route"><div><div class="path"><span data-i18n="pl.lalpet">Lalpet</span><span class="dash"></span><span data-i18n="pl.chennai">Chennai</span></div><small data-i18n="rt.hrs5">~5 hrs • Sedan / SUV</small></div><div class="price"><strong>₹899</strong><span data-i18n="rt.perseat">per seat</span></div></div>
+      <div class="card route"><div><div class="path"><span data-i18n="pl.chidambaram">Chidambaram</span><span class="dash"></span><span data-i18n="pl.chennai">Chennai</span></div><small data-i18n="rt.hrs5">~5 hrs • Sedan / SUV</small></div><div class="price"><strong>₹849</strong><span data-i18n="rt.perseat">per seat</span></div></div>
+      <div class="card route"><div><div class="path"><span data-i18n="pl.kattumannarkoil">Kattumannarkoil</span><span class="dash"></span><span data-i18n="pl.chennai">Chennai</span></div><small data-i18n="rt.hrs55">~5.5 hrs • Sedan / SUV</small></div><div class="price"><strong>₹949</strong><span data-i18n="rt.perseat">per seat</span></div></div>
+      <div class="card route"><div><div class="path"><span data-i18n="pl.chidambaram">Chidambaram</span><span class="dash"></span><span>MAA ✈</span></div><small data-i18n="rt.hrs45">~4.5 hrs • Sedan / SUV</small></div><div class="price"><strong>₹899</strong><span data-i18n="rt.perseat">per seat</span></div></div>
+      <div class="card route"><div><div class="path"><span data-i18n="pl.kattumannarkoil">Kattumannarkoil</span><span class="dash"></span><span>TRZ ✈</span></div><small data-i18n="rt.hrs3">~3 hrs • Sedan / SUV</small></div><div class="price"><strong>₹799</strong><span data-i18n="rt.perseat">per seat</span></div></div>
+      <div class="card route"><div><div class="path"><span data-i18n="pl.chidambaram">Chidambaram</span><span class="dash"></span><span data-i18n="pl.pondy">Pondicherry</span></div><small data-i18n="rt.hrs15">~1.5 hrs • Sedan</small></div><div class="price"><strong>₹349</strong><span data-i18n="rt.perseat">per seat</span></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section>
+  <div class="container">
+    <div class="section-head">
+      <span class="eyebrow" data-i18n="hw.eyebrow">How it works</span>
+      <h2 data-i18n="hw.title">Book in 3 simple steps</h2>
+    </div>
+    <div class="grid grid-3 steps">
+      <div class="step"><h3 class="gold-h" data-i18n="hw.1t">Choose route & seat</h3><p class="small" data-i18n="hw.1d">Pick your town, date and number of seats.</p></div>
+      <div class="step"><h3 data-i18n="hw.2t">Get your pilot</h3><p class="small" data-i18n="hw.2d">We share your pilot's name, photo and car number before the trip.</p></div>
+      <div class="step"><h3 data-i18n="hw.3t">Ride & relax</h3><p class="small" data-i18n="hw.3d">Doorstep pickup, clean AC car, drop wherever you need.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- WHY -->
+<section class="bg-cream">
+  <div class="container">
+    <div class="section-head">
+      <span class="eyebrow" data-i18n="wy.eyebrow">Why UniGo</span>
+      <h2 data-i18n="wy.title">Premium travel, honest fares</h2>
+    </div>
+    <div class="grid grid-4">
+      <div class="card"><div class="icon">🛡️</div><h3 data-i18n="wy.1t">Verified Pilots</h3><p data-i18n="wy.1d">Licence, background and vehicle checks for every pilot.</p></div>
+      <div class="card"><div class="icon">₹</div><h3 data-i18n="wy.2t">Fixed Fares</h3><p data-i18n="wy.2d">No bargaining, no surprises. You see the fare before you book.</p></div>
+      <div class="card"><div class="icon">👨‍👩‍👧</div><h3 data-i18n="wy.3t">Family-safe Rides</h3><p data-i18n="wy.3d">Trip details shared on WhatsApp so your family always knows.</p></div>
+      <div class="card"><div class="icon">🦄</div><h3 data-i18n="wy.4t">Local & Trusted</h3><p data-i18n="wy.4d">Backed by Unicorn Travel & Tourism, serving our region.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- PACKAGES -->
+<section id="packages">
+  <div class="container">
+    <div class="section-head">
+      <span class="eyebrow" data-i18n="pk.eyebrow">Tour packages</span>
+      <h2 data-i18n="pk.title">Handpicked trips, planned for you</h2>
+      <p data-i18n="pk.sub">Car, pilot and itinerary — we handle it. You enjoy the journey.</p>
+    </div>
+    <div class="grid grid-3">
+      <div class="card pkg"><div class="thumb t1"><span class="tag" data-i18n="pk.1k">1 day</span>🛕</div><div class="body"><h3 data-i18n="pk.1t">Chidambaram Temple Circuit</h3><p data-i18n="pk.1d">Nataraja Temple, Thillai Kali and Vaitheeswaran Koil.</p><div class="meta"><span></span><a href="#" class="btn btn-ghost btn-sm" data-wa="Hi UniGo! I'm interested in the Chidambaram Temple Circuit package." data-i18n="pk.enquire">Enquire</a></div></div></div>
+      <div class="card pkg"><div class="thumb t2"><span class="tag" data-i18n="pk.2k">Half day</span>🛶</div><div class="body"><h3 data-i18n="pk.2t">Pichavaram Mangroves</h3><p data-i18n="pk.2d">Boat ride through the mangrove forest and a beach evening.</p><div class="meta"><span></span><a href="#" class="btn btn-ghost btn-sm" data-wa="Hi UniGo! I'm interested in the Pichavaram Mangroves package." data-i18n="pk.enquire">Enquire</a></div></div></div>
+      <div class="card pkg"><div class="thumb t3"><span class="tag" data-i18n="pk.3k">1–2 days</span>🏖️</div><div class="body"><h3 data-i18n="pk.3t">Pondicherry Getaway</h3><p data-i18n="pk.3d">French Town, beaches and Auroville.</p><div class="meta"><span></span><a href="#" class="btn btn-ghost btn-sm" data-wa="Hi UniGo! I'm interested in the Pondicherry Getaway package." data-i18n="pk.enquire">Enquire</a></div></div></div>
+      <div class="card pkg"><div class="thumb t4"><span class="tag" data-i18n="pk.4k">2 days</span>🪔</div><div class="body"><h3 data-i18n="pk.4t">Navagraha Temples</h3><p data-i18n="pk.4d">All nine Navagraha shrines around Kumbakonam.</p><div class="meta"><span></span><a href="#" class="btn btn-ghost btn-sm" data-wa="Hi UniGo! I'm interested in the Navagraha Temples package." data-i18n="pk.enquire">Enquire</a></div></div></div>
+      <div class="card pkg"><div class="thumb t6"><span class="tag" data-i18n="pk.5k">1 day</span>🕌</div><div class="body"><h3 data-i18n="pk.5t">Velankanni & Nagore</h3><p data-i18n="pk.5d">Velankanni Basilica and Nagore Dargah.</p><div class="meta"><span></span><a href="#" class="btn btn-ghost btn-sm" data-wa="Hi UniGo! I'm interested in the Velankanni & Nagore package." data-i18n="pk.enquire">Enquire</a></div></div></div>
+      <div class="card pkg"><div class="thumb t5"><span class="tag" data-i18n="pk.6k">3 days</span>⛰️</div><div class="body"><h3 data-i18n="pk.6t">Kodaikanal / Ooty Hills</h3><p data-i18n="pk.6d">Cool hills, lakes and viewpoints.</p><div class="meta"><span></span><a href="#" class="btn btn-ghost btn-sm" data-wa="Hi UniGo! I'm interested in the Kodaikanal / Ooty package." data-i18n="pk.enquire">Enquire</a></div></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- PILOTS -->
+<section id="pilots">
+  <div class="container">
+    <div class="pilot-band">
+      <div>
+        <span class="eyebrow" data-i18n="pi.eyebrow">For Pilots</span>
+        <h2 data-i18n="pi.title">Drive with UniGo.<br><span class="gold">Become a Pilot.</span></h2>
+        <p data-i18n="pi.sub">Own a car or drive one? Join our pilot network and get steady trips to Chennai and the airports.</p>
+        <ul class="checks">
+          <li data-i18n="pi.c1">Regular bookings in both directions</li>
+          <li data-i18n="pi.c2">Transparent earnings for every trip</li>
+          <li data-i18n="pi.c3">Your own pilot dashboard</li>
+          <li data-i18n="pi.c4">Be first on the UniGo app</li>
+        </ul>
+        <div style="display:flex;gap:12px;flex-wrap:wrap">
+          <a href="pilot-register.html" class="btn btn-gold" data-i18n="pi.join">Join as Pilot</a>
+          <a href="login.html?role=pilot" class="btn btn-ghost" style="color:#fff;border-color:rgba(255,255,255,.3)" data-i18n="pi.login">Pilot login</a>
+        </div>
+      </div>
+      <div>
+        <div class="pilot-stat"><div class="big" style="font-size:1.5rem" data-i18n="pi.st1v">Sedan · SUV · Innova</div><span data-i18n="pi.st1">Vehicles we onboard</span></div>
+        <div class="pilot-stat"><div class="big">24×7</div><span data-i18n="pi.st2">Pilot support line</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section id="faq" class="bg-cream">
+  <div class="container">
+    <div class="section-head">
+      <span class="eyebrow" data-i18n="fq.eyebrow">FAQ</span>
+      <h2 data-i18n="fq.title">Frequently asked questions</h2>
+    </div>
+    <div class="faq">
+      <details open><summary data-i18n="fq.1q">How does a shared taxi work?</summary><p data-i18n="fq.1a">You book only the seats you need. Other riders going the same way share the car, so the fare is lower than a private cab.</p></details>
+      <details><summary data-i18n="fq.2q">Do you pick up from my home?</summary><p data-i18n="fq.2a">Yes. We pick up from your doorstep in Lalpet, Chidambaram, Kattumannarkoil and nearby villages, and drop you wherever you need in Chennai.</p></details>
+      <details><summary data-i18n="fq.3q">Who are the Pilots?</summary><p data-i18n="fq.3a">Pilots are our verified, experienced drivers. Every pilot's licence and vehicle documents are checked before they join.</p></details>
+      <details><summary data-i18n="fq.4q">When is the app coming?</summary><p data-i18n="fq.4a">The UniGo app is coming soon to the Play Store. Until then, book here or on WhatsApp — your account will work on the app too.</p></details>
+    </div>
+  </div>
+</section>
+
+<!-- APP BANNER -->
+<section style="padding-top:0" class="bg-cream">
+  <div class="container">
+    <div class="app-banner">
+      <div><h3 data-i18n="ap.title">The UniGo app is coming to Google Play</h3><p data-i18n="ap.sub">Get notified on WhatsApp when it launches.</p></div>
+      <a href="#" class="btn btn-navy" data-wa="Hi UniGo! Please notify me when the app launches on Play Store." data-i18n="ap.btn">Notify me</a>
+    </div>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="container">
+    <div class="grid">
+      <div>
+        <div class="brand-light"><img src="assets/img/logo-mark.svg" alt=""><span>Uni<span class="gold">Go</span></span></div>
+        <p data-i18n="ft.tag">Share the ride. Arrive in comfort. The shared-taxi service of Unicorn Travel & Tourism.</p>
+      </div>
+      <div>
+        <h4 data-i18n="ft.services">Services</h4>
+        <ul>
+          <li><a href="#services" data-i18n="sv.1t">Shared Taxi</a></li>
+          <li><a href="#services" data-i18n="sv.2t">Airport Drop & Pickup</a></li>
+          <li><a href="#services" data-i18n="sv.3t">Private Cab</a></li>
+          <li><a href="#packages" data-i18n="sv.4t">Tour Packages</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4 data-i18n="ft.company">Company</h4>
+        <ul>
+          <li><a href="https://unicorntravelandtourism.com/" target="_blank" rel="noopener" data-i18n="ft.about">About UTT</a></li>
+          <li><a href="pilot-register.html" data-i18n="pi.join">Join as Pilot</a></li>
+          <li><a href="login.html" data-i18n="btn.login">Log in</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4 data-i18n="ft.contact">Contact</h4>
+        <ul>
+          <li>📞 +91 XXXXX XXXXX</li>
+          <li>✉️ hello@unigo.in</li>
+          <li>📍 <span data-i18n="pl.lalpet">Lalpet</span>, Cuddalore Dt.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© <span id="year">2026</span> UniGo by Unicorn Travel & Tourism. <span data-i18n="ft.rights">All rights reserved.</span></span>
+      <span>Made with ♥ in Tamil Nadu</span>
+    </div>
+  </div>
+</footer>
+
+<a class="wa" href="#" data-wa="Hi UniGo! I'd like to book a ride." aria-label="WhatsApp">
+  <svg viewBox="0 0 32 32"><path d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3zm0 23.7c-2 0-4-.6-5.7-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.7 10.7 0 1 1 16 26.7zm5.9-8c-.3-.2-1.9-1-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7 0a8.8 8.8 0 0 1-4.4-3.8c-.3-.6.3-.5 1-1.7.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.9.4 3.7 3.7 0 0 0-1.1 2.7 6.4 6.4 0 0 0 1.3 3.4 14.6 14.6 0 0 0 5.6 5c2.1.9 2.9 1 4 .8a3.4 3.4 0 0 0 2.2-1.6 2.8 2.8 0 0 0 .2-1.6c0-.1-.3-.2-.6-.4z"/></svg>
+</a>
+
+<script src="assets/js/i18n.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>

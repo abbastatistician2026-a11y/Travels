@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>Become a Pilot — UniGo</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14213D">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<div class="auth">
+  <aside class="auth-side">
+    <div style="display:flex;justify-content:space-between;align-items:center;position:relative;z-index:1">
+      <a href="index.html" class="brand-light" style="display:flex;align-items:center;gap:12px;color:#fff;font-weight:800;font-size:1.5rem"><img src="assets/img/logo-mark.svg" alt="" style="width:44px"><span>Uni<span class="gold">Go</span></span></a>
+      <div class="lang-toggle" aria-label="Language"><button data-lang="en" class="active">EN</button><button data-lang="ta">தமிழ்</button></div>
+    </div>
+    <div style="position:relative;z-index:1">
+      <h1 data-i18n="pr.side">Drive with UniGo.<br><span class="gold">Become a Pilot.</span></h1>
+      <p data-i18n="pi.sub">Own a car or drive one? Join our pilot network and get steady trips to Chennai and the airports.</p>
+      <ul class="checks hide-sm">
+        <li data-i18n="pi.c1">Regular bookings in both directions</li>
+        <li data-i18n="pi.c2">Transparent earnings for every trip</li>
+        <li data-i18n="pi.c3">Your own pilot dashboard</li>
+      </ul>
+    </div>
+    <a href="index.html" class="small hide-sm" style="color:#94A3B8;position:relative;z-index:1" data-i18n="au.back">← Back to home</a>
+  </aside>
+
+  <main class="auth-main">
+    <div class="auth-box" style="width:min(520px,100%)">
+      <h2 data-i18n="pr.title">Register as a Pilot</h2>
+      <p class="sub" data-i18n="pr.sub">Apply in a few minutes. Our team handles the rest.</p>
+      <form id="pilotForm">
+        <div class="field"><label data-i18n="pr.name">Full name</label><input name="name" required></div>
+        <div class="row">
+          <div class="field"><label data-i18n="au.mobile">Mobile number</label><input name="phone" type="tel" inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" required placeholder="9876543210"></div>
+          <div class="field"><label data-i18n="pr.town">Home town</label>
+            <select name="town">
+              <option data-i18n="pl.lalpet">Lalpet</option><option data-i18n="pl.chidambaram">Chidambaram</option><option data-i18n="pl.kattumannarkoil">Kattumannarkoil</option>
+              <option data-i18n="pl.sethiathope">Sethiathope</option><option data-i18n="pl.bhuvanagiri">Bhuvanagiri</option><option data-i18n="pl.srimushnam">Srimushnam</option><option data-i18n="pr.other">Other</option>
+            </select></div>
+        </div>
+        <div class="row">
+          <div class="field"><label data-i18n="pr.vehicle">Vehicle type</label>
+            <select name="vehicle"><option data-i18n="pr.sedan">Sedan (4 seats)</option><option data-i18n="pr.suv">SUV (6–7 seats)</option><option data-i18n="pr.innova">Innova / MUV</option><option data-i18n="pr.tempo">Tempo Traveller</option></select></div>
+          <div class="field"><label data-i18n="pr.vno">Vehicle number</label><input name="vno" required placeholder="TN 31 AB 1234" style="text-transform:uppercase"></div>
+        </div>
+        <div class="row">
+          <div class="field"><label data-i18n="pr.dl">Driving licence no.</label><input name="dl" required placeholder="TN31 20XX XXXXXXX" style="text-transform:uppercase"></div>
+          <div class="field"><label data-i18n="pr.exp">Years of experience</label><input name="exp" type="number" min="1" max="50" required placeholder="5"></div>
+        </div>
+        <button class="btn btn-gold btn-block" type="submit" data-i18n="pr.submit">Submit application</button>
+        <p class="small" style="margin-top:14px;text-align:center"><span data-i18n="pr.have">Already a pilot?</span> <a class="link" href="login.html?role=pilot" data-i18n="pi.login">Pilot login</a></p>
+      </form>
+      <div id="pilotThanks" class="hidden" style="text-align:center;padding:24px 0">
+        <div style="font-size:3rem">🎉</div>
+        <p style="margin:12px 0 20px" data-i18n="pr.thanks">Thank you! Our team will call you to verify your documents.</p>
+        <a href="index.html" class="btn btn-navy" data-i18n="au.back">← Back to home</a>
+      </div>
+    </div>
+  </main>
+</div>
+<script src="assets/js/i18n.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>

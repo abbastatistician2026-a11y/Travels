@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 290 64" role="img" aria-label="UniGo by Unicorn Travel and Tourism">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#14213D"/><stop offset="1" stop-color="#0A1128"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F6D47A"/><stop offset="1" stop-color="#D4A23A"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#bg)"/>
+  <path d="M18 16v18a14 14 0 0 0 28 0V16" fill="none" stroke="url(#gold)" stroke-width="8" stroke-linecap="round"/>
+  <path d="M18 16v18a14 14 0 0 0 28 0V16" fill="none" stroke="#0A1128" stroke-width="1.6" stroke-dasharray="3 4" stroke-linecap="round"/>
+  <path d="M50 6l2.2 5.8L58 14l-5.8 2.2L50 22l-2.2-5.8L42 14l5.8-2.2z" fill="#F6D47A"/>
+  <text x="78" y="40" font-family="'Plus Jakarta Sans',Arial,sans-serif" font-size="32" font-weight="800" fill="#14213D">Uni<tspan fill="#D4A23A">Go</tspan></text>
+  <text x="80" y="56" font-family="'Plus Jakarta Sans',Arial,sans-serif" font-size="9.5" font-weight="600" letter-spacing="1.6" fill="#6B7280">BY UNICORN TRAVEL &amp; TOURISM</text>
+</svg>
