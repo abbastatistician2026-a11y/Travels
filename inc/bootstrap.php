@@ -6,7 +6,8 @@ date_default_timezone_set('Asia/Kolkata');
 define('ROOT', dirname(__DIR__));
 
 function config_path(): ?string {
-    foreach ([dirname(ROOT) . '/unigo-config.php', ROOT . '/inc/config.php'] as $p) {
+    // 1) folder above the site (main domain), 2) two folders up (subdomain inside public_html), 3) inc/ (web-blocked)
+    foreach ([dirname(ROOT) . '/unigo-config.php', dirname(ROOT, 2) . '/unigo-config.php', ROOT . '/inc/config.php'] as $p) {
         if (is_file($p)) return $p;
     }
     return null;
