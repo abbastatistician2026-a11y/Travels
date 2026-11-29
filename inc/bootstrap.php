@@ -14,8 +14,19 @@ function config_path(): ?string {
 }
 $__cfgPath = config_path();
 if (!$__cfgPath) {
-    http_response_code(500);
-    exit('UniGo is not configured yet. Copy inc/config.sample.php to unigo-config.php (see docs/SETUP-GUIDE.md).');
+    http_response_code(503);
+    // Shown only until the settings file exists: tells the owner exactly where to put it.
+    $want = dirname(ROOT) . '/unigo-config.php';
+    echo '<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Setup needed</title>'
+        . '<div style="font-family:Arial,sans-serif;max-width:640px;margin:10vh auto;padding:24px;line-height:1.6">'
+        . '<h2>UniGo — one more setup step</h2>'
+        . '<p>The website files are uploaded correctly. Now create the settings file:</p><ol>'
+        . '<li>In File Manager, open <code>' . htmlspecialchars(ROOT . '/inc') . '</code> and copy <b>config.sample.php</b>.</li>'
+        . '<li>Paste it into <code>' . htmlspecialchars(dirname(ROOT)) . '</code> (one folder above this website).</li>'
+        . '<li>Rename the copy to <b>unigo-config.php</b> and fill in the database and email details.</li></ol>'
+        . '<p>The finished file must be exactly: <code>' . htmlspecialchars($want) . '</code></p>'
+        . '<p style="color:#666">(Alternative: name it <code>config.php</code> inside the <code>inc</code> folder.)</p></div>';
+    exit;
 }
 $GLOBALS['CFG'] = require $__cfgPath;
 
