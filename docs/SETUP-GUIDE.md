@@ -33,6 +33,7 @@ need a few days of approval by Meta and Razorpay. You can add them later; the we
 - [Part O — Everyday use for the owner](#part-o--everyday-use-for-the-owner)
 - [Part P — Changing things later](#part-p--changing-things-later)
 - [Part Q — Troubleshooting](#part-q--troubleshooting)
+- [Appendix — Test UniGo on your laptop first](#appendix--test-unigo-on-your-laptop-first)
 
 ---
 
@@ -84,26 +85,57 @@ The rest of this guide calls your address **`YOUR-ADDRESS`** (for example `unigo
 
 Log in at **hpanel.hostinger.com**.
 
-### C1. Create the website (or subdomain)
+### C1. Create the subdomain (or website)
 
-**If you chose Option 1 — subdomain**
+**First, check where your UTT domain lives**
 
-1. **Where:** hPanel → **Websites** → find **unicorntravelandtourism.com** → **Dashboard** (or **Manage**).
-2. In the left menu: **Domains → Subdomains**.
-3. **Do:** in *Create a new subdomain* type `unigo`. Leave the **custom folder** option **unticked** (Hostinger then
-   uses a folder inside `public_html`, which the Git tool in Part D1 can deploy to). Click **Create**.
-4. **You should see:** `unigo.unicorntravelandtourism.com` in the list, with its folder — normally
-   `/domains/unicorntravelandtourism.com/public_html/unigo`. Write it down. We call this folder **SITE FOLDER**.
-   (Some newer hPanel versions create a subdomain as its own website with its own `public_html` instead — that is fine too;
-   just write down the folder hPanel shows.)
-5. **If the UTT domain's DNS is not on Hostinger** (for example it's managed at GoDaddy): at your DNS provider add an
-   **A record**: name `unigo`, value = your Hostinger IP (hPanel → Websites → Dashboard → *Website details / IP address*). Wait up to 1 hour.
+1. Log in at **hpanel.hostinger.com**.
+2. Click **Websites** in the top menu (or left menu).
+3. Look at the list:
+   - ✅ You see **unicorntravelandtourism.com** → your domain is in Hostinger. Follow **"Create the subdomain"** below.
+   - ❌ You don't see it → the UTT website is hosted somewhere else. Either ask whoever manages the UTT website to add the
+     DNS record in step 9 below, or use **Option 2 (new domain)**.
+4. Also click **Domains** (top menu) → if `unicorntravelandtourism.com` is listed there, its DNS is managed by Hostinger and
+   the subdomain will work automatically.
 
-**If you chose Option 2 — new domain**
+**Create the subdomain `unigo.unicorntravelandtourism.com`**
 
-1. Buy or connect the domain: hPanel → **Domains → Get a new domain** (or connect a domain you already own).
-2. hPanel → **Websites → Add website** → choose **Empty PHP/HTML website** (not WordPress, not Website Builder) → select the domain.
-3. **You should see:** the new website in **Websites**. Its folder is `/domains/YOUR-DOMAIN/public_html`. This is your **SITE FOLDER**.
+1. hPanel → **Websites** → next to **unicorntravelandtourism.com**, click **Dashboard** (some accounts show **Manage**).
+2. You are now inside the UTT site's settings. In the **left sidebar**, click **Domains** to open it, then click **Subdomains**.
+   (Can't find it? Click the search box at the top of hPanel, type **subdomain**, and pick **Subdomains**.)
+3. You'll see a box **"Create a New Subdomain"**:
+   - In the text box type only: `unigo` (the `.unicorntravelandtourism.com` part is already shown next to it).
+   - Leave **"Custom folder for subdomain"** **unticked**.
+   - Click **Create**.
+4. Wait for the green message *"Subdomain created"*. Below, in **List of current subdomains**, you'll see:
+   `unigo.unicorntravelandtourism.com` → folder `/public_html/unigo` (the folder name may differ slightly).
+5. **Write the folder down.** This is your **SITE FOLDER**. In File Manager its full path is
+   `/domains/unicorntravelandtourism.com/public_html/unigo` (older accounts: `/public_html/unigo`).
+6. Open **File Manager** (left sidebar → **Files → File Manager**) → `public_html` → you should now see a new empty folder **`unigo`**.
+   UniGo's files go in there — **not** among the UTT website's own files.
+7. Wait 5–15 minutes, then open `http://unigo.unicorntravelandtourism.com` in your browser. You'll see an empty page, a
+   Hostinger placeholder or "Index of /". That's correct: the subdomain works, it's just empty.
+8. If it says *"This site can't be reached"*, wait up to 1 hour (new addresses take time to spread).
+9. **Only if the UTT domain's DNS is NOT in Hostinger** (step 4 above showed it isn't): the person who manages the domain
+   must add this DNS record at their provider (GoDaddy, BigRock, etc.):
+
+   | Type | Name / Host | Value / Points to | TTL |
+   |---|---|---|---|
+   | A | `unigo` | your Hostinger IP address | default |
+
+   Find your Hostinger IP: hPanel → Websites → UTT site → **Dashboard** → right side panel *"Website details"* /
+   *"Plan details"* → **IP address** (looks like `153.92.xxx.xxx`).
+
+> Newer hPanel accounts sometimes make a subdomain a **separate website** in the Websites list, with its own `public_html`.
+> That's fine too — then the SITE FOLDER is `/domains/unigo.unicorntravelandtourism.com/public_html`.
+> Just use the folder hPanel shows you.
+
+**Option 2 — a new domain instead**
+
+1. hPanel → **Domains → Get a new domain** → search e.g. `unigocabs.in` → buy it (it's added to your account automatically).
+2. hPanel → **Websites → Add website** (or **+ Create or migrate a website**) → choose **Empty website / Custom PHP / HTML**
+   (**not** WordPress, **not** Website Builder) → select the new domain → finish.
+3. Its SITE FOLDER is `/domains/YOUR-DOMAIN/public_html`.
 
 ### C2. Turn on SSL (https)
 
@@ -650,13 +682,84 @@ instead, otherwise the next deploy overwrites it.)
 
 ---
 
-## Appendix — Run it on your own computer (developers)
+## Appendix — Test UniGo on your laptop first
+
+You can try the whole website on your own laptop **before** putting it on Hostinger. Nobody else can see it, nothing
+is really sent (OTPs appear on screen, WhatsApp messages and emails are saved to text files), and you can't break anything.
+
+### Windows laptop
+
+**1. Install XAMPP (one time, about 10 minutes)**
+1. Go to **apachefriends.org** → download **XAMPP for Windows** with **PHP 8.2** or newer.
+2. Run the installer → keep the default components → install to **`C:\xampp`** (the default) → Finish.
+   - If Windows asks to allow "Apache" through the firewall, you can click **Cancel** — UniGo doesn't use Apache.
+   - You **don't** need to open the XAMPP Control Panel or start anything in it.
+
+**2. Download UniGo from GitHub**
+1. Open the repository on GitHub → click the branch selector (shows `main`) → choose **`claude/upbeat-maxwell-3u9v4o`**.
+2. Click the green **Code** button → **Download ZIP**.
+3. Open your **Downloads** folder → right-click the ZIP → **Extract All…** → choose a simple place such as
+   `C:\UniGo` → **Extract**.
+4. Open the extracted folder until you see files like `index.php`, `book.php` and **`start-local.bat`**.
+
+**3. Start it**
+1. **Double-click `start-local.bat`.**
+   - If Windows shows *"Windows protected your PC"* → click **More info** → **Run anyway** (it's the file from your own repository).
+2. A black window opens and says *"UniGo — local test setup … Open in your browser: http://127.0.0.1:8080/"*.
+   Your browser opens automatically. **Keep the black window open** while you test.
+3. The first time, the browser says *"UniGo is not installed yet"* → click **install.php** → enter an owner name, an email
+   (anything, e.g. `owner@test.com`) and a password (10+ characters) → **Install**.
+4. Done. Use these addresses:
+
+| Page | Address |
+|---|---|
+| Website (customer) | http://127.0.0.1:8080/ |
+| Owner panel | http://127.0.0.1:8080/admin/ |
+| Pilot sign-up | http://127.0.0.1:8080/pilot-register.php |
+| Pilot / customer login | http://127.0.0.1:8080/login.php |
+
+**4. Try things**
+- Follow the go-live test in **Part H**, but on `http://127.0.0.1:8080`. Use any 10-digit number starting with 6–9.
+- When you log in, the **OTP is shown on the screen** in a green box (test mode only).
+- Messages that would go to WhatsApp/email are written to `storage\whatsapp.log` and `storage\mail.log` in the UniGo
+  folder — open them with Notepad to see exactly what customers, Pilots and the owner would receive.
+- Owner panel → **Messages** also shows them, with the one-tap WhatsApp buttons.
+- Want to see the site on your phone? Not with this simple setup (it only works on the laptop itself). Use your
+  browser's phone view: press **F12** → click the phone/tablet icon at the top.
+
+**5. Stop and start again**
+- To stop: close the black window (or press **Ctrl + C** in it).
+- To start again later: double-click `start-local.bat` again. Your test bookings are kept.
+- To start from zero: stop it, delete the file `storage\unigo.sqlite`, start again and run `install.php` again.
+
+**If it doesn't start**
+
+| Message in the black window | Fix |
+|---|---|
+| *PHP was not found* | XAMPP isn't installed in `C:\xampp`. Install it there (step 1). |
+| *PHP is missing these extensions: pdo_sqlite …* | Open `C:\xampp\php\php.ini` in Notepad, search for each name shown (e.g. `;extension=pdo_sqlite`), delete the `;` at the start of that line, save, and double-click `start-local.bat` again. |
+| *Failed to listen on 127.0.0.1:8080* | Another program uses port 8080 (or UniGo is already running in another black window). Close the other window and try again. |
+| Browser shows *"This site can't be reached"* | The black window was closed. Double-click `start-local.bat` again. |
+
+### Mac laptop
+
+1. Install **Homebrew** (copy the one-line command from **brew.sh** into the **Terminal** app), then install PHP:
 
 ```bash
-cp inc/config.sample.php inc/config.php
-# edit inc/config.php: 'env' => 'local', db 'driver' => 'sqlite', 'app_url' => 'http://127.0.0.1:8080'
-php -S 127.0.0.1:8080
-# open http://127.0.0.1:8080/install.php
+brew install php
 ```
 
-Local mode shows OTPs on screen and writes messages to `storage/mail.log` and `storage/whatsapp.log` instead of sending them.
+2. Download and unzip UniGo from GitHub (same as Windows step 2).
+3. In Terminal, go to the UniGo folder (type `cd `, a space, then drag the folder onto the Terminal window and press Enter) and run:
+
+```bash
+sh start-local.sh
+```
+
+4. The browser opens `http://127.0.0.1:8080/` — continue from Windows step 3.3 (install.php).
+
+### Notes
+- The laptop version uses a small file database (SQLite) and **test mode**. The real website on Hostinger uses MySQL and
+  sends real messages — that's set in its own config file (Part E). Nothing from your laptop goes to Hostinger.
+- `start-local.bat` creates `inc\config.php` for test mode. **Never upload `inc\config.php` from your laptop to Hostinger.**
+  (If you deploy with Git it is never included.)

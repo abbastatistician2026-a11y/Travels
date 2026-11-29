@@ -39,6 +39,11 @@ Also included:
 
 ## Run locally
 
+**Windows:** install XAMPP (PHP 8.2+) to `C:\xampp`, then double-click **`start-local.bat`**.
+**Mac:** `brew install php`, then `sh start-local.sh`. Step-by-step: appendix of the setup guide.
+
+Manual way:
+
 ```bash
 cp inc/config.sample.php inc/config.php   # set 'env' => 'local', db driver 'sqlite', app_url 'http://127.0.0.1:8080'
 php -S 127.0.0.1:8080

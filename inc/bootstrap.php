@@ -34,6 +34,22 @@ if (!is_local()) {
     error_reporting(E_ALL);
 }
 
+/* Friendly error page instead of a blank "500"; details go to the server error log. */
+set_exception_handler(function (Throwable $ex) {
+    error_log('UniGo: ' . $ex->getMessage() . ' @ ' . $ex->getFile() . ':' . $ex->getLine());
+    $notInstalled = (bool) preg_match("/no such table|doesn't exist/i", $ex->getMessage());
+    if (PHP_SAPI === 'cli') { fwrite(STDERR, $ex . "\n"); exit(1); }
+    http_response_code($notInstalled ? 503 : 500);
+    echo '<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>UniGo</title>'
+        . '<div style="font-family:Arial,sans-serif;max-width:520px;margin:15vh auto;padding:24px;text-align:center">'
+        . '<h1 style="color:#14213D">UniGo</h1>'
+        . ($notInstalled
+            ? '<p>UniGo is not installed yet. Open <a href="' . htmlspecialchars(rtrim((string) cfg('app_url'), '/')) . '/install.php">install.php</a> to set it up.</p>'
+            : '<p>Sorry, something went wrong. Please try again in a minute.</p>'
+              . (is_local() ? '<pre style="text-align:left;white-space:pre-wrap;background:#f5f5f5;padding:12px">' . htmlspecialchars($ex->getMessage()) . '</pre>' : ''))
+        . '</div>';
+});
+
 /* Security headers */
 if (PHP_SAPI !== 'cli') {
     header('X-Content-Type-Options: nosniff');
