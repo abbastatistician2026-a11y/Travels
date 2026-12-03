@@ -36,6 +36,8 @@ need a few days of approval by Meta and Razorpay. You can add them later; the we
 - [Part R — The Unicorn Travel & Tourism website (utt folder)](#part-r--the-unicorn-travel--tourism-website-utt-folder)
 - [Part S — December update: what's new & what to do next](#part-s--december-update-whats-new--what-to-do-next)
 - [Part T — Replacing the old UniGo site already online](#part-t--replacing-the-old-unigo-site-already-online)
+- [Part U — Automatic updates from GitHub (no more copy-pasting)](#part-u--automatic-updates-from-github-no-more-copy-pasting)
+- [Part V — Update 3: e-ticket, tracking links, 3 booking types, Excel, app](#part-v--update-3-e-ticket-tracking-links-3-booking-types-excel-app)
 - [Appendix — Test UniGo on your laptop first](#appendix--test-unigo-on-your-laptop-first)
 
 ---
@@ -866,6 +868,109 @@ Continue with **Part S2 steps 2–8** (check fares, contacts, add Pilots, test w
 6. Continue with **Part S2 steps 3–8**.
 
 **Tip:** if a page still looks old, press **Ctrl + F5** (phone: close and reopen the browser tab).
+
+---
+
+## Part U — Automatic updates from GitHub (no more copy-pasting)
+
+Yes, you can, and it's free. After this one-time setup, every time code is pushed to GitHub, both websites update by
+themselves in about 1–2 minutes. Your private repository stays private.
+
+There are two free ways. **Use U1 (GitHub Actions)**: it updates **both** sites (UniGo + UTT) correctly.
+Hostinger's own Git button (Part D1) is fine for the **UniGo subdomain only**: it copies the whole repository, so it must
+never point at the main website's `public_html`, or UniGo's files would appear on unicorntravelandtourism.com.
+
+### U1. One-time setup with GitHub Actions + FTP (about 15 minutes)
+
+**Step 1 — Find your FTP details in Hostinger.**
+1. hPanel → Websites → *unicorntravelandtourism.com* → **Files → FTP Accounts**.
+2. Note: **FTP IP / hostname** (e.g. `ftp.unicorntravelandtourism.com` or an IP), **FTP username** (e.g. `u123456789.unicorntravelandtourism.com`),
+   and the **Directory** of that account (usually `public_html`). If you don't know the password, click **Change FTP password** and set a new, long one.
+3. Work out the two folders **relative to that FTP Directory**:
+
+| Your setup | `UTT_DIR` | `UNIGO_DIR` |
+|---|---|---|
+| FTP Directory is `public_html`, subdomain folder is `public_html/unigo` | `./` | `./unigo/` |
+| Subdomain has its own folder `domains/unigo.unicorntravelandtourism.com/public_html` | `./` (for the main site) | use a second FTP account created **for the subdomain website** and put its folder as `./`. Ask me to split the workflow, or use Hostinger Git (D1) for UniGo |
+
+   Check it in **File Manager**: the subdomain's folder is the one that contains UniGo's `index.php` and `admin/` folder.
+
+**Step 2 — Put the details into GitHub (they stay secret).**
+1. GitHub → repository **travels** → **Settings → Secrets and variables → Actions**.
+2. Tab **Secrets** → **New repository secret**, three times:
+   - `FTP_SERVER` = the FTP hostname/IP
+   - `FTP_USERNAME` = the FTP username
+   - `FTP_PASSWORD` = the FTP password
+3. Tab **Variables** → **New repository variable**:
+   - `UTT_DIR` = e.g. `./`
+   - `UNIGO_DIR` = e.g. `./unigo/`
+   - `DEPLOY_BRANCH` = `main` (or `claude/upbeat-maxwell-3u9v4o` if you deploy that branch directly)
+   - `DEPLOY_ENABLED` = `true` (set to `false` any time to pause automatic updates)
+
+**Step 3 — First run.**
+1. GitHub → **Actions** tab → **Deploy to Hostinger** → **Run workflow** → choose the branch → **Run**.
+2. Wait for two green ticks (UniGo, UTT). The first run uploads everything (a few minutes); later runs upload only changed files.
+3. Red cross? Click it → read the failing step:
+   - *"FTPS"/TLS error*: add variable `FTP_PROTOCOL` = `ftp` and run again.
+   - *"Login authentication failed"*: wrong username/password → fix the secrets.
+   - *"No such file or directory"*: fix `UTT_DIR` / `UNIGO_DIR`.
+
+**What's protected:** your settings files (`unigo-config.php`, `utt-config.php`) are outside these folders and are never
+touched. The database is not touched (it upgrades itself on the next visit). Uploaded photos/videos on the server are not deleted.
+
+**From now on:** to update the websites, merge the changes into the deploy branch on GitHub (Pull request → Merge). That's all.
+
+> The `.github/workflows/deploy.yml` file in the repository does this. It does nothing until `DEPLOY_ENABLED` is `true`.
+> If the file isn't in your repository yet (GitHub can block automated uploads of workflow files), create it on GitHub: **Add file → Create new file**,
+> name it `.github/workflows/deploy.yml`, and paste the content I gave you.
+
+---
+
+## Part V — Update 3: e-ticket, tracking links, 3 booking types, Excel, app
+
+### V1. What's new on UniGo
+| Area | What's new |
+|---|---|
+| **Booking types** | Only three tabs: **Share**, **Full cab**, **Package**. Airport drop and pickup are inside **Share**, because they are for shared passengers only. |
+| **Automatic fare** | Customers pin pickup and drop on the map, and the fare is worked out from **minimum fare + per-km charge**, with "This is an estimate, the final fare may vary". Set the rates in **Owner → Routes & fares → 📏 Estimated fares from the map**. Fixed route fares (your 30 airport fares) are still used when the towns match. |
+| **Full cab & packages** | No guessed prices. Type the price in **Routes & fares (Full cab column)** or **Owner → Packages**. With no price, customers see **Enquire for price** and you get their details by email/WhatsApp to call them. |
+| **Offer prices** | Shown everywhere as ~~₹3,200~~ **₹2,999** (regular price rounded up to ₹100, struck through; offer price ends in 9). |
+| **Running ads** | A moving strip on the home page: best airport prices (Lalpet, Chidambaram, Kattumannarkoil first) + a UTT ad. Add your own lines in **Owner → Website → Extra running ads**. |
+| **Landline** | **+91 4144 454653** added as a contact card with "9 AM – 7 PM; email after hours" on the home page, footer, help page and e-ticket. Change the text in **Owner → Website → Working-hours note**. |
+| **Terms tick** | Customers must tick **Terms & Conditions, passenger rules and cancellation policy** before booking. A short "no alcohol, drugs or violence" note sits above the tick. |
+| **E-ticket (PDF)** | When a booking is paid, the passenger gets an email with the **PDF e-ticket attached**. It has the trip, Pilot and car details and the **passenger rules**: no alcohol or drugs, no violence, and the Pilot may de-board such passengers without refund. Download it any time from the booking page. |
+| **Live tracking** | When the Pilot presses **Share live location**, every passenger of that day's trips **automatically gets a WhatsApp/email with a tracking link**, so it works even if they closed the browser. The link opens a read-only map (no phone numbers shown) that they can share with family. Booking page also has 🆘 **112**, **Call UniGo** and **WhatsApp** buttons. |
+| **Excel** | **Owner → ⬇ Excel**: one click downloads bookings, customers, Pilots, feedback, rides, routes and coupons as one Excel file. Passwords and secret links are never included. |
+| **App** | The site is now an installable app (📲 **Install app** button on Android). Play Store plan: `docs/APP-PLAN.md`. |
+| **Security** | Owner login ends after 45 minutes without activity. Tracking links are signed and show no personal details. E-tickets open only with the secret booking link or for the logged-in owner/customer. |
+
+### V2. What's new on the UTT website
+- **"One call — we book it all"** section: call **+91 4144 454653 (9 AM – 7 PM)**, email after hours, for **cab & share cab, flights, hotels, trains, buses,
+  visa (Europe/Schengen, New Zealand, Gulf), passport services, Hajj & Umrah**.
+- Booking desk tabs: **Flights, Hotels, Cab / Share cab, Train, Bus, Visa & Passport, Hajj & Umrah, Holidays**.
+- New visa cards are added automatically: **New Zealand, Gulf Countries (GCC), Passport Services, Hajj & Umrah Visa**. Edit them in **Admin → Packages & visas**.
+- Landline contact card added automatically. Running ads strip at the top (edit in **Admin → Website texts**).
+- **Admin → ⬇ Excel**: all enquiries in one click.
+
+### V3. How each person registers and logs in
+(Also on the website: **Help: register & log in** link in the footer, `/help.php`.)
+
+| Who | Register | Log in | Forgot password |
+|---|---|---|---|
+| **Passenger** | Not needed to book. Optional: **Create account** (`/register.php`): name, mobile, email, optional username, password | `/login.php`: mobile **or** email **or** username + password | "Log in with a one-time code" → 6-digit code by email |
+| **Pilot** | Self sign-up at `/pilot-register.php` (owner approves) **or** owner adds them in **Owner → Pilots → + Add Pilot** | `/login.php?role=pilot`: mobile / email / username + password | Same code login (needs an email on the account) or the owner sets a new password in **Pilots → Edit** |
+| **Owner** | Created once on `/install.php` during setup | `/admin/`: email + password | Ask your developer to reset it in the database (for safety there's no email reset for the owner) |
+| **UTT admin** | Created once on UTT `/install.php` | `unicorntravelandtourism.com/admin/` | Same as owner |
+
+### V4. What to do now
+1. **Deploy**: set up Part U once (or upload as in Part T3). The databases upgrade themselves on the first visit.
+2. **Owner → Routes & fares → 📏 Estimated fares from the map**: check the **minimum fare** and **₹ per km** for Share and Full cab. These drive the automatic estimate.
+3. **Owner → Packages**: type prices for packages you want to sell at a fixed price; leave empty to show "Enquire for price".
+4. **Owner → Website**: check the working-hours note and add running-ad lines if you like.
+5. **Test with two phones** (Part H): book an airport drop (Share tab), mark it paid → check the email has the **PDF e-ticket**;
+   on the Pilot phone press **Share live location** → the passenger phone gets the **tracking link**.
+6. **Check your mailbox settings** (Part C5/E): the e-ticket email needs working SMTP. Look at **Owner → Messages** for any failed emails.
+7. **Play Store**: follow `docs/APP-PLAN.md` once the site is live on HTTPS.
 
 ---
 

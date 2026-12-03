@@ -1,0 +1,70 @@
+# Auto-deploy to Hostinger on every push (free: GitHub Actions + FTP).
+#  - UniGo  (repository root, without utt/ and docs/)  -> the subdomain folder
+#  - UTT    (the utt/ folder)                          -> the main website folder
+# Setup (once): docs/SETUP-GUIDE.md, Part U. Nothing runs until the repository variable DEPLOY_ENABLED = true.
+# Your secret settings files (unigo-config.php / utt-config.php) live OUTSIDE these folders and are never touched.
+name: Deploy to Hostinger
+
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-hostinger
+  cancel-in-progress: false
+
+jobs:
+  unigo:
+    name: UniGo -> subdomain
+    if: vars.DEPLOY_ENABLED == 'true' && github.ref_name == (vars.DEPLOY_BRANCH || 'main') && vars.UNIGO_DIR != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check PHP syntax
+        run: find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l > /dev/null
+      - name: Upload changed files by FTP
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ${{ vars.FTP_PROTOCOL || 'ftps' }}
+          server-dir: ${{ vars.UNIGO_DIR }}
+          state-name: .ftp-deploy-unigo.json
+          exclude: |
+            **/.git*
+            **/.git*/**
+            .github/**
+            utt/**
+            docs/**
+            tools/**
+            storage/*.sqlite
+            storage/*.log
+            inc/config.php
+            start-local.*
+            README.md
+
+  utt:
+    name: UTT -> main website
+    needs: unigo
+    if: always() && vars.DEPLOY_ENABLED == 'true' && github.ref_name == (vars.DEPLOY_BRANCH || 'main') && vars.UTT_DIR != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check PHP syntax
+        run: find utt -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+      - name: Upload changed files by FTP
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ${{ vars.FTP_PROTOCOL || 'ftps' }}
+          local-dir: ./utt/
+          server-dir: ${{ vars.UTT_DIR }}
+          state-name: .ftp-deploy-utt.json
+          exclude: |
+            tools/**
+            storage/*.sqlite
+            storage/*.log
+            inc/config.php
