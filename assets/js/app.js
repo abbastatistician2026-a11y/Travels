@@ -66,28 +66,107 @@ function priceInto(el, unit, list, mult = 1, approx = false) {
 /* Trip kind → internal type: Share (town-to-town / airport drop / airport pickup), Full cab, Package. */
 const effType = (tab, kind) => tab === 'share' ? (kind === 'town' ? 'shared' : 'airport') : tab;
 
+/* ---------- Place type-ahead: South India towns & areas with PIN code ---------- */
+const acCache = new Map();
+async function placeSearch(q) {
+  const k = q.trim().toLowerCase();
+  if (acCache.has(k)) return acCache.get(k);
+  try {
+    const d = await (await fetch(`${BASE}api/places.php?q=` + encodeURIComponent(q))).json();
+    acCache.set(k, d); return d;
+  } catch { return []; }
+}
+function initPlaces(root = document) {
+  $$('input[list=places], input[data-ac]', root).forEach(inp => {
+    if (inp.dataset.acOn) return;
+    inp.dataset.acOn = '1'; inp.removeAttribute('list'); inp.setAttribute('autocomplete', 'off');
+    const wrap = document.createElement('div'); wrap.className = 'ac-wrap';
+    inp.parentNode.insertBefore(wrap, inp); wrap.appendChild(inp);
+    const ul = document.createElement('ul'); ul.className = 'ac-list hidden'; ul.setAttribute('role', 'listbox'); wrap.appendChild(ul);
+    let items = [], cur = -1, seq = 0;
+    const close = () => { ul.classList.add('hidden'); cur = -1; };
+    const pick = it => {
+      inp.value = it.label; inp.dataset.pick = it.label; inp.dataset.lat = it.lat || ''; inp.dataset.lng = it.lng || '';
+      close(); inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true }));
+      const la = inp.hasAttribute('data-ac-pin') && document.getElementById(inp.id + '_lat');   // admin forms: also set the map pin
+      if (la && it.lat) {
+        la.value = it.lat; document.getElementById(inp.id + '_lng').value = it.lng;
+        document.getElementById(inp.id + '_pin')?.classList.remove('hidden');
+        document.dispatchEvent(new CustomEvent('pinchange', { detail: { target: inp.id } }));
+      }
+    };
+    const mark = () => $$('li', ul).forEach((li, i) => li.classList.toggle('on', i === cur));
+    const show = debounce(async () => {
+      const q = inp.value.trim(), my = ++seq;
+      if (q.length < 2 || q === inp.dataset.pick) { close(); return; }
+      const d = await placeSearch(q);
+      if (my !== seq || document.activeElement !== inp) return;
+      items = d || []; cur = -1; ul.innerHTML = '';
+      if (!items.length) { close(); return; }
+      items.forEach(it => {
+        const li = document.createElement('li'); li.setAttribute('role', 'option');
+        const b = document.createElement('b'); b.textContent = it.name;
+        const pin = document.createElement('span'); pin.className = 'pin'; pin.textContent = it.pin;
+        const sm = document.createElement('small'); sm.textContent = `${it.district}, ${it.state}`;
+        li.append(b, pin, sm);
+        li.addEventListener('mousedown', e => { e.preventDefault(); pick(it); });
+        ul.appendChild(li);
+      });
+      ul.classList.remove('hidden');
+    }, 150);
+    inp.addEventListener('input', () => { if (inp.value !== inp.dataset.pick) { inp.dataset.lat = ''; inp.dataset.lng = ''; } show(); });
+    inp.addEventListener('focus', show);
+    inp.addEventListener('blur', () => setTimeout(close, 120));
+    inp.addEventListener('keydown', e => {
+      if (ul.classList.contains('hidden')) return;
+      if (e.key === 'ArrowDown') { cur = Math.min(items.length - 1, cur + 1); mark(); e.preventDefault(); }
+      else if (e.key === 'ArrowUp') { cur = Math.max(0, cur - 1); mark(); e.preventDefault(); }
+      else if (e.key === 'Enter' && cur >= 0) { pick(items[cur]); e.preventDefault(); }
+      else if (e.key === 'Escape') close();
+    });
+  });
+}
+/* Copy a picked place's location into hidden lat/lng fields (the server works it out from the name otherwise). */
+function geoInto(input, latEl, lngEl) {
+  if (!input || !latEl) return;
+  const ok = !input.disabled && input.dataset.lat && input.value === input.dataset.pick;
+  latEl.value = ok ? input.dataset.lat : ''; lngEl.value = ok ? input.dataset.lng : '';
+}
+
 /* ---------- Home quick form ---------- */
 function initQuick() {
   const f = $('#quickForm');
   if (!f) return;
   let tab = 'share';
   const kind = () => ($('input[name=kind]:checked', f) || {}).value || 'town';
+  const fareEl = $('#qFare'), hint = $('#qFareHint');
   const update = debounce(async () => {
     const type = effType(tab, kind());
     $('#qType').value = type; $('#qDir').value = kind() === 'pickup' ? 'pickup' : 'drop';
     showMode(f, type);
-    $$('[data-tab]', f).forEach(el => el.classList.toggle('hidden', !el.dataset.tab.split(' ').includes(tab)));
-    let from = $('#qFrom').value, to = $('#qTo').value;
+    $$('[data-for]', f).forEach(el => el.classList.toggle('hidden', el.dataset.for !== tab));
+    let from = $('#qFrom').value.trim(), to = $('#qTo').value.trim(), a = $('#qFrom'), b = $('#qTo');
     if (type === 'airport') {
-      const place = $('#qAirport').selectedOptions[0].dataset.place, town = $('#qTown').value;
+      const place = $('#qAirport').selectedOptions[0].dataset.place, town = $('#qTown').value.trim();
       [from, to] = kind() === 'drop' ? [town, place] : [place, town];
+      a = $('#qTown'); b = null;
     }
-    const d = await fetchFare({ type, from, to, pkg: type === 'tour' ? $('#qPkg').value : '' });
+    const ready = type === 'tour' || (from.length > 1 && to.length > 1);
+    if (!ready) { fareEl.textContent = '—'; hint.textContent = t('bk.typeBoth', 'Enter From and To to see an estimate'); return; }
+    geoInto(a, $('#qFlat'), $('#qFlng'));
+    if (b) geoInto(b, $('#qTlat'), $('#qTlng')); else { $('#qTlat').value = ''; $('#qTlng').value = ''; }
+    const veh = ($('input[name=vehicle]:checked', f) || {}).value || 'sedan';
+    const d = await fetchFare({ type, from, to, pkg: type === 'tour' ? $('#qPkg').value : '', airport: type === 'airport' ? $('#qAirport').value : '',
+      vehicle: veh, plat: $('#qFlat').value, plng: $('#qFlng').value, dlat: $('#qTlat').value, dlng: $('#qTlng').value });
     const seats = type === 'full' ? 1 : +$('#qSeats').value;
-    const q = $('#qFare');
-    if (d && d.fixed) priceInto(q, d.unit, d.list, seats);
-    else q.textContent = type === 'tour' || type === 'full' ? t('bk.enquire', 'Enquire for price') : t('bk.pinMap', 'Pin on map for an estimate');
-  });
+    if (d && (d.fixed || d.estimate)) {
+      priceInto(fareEl, d.unit, d.list, seats, d.estimate);
+      hint.textContent = d.estimate ? t('bk.estHint', 'Estimate · final price quoted by your Pilot') : (d.km ? `~${d.km} km` : '');
+    } else {
+      fareEl.textContent = t('bk.quote', 'Price on request');
+      hint.textContent = t('bk.quoteHint', 'Send the request — we call you with the price');
+    }
+  }, 500);
   $$('.tabs button', f).forEach(b => b.addEventListener('click', () => {
     $$('.tabs button', f).forEach(x => x.classList.toggle('active', x === b));
     tab = b.dataset.tab; update();
@@ -106,6 +185,9 @@ function initBook() {
   let tab = t0 === 'shared' || t0 === 'airport' ? 'share' : t0, mode = t0, fare = null, coupon = null;
   const kind = () => ($('input[name=share_kind]:checked', f) || {}).value || 'town';
   const dir = () => kind() === 'pickup' ? 'pickup' : 'drop';
+  const radio = n => ($(`input[name=${n}]:checked`, f) || {}).value || '';
+  const offering = () => !!$('#offerToggle')?.checked && !$('#offerToggle').disabled;
+  const isRide = !!f.dataset.rideFare;
 
   function setMode() {
     mode = effType(tab, kind());
@@ -122,7 +204,7 @@ function initBook() {
   let routeKm = null;
   const travelMin = () => routeKm ? Math.round(routeKm / 45 * 60) : 300;
   const pad = n => String(n).padStart(2, '0');
-  const flightAt = () => { const fd = $('#flight_date').value, ft = $('#flight_time').value; return fd && ft ? new Date(`${fd}T${ft}:00`) : null; };
+  const flightAt = () => { const fd = $('#flight_date')?.value, ft = $('#flight_time')?.value; return fd && ft ? new Date(`${fd}T${ft}:00`) : null; };
   const pickupAt = () => { const d = $('#date').value, tm = $('#time').value; return d && tm ? new Date(`${d}T${tm}:00`) : null; };
   function suggestPickup() {
     if (mode !== 'airport') return;
@@ -145,6 +227,7 @@ function initBook() {
     w.textContent = msg; w.classList.toggle('hidden', !msg);
   }
   function places() {
+    if (isRide) return [$('input[name=from]', f).value, $('input[name=to]', f).value];
     if (mode === 'airport') {
       const place = $('#airport').selectedOptions[0].dataset.place, town = $('#town').value.trim();
       return dir() === 'drop' ? [town, place] : [place, town];
@@ -152,42 +235,62 @@ function initBook() {
     if (mode === 'tour') return [$('#tourFrom').value.trim(), $('#pkg').value];
     return [$('#from').value.trim(), $('#to').value.trim()];
   }
+  async function locate() {   // approximate town points for the distance
+    if (mode === 'airport') { geoInto($('#town'), $('#from_lat'), $('#from_lng')); $('#to_lat').value = $('#to_lng').value = ''; }
+    else if (mode !== 'tour' && !isRide) { geoInto($('#from'), $('#from_lat'), $('#from_lng')); geoInto($('#to'), $('#to_lat'), $('#to_lng')); }
+  }
+  const show = (id, on) => $(id)?.classList.toggle('hidden', !on);
 
   const refresh = debounce(async () => {
     const [from, to] = places();
     $('#sumRoute').textContent = from && to ? `${from} → ${to}` : '—';
-    fare = f.dataset.rideFare ? { fixed: true, unit: +f.dataset.rideFare, duration: '' } : await fetchFare({
-      type: mode, from, to, pkg: mode === 'tour' ? $('#pkg').value : '', airport: mode === 'airport' ? $('#airport').value : '',
-      plat: $('#addr_lat').value, plng: $('#addr_lng').value, dlat: $('#drop_address_lat')?.value || '', dlng: $('#drop_address_lng')?.value || '',
-    });
+    const ready = isRide || mode === 'tour' || (from.length > 1 && to.length > 1);
+    if (!ready) {
+      fare = null; show('#needPlaces', true); show('#fixedBox', false); show('#openBox', false); show('#extraBox', false);
+      $$('#openBox input').forEach(i => i.disabled = true);
+      calc(); return;
+    }
+    if (isRide) fare = { fixed: true, unit: +f.dataset.rideFare, duration: '' };
+    else {
+      await locate();
+      fare = await fetchFare({
+        type: mode, from, to, pkg: mode === 'tour' ? $('#pkg').value : '', airport: mode === 'airport' ? $('#airport').value : '',
+        vehicle: radio('vehicle'), ret: mode === 'full' ? radio('ret') : '',
+        plat: $('#addr_lat').value || $('#from_lat').value, plng: $('#addr_lng').value || $('#from_lng').value,
+        dlat: $('#drop_address_lat')?.value || $('#to_lat').value, dlng: $('#drop_address_lng')?.value || $('#to_lng').value,
+      });
+    }
     routeKm = fare && fare.km ? +fare.km : null;
-    const priced = fare && (fare.fixed || fare.estimate);
-    $('#fixedBox').classList.toggle('hidden', !priced);
-    $('#openBox').classList.toggle('hidden', !!priced);
-    $$('#fixedBox input').forEach(i => i.disabled = !priced);
-    $$('#openBox input').forEach(i => i.disabled = !!priced);
+    const priced = !!(fare && (fare.fixed || fare.estimate));
+    show('#needPlaces', false); show('#fixedBox', priced); show('#openBox', !priced);
+    $$('#openBox input').forEach(i => i.disabled = priced);
     const per = mode === 'full' ? t('bf.perCab', 'for the cab') : mode === 'tour' ? t('bf.perPerson', 'per person') : t('bf.perSeat', 'per seat');
     if (priced) {
       priceInto($('#fixedFare'), fare.unit, fare.list, 1, !!fare.estimate);
       $('#fixedLabel').textContent = fare.estimate ? t('bf.estLabel', 'Estimated fare:') : t('bf.fixed', 'Fare:');
       $('#fixedPer').textContent = per + (fare.km ? ` · ~${fare.km} km` : '') + (fare.duration ? ' · ' + fare.duration : '');
-      $('#estNote').classList.toggle('hidden', !fare.estimate);
+      show('#estNote', !!fare.estimate);
     }
-    $('#pinHint').classList.toggle('hidden', !(fare && fare.can_estimate && mode !== 'tour'));
+    const wn = $('#waitNote');
+    if (wn) { wn.textContent = mode === 'full' && fare && fare.wait ? '⏳ ' + fare.wait : ''; show('#waitNote', !!wn.textContent); }
     $('#offerPer').textContent = '(' + per + ')';
-    $('#offerField').classList.toggle('hidden', ($('input[name=price_choice]:checked', f) || {}).value !== 'offer');
+    show('#offerField', !priced && offering());
+    show('#extraBox', !isRide && !offering());
     calc();
   });
 
   function calc() {
     const units = mode === 'full' ? 1 : Math.max(1, +$('#seats').value || 1);
     const priced = fare && (fare.fixed || fare.estimate);
-    const offer = ($('input[name=price_choice]:checked', f) || {}).value === 'offer' ? +$('#offer').value || 0 : 0;
+    const offer = !priced && offering() ? +$('#offer').value || 0 : 0;
     const unit = priced ? fare.unit : (offer || null);
-    const extra = priced ? Math.max(0, +$('#extra').value || 0) : 0;
+    const extra = offer ? 0 : Math.max(0, +$('#extra').value || 0);
+    const bar = $('#barTotal');
     if (unit == null) {
-      $('#sumFare').textContent = t('bk.enquire', 'Enquire for price');
-      $('#sumExtra').textContent = '₹0'; $('#sumDisc').textContent = '—'; $('#sumTotal').textContent = t('bv.priceSoon', 'We will call you with the price.');
+      $('#sumFare').textContent = fare ? t('bk.quote', 'Price on request') : '—';
+      $('#sumExtra').textContent = extra ? `${rupee(extra)} × ${units}` : '₹0'; $('#sumDisc').textContent = '₹0';
+      $('#sumTotal').textContent = fare ? t('bv.priceSoon', 'We will call you with the price.') : '—';
+      bar.textContent = fare ? t('bk.quote', 'Price on request') : '—';
       return;
     }
     const sub = (unit + extra) * units;
@@ -201,7 +304,8 @@ function initBook() {
     sf.appendChild(document.createTextNode(` × ${units}`));
     $('#sumExtra').textContent = extra ? `${rupee(extra)} × ${units}` : '₹0';
     $('#sumDisc').textContent = disc ? '−' + rupee(disc) : '₹0';
-    $('#sumTotal').textContent = (priced && fare.estimate ? '~' : '') + rupee(sub - disc);
+    const total = (priced && fare.estimate ? '~' : '') + rupee(sub - disc);
+    $('#sumTotal').textContent = total; bar.textContent = total;
   }
 
   async function applyCoupon() {
@@ -220,7 +324,8 @@ function initBook() {
 
   $$('.type-pick button', f).forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; setMode(); }));
   $$('input[name=share_kind]', f).forEach(r => r.addEventListener('change', () => { setMode(); suggestPickup(); }));
-  ['#flight_date', '#flight_time'].forEach(s => $(s).addEventListener('change', suggestPickup));
+  $$('input[name=vehicle], input[name=ret]', f).forEach(r => r.addEventListener('change', refresh));
+  ['#flight_date', '#flight_time'].forEach(s => $(s)?.addEventListener('change', suggestPickup));
   ['#date', '#time'].forEach(s => $(s).addEventListener('change', checkTimes));
   f.addEventListener('submit', e => {
     checkTimes();
@@ -229,16 +334,18 @@ function initBook() {
       e.preventDefault(); w.scrollIntoView({ block: 'center' });
     }
   });
-  ['#from', '#to', '#town', '#airport', '#pkg', '#tourFrom'].forEach(s => $(s).addEventListener('input', refresh));
-  ['#airport', '#pkg'].forEach(s => $(s).addEventListener('change', refresh));
+  ['#from', '#to', '#town', '#tourFrom'].forEach(s => $(s)?.addEventListener('input', refresh));
+  ['#airport', '#pkg'].forEach(s => $(s)?.addEventListener('change', refresh));
   document.addEventListener('pinchange', refresh);
-  $$('input[name=price_choice]', f).forEach(r => r.addEventListener('change', refresh));
-  ['#seats', '#extra', '#offer'].forEach(s => $(s).addEventListener('input', calc));
-  $$('.chips button', f).forEach(b => b.addEventListener('click', () => { $('#extra').value = b.dataset.val; calc(); }));
+  $('#offerToggle')?.addEventListener('change', refresh);
+  ['#seats', '#extra', '#offer'].forEach(s => $(s)?.addEventListener('input', calc));
+  $$('.chips button', f).forEach(b => b.addEventListener('click', () => {
+    $('#extra').value = b.dataset.val; $$('.chips button', f).forEach(x => x.classList.toggle('active', x === b)); calc();
+  }));
   $('#applyCoupon').addEventListener('click', applyCoupon);
   document.addEventListener('langchange', refresh);
   document.addEventListener('stepper', calc);
-  setMode();
+  if (isRide) { show('#needPlaces', false); refresh(); } else setMode();
   if ($('#coupon').value) applyCoupon();
 }
 
@@ -290,7 +397,7 @@ function initMisc() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  initHeader(); initSteppers(); initQuick(); initBook(); initRazorpay(); initMisc();
+  initHeader(); initPlaces(); initSteppers(); initQuick(); initBook(); initRazorpay(); initMisc();
   applyLang(); initApp();
 });
 

@@ -80,6 +80,16 @@ CREATE TABLE IF NOT EXISTS routes (
   distance_km INT NULL,
   fare_per_seat INT NOT NULL,
   full_cab_fare INT NULL,
+  from_lat DECIMAL(10,7) NULL,
+  from_lng DECIMAL(10,7) NULL,
+  to_lat DECIMAL(10,7) NULL,
+  to_lng DECIMAL(10,7) NULL,
+  sedan_fare INT NULL,
+  sedan_return INT NULL,
+  suv_fare INT NULL,
+  suv_return INT NULL,
+  wait_per_hour INT NULL,
+  free_wait_hours DECIMAL(4,1) NULL,
   duration VARCHAR(30) NOT NULL DEFAULT '',
   featured TINYINT NOT NULL DEFAULT 1,
   active TINYINT NOT NULL DEFAULT 1
@@ -152,6 +162,10 @@ CREATE TABLE IF NOT EXISTS bookings (
   reward_coupon VARCHAR(30) NULL,
   tracking_notified TINYINT NOT NULL DEFAULT 0,
   est_km INT NULL,
+  vehicle VARCHAR(10) NULL,
+  round_trip TINYINT NOT NULL DEFAULT 0,
+  declined_count INT NOT NULL DEFAULT 0,
+  declined_at DATETIME NULL,
   created_at DATETIME NOT NULL,
   updated_at DATETIME NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

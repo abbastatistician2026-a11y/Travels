@@ -33,6 +33,14 @@ if (is_post()) {
         redirect($self);
     }
 
+    if ($action === 'bump' && can_bump($b)) {
+        $add = (int) post('add');
+        if ($add < 10 || $add > 2000) { flash('Choose an amount to add (₹10 – ₹2,000).', 'err'); redirect($self . '#reask'); }
+        booking_bump($b, $add);
+        flash('Done! Your higher fare was sent to our Pilots — you will hear from us soon.', 'ok', 'bv.bumpOk');
+        redirect($self);
+    }
+
     if ($action === 'cancel' && can_cancel($b)) {
         if (!post('confirm')) { flash('Tick the box to confirm cancellation.', 'err'); redirect($self . '#cancel'); }
         booking_cancel($b, 'customer', post('reason') ?: 'Cancelled by customer');
@@ -142,6 +150,18 @@ page_head('Booking ' . $b['ref'], ['noindex' => true]);
       <?php endif; ?>
       <?php break;
   endswitch; ?>
+  <?php if (can_bump($b)): $declined = !empty($b['declined_at']); ?>
+  <div class="reask" id="reask">
+    <?php if ($declined): ?><h3 data-i18n="bv.declT">The Pilot couldn't take this trip 🙏</h3><?php endif; ?>
+    <?php if ($declined): ?><p data-i18n="bv.extraQ">Add a little extra and ask again — a higher fare gets accepted faster.</p>
+    <?php else: ?><p data-i18n="bv.extraQ2">Want it confirmed faster? Add a little extra — Pilots pick higher fares first.</p><?php endif; ?>
+    <?php if ((int) $b['extra_per_seat'] > 0): ?><p class="small"><span data-i18n="bv.extraNow">You already added</span> <strong><?= money($b['extra_per_seat']) ?></strong> <?= e(unit_label($b)) ?>.</p><?php endif; ?>
+    <form method="post" class="bump-form"><?= csrf_field() ?><input type="hidden" name="action" value="bump">
+      <div class="chips"><?php foreach ([100, 200, 300, 500] as $amt): ?><button type="submit" name="add" value="<?= $amt ?>">+₹<?= $amt ?></button><?php endforeach; ?></div>
+      <p class="small"><?= e(ucfirst(unit_label($b))) ?> · <span data-i18n="bv.extraNote">we tell our Pilots right away</span></p>
+    </form>
+  </div>
+  <?php endif; ?>
 
   <?php if ($p && in_array($b['status'], ['matched', 'payment_review', 'paid'], true)): ?>
     <div class="pilot-card">

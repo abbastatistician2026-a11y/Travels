@@ -7,7 +7,7 @@ function asset(string $p): string {
 }
 
 function page_head(string $title, array $o = []): void {
-    $desc = $o['desc'] ?? 'UniGo by Unicorn Travel & Tourism — shared taxis, airport drops & pickups and tour packages from Lalpet, Chidambaram, Kattumannarkoil and nearby towns.';
+    $desc = $o['desc'] ?? 'UniGo by Unicorn Travel & Tourism — shared taxis, airport drops & pickups and tour packages all over Tamil Nadu, Pondy & neighbouring states.';
     $u = user();
     ?><!DOCTYPE html>
 <html lang="en">
@@ -43,7 +43,6 @@ function page_head(string $title, array $o = []): void {
       <a href="<?= e(url('#packages')) ?>" data-i18n="nav.packages">Tours</a>
       <a href="<?= e(url('#pilots')) ?>" data-i18n="nav.pilots">Pilots</a>
       <a href="<?= e(url('#contact')) ?>" data-i18n="ft.contact">Contact</a>
-      <button type="button" id="installBtn" class="nav-install hidden" data-i18n="nav.install">📲 Install app</button>
       <?php if (setting('utt_nav', '1') === '1'): ?><a class="nav-tickets" href="<?= e(utt_url()) ?>" target="_blank" rel="noopener" data-i18n="nav.tickets">✈ Flight tickets</a><?php endif; ?>
       <?php if ($u && $u['role'] === 'customer'): ?>
         <a href="<?= e(url('my-bookings.php')) ?>" data-i18n="nav.my">My bookings</a>

@@ -19,6 +19,8 @@ $list = rows($sql, $p);
 $k = [
     'call' => (int) val("SELECT COUNT(*) FROM bookings WHERE status = 'requested'"),
     'verify' => (int) val("SELECT COUNT(*) FROM bookings WHERE status = 'payment_review'"),
+    'assign' => (int) val("SELECT COUNT(*) FROM bookings WHERE status = 'confirmed' AND pilot_id IS NULL"),
+    'rides' => (int) val("SELECT COUNT(*) FROM rides WHERE status = 'pending'"),
     'today' => (int) val("SELECT COUNT(*) FROM bookings WHERE status IN ('paid','matched') AND travel_date = ?", [date('Y-m-d')]),
     'profit' => (int) val("SELECT COALESCE(SUM(total_amount - pilot_fare * CASE WHEN trip_type = 'full' THEN 1 ELSE seats END), 0) FROM bookings WHERE status IN ('paid','completed') AND pilot_fare IS NOT NULL AND paid_at >= ?", [date('Y-m-01 00:00:00')]),
 ];
@@ -26,7 +28,9 @@ admin_head('Bookings');
 ?>
 <h1>Bookings</h1>
 <div class="kpis">
-  <a class="kpi" href="?status=requested"><span>📞 To call & confirm</span><strong><?= $k['call'] ?></strong></a>
+  <a class="kpi<?= $k['call'] ? ' kpi-hot' : '' ?>" href="?status=requested"><span>📞 To call & confirm</span><strong><?= $k['call'] ?></strong></a>
+  <a class="kpi<?= $k['assign'] ? ' kpi-hot' : '' ?>" href="?status=confirmed"><span>🧑‍✈️ Need a Pilot</span><strong><?= $k['assign'] ?></strong></a>
+  <a class="kpi" href="<?= e(url('admin/rides.php?status=pending')) ?>"><span>🛣 Pilot rides to approve</span><strong><?= $k['rides'] ?></strong></a>
   <a class="kpi" href="?status=payment_review"><span>💳 UPI payments to verify</span><strong><?= $k['verify'] ?></strong></a>
   <div class="kpi"><span>🚖 Trips today</span><strong><?= $k['today'] ?></strong></div>
   <div class="kpi"><span>💰 Profit this month (paid)</span><strong><?= money($k['profit']) ?></strong></div>
@@ -42,14 +46,14 @@ admin_head('Bookings');
   <tr><th>Ref</th><th>Pickup</th><th>Trip</th><th>Customer</th><th>Seats</th><th>Total</th><th>Pilot</th><th>Status</th></tr>
   <?php foreach ($list as $b): ?>
     <tr class="click" onclick="location.href='booking.php?id=<?= (int) $b['id'] ?>'">
-      <td><a href="booking.php?id=<?= (int) $b['id'] ?>"><strong><?= e($b['ref']) ?></strong></a><br><small class="small"><?= e(TRIP_TYPES[$b['trip_type']]) ?></small></td>
+      <td><a href="booking.php?id=<?= (int) $b['id'] ?>"><strong><?= e($b['ref']) ?></strong></a><br><small class="small"><?= e(TRIP_TYPES[$b['trip_type']]) ?><?= $b['trip_type'] === 'full' && !empty($b['vehicle']) ? ' · ' . e(ucfirst($b['vehicle'])) . (!empty($b['round_trip']) ? ' · return' : '') : '' ?><?= $b['fare_mode'] === 'estimate' ? ' · estimate' : '' ?></small></td>
       <td><?= e(date('d M', strtotime($b['travel_date']))) ?><br><small class="small"><?= e(date('g:i A', strtotime($b['travel_time']))) ?></small></td>
       <td><?= e($b['from_place']) ?> → <?= e($b['to_place']) ?></td>
       <td><?= e($b['cname']) ?><br><small class="small"><?= e(show_phone($b['cphone'])) ?></small></td>
       <td><?= (int) $b['seats'] ?></td>
       <td><?= $b['total_amount'] === null ? '<span class="badge">' . e($b['fare_mode'] === 'request' ? 'price?' : '—') . '</span>' : money($b['total_amount']) ?></td>
       <td><?= e($b['pname'] ?? '—') ?></td>
-      <td><?= status_badge($b['status']) ?></td>
+      <td><?= status_badge($b['status']) ?><?= !empty($b['declined_count']) && !$b['pilot_id'] ? '<br><span class="badge red">Pilot declined</span>' : '' ?><?= (int) $b['extra_per_seat'] ? '<br><span class="badge green">+' . money($b['extra_per_seat']) . ' extra</span>' : '' ?></td>
     </tr>
   <?php endforeach; ?>
   <?php if (!$list): ?><tr><td colspan="8" class="center small">No bookings here.</td></tr><?php endif; ?>

@@ -1,7 +1,7 @@
 {
   "name": "UniGo — Share taxi by Unicorn Travel & Tourism",
   "short_name": "UniGo",
-  "description": "Book shared taxi seats, airport drops & pickups, full cabs and tour packages from Lalpet, Chidambaram, Kattumannarkoil and nearby towns.",
+  "description": "Book shared taxi seats, airport drops & pickups, full cabs and tour packages all over Tamil Nadu, Pondy & neighbouring states.",
   "id": "./",
   "start_url": "./?source=app",
   "scope": "./",

@@ -27,6 +27,12 @@ if (is_post()) {
         $tab = 'requests';
     }
 
+    if ($a === 'decline') {
+        $b = row("SELECT * FROM bookings WHERE id = ? AND pilot_id = ? AND status = 'matched'", [(int) post('booking_id'), $pid]);
+        if ($b) { booking_pilot_declined($b, $me, mb_substr(post('reason'), 0, 120)); flash('OK — the trip was returned to UniGo.'); }
+        else flash('This trip can no longer be declined. Please call UniGo.', 'err');
+    }
+
     if ($a === 'complete') {
         $b = row("SELECT * FROM bookings WHERE id = ? AND pilot_id = ? AND status = 'paid'", [(int) post('booking_id'), $pid]);
         if ($b && pickup_ts($b) <= time() + 3600) { booking_complete($b, 'pilot'); flash('Trip marked completed. Thank you!'); }
@@ -73,7 +79,7 @@ $trips = rows("SELECT b.*, c.name AS cname, c.phone AS cphone FROM bookings b JO
     WHERE b.pilot_id = ? AND b.status IN ('matched','payment_review','paid') ORDER BY b.travel_date, b.travel_time", [$pid]);
 $done = rows("SELECT b.*, f.pilot_rating FROM bookings b LEFT JOIN feedback f ON f.booking_id = b.id WHERE b.pilot_id = ? AND b.status = 'completed' ORDER BY b.completed_at DESC LIMIT 20", [$pid]);
 $requests = rows("SELECT b.*, (SELECT fare_per_seat FROM quotes q WHERE q.booking_id = b.id AND q.pilot_id = ?) AS my_quote FROM bookings b
-    WHERE b.status IN ('requested','confirmed') AND b.pilot_id IS NULL AND b.fare_mode IN ('request','offer') AND b.travel_date >= ? ORDER BY b.travel_date LIMIT 50", [$pid, date('Y-m-d')]);
+    WHERE b.status IN ('requested','confirmed') AND b.pilot_id IS NULL AND b.fare_mode IN ('request','offer','estimate') AND b.travel_date >= ? ORDER BY b.travel_date LIMIT 50", [$pid, date('Y-m-d')]);
 $myRides = rows('SELECT * FROM rides WHERE pilot_id = ? ORDER BY ride_date DESC, id DESC LIMIT 30', [$pid]);
 $earned = 0; foreach ($done as $d) $earned += (int) $d['pilot_fare'] * units($d);
 $rating = pilot_rating($pid);
@@ -127,6 +133,12 @@ page_head('Pilot app', ['noindex' => true]);
               <form method="post" style="margin-top:8px" data-confirm="Mark this trip as completed?"><?= csrf_field() ?><input type="hidden" name="action" value="complete"><input type="hidden" name="booking_id" value="<?= (int) $b['id'] ?>">
                 <button class="btn btn-gold btn-sm" data-i18n="pa.complete">Trip completed</button></form>
             <?php endif; ?>
+            <?php if ($b['status'] === 'matched'): ?>
+              <details class="decline"><summary class="small danger-link" data-i18n="pa.cant">Can't do this trip?</summary>
+                <form method="post" data-confirm="Return this trip to UniGo?"><?= csrf_field() ?><input type="hidden" name="action" value="decline"><input type="hidden" name="booking_id" value="<?= (int) $b['id'] ?>">
+                  <select name="reason"><option>Not available on that day</option><option>Fare too low</option><option>Vehicle problem</option><option>Other</option></select>
+                  <button class="btn btn-ghost btn-sm" data-i18n="pa.decline">Decline trip</button></form></details>
+            <?php endif; ?>
           </div>
         </div>
       <?php endforeach; ?>
@@ -141,7 +153,7 @@ page_head('Pilot app', ['noindex' => true]);
       <h3 data-i18n="pa.offerT2">Request passengers — post your trip, seats &amp; price per seat</h3>
       <p class="small" style="margin-bottom:12px" data-i18n="pa.offerD">Tell us your trip and the minimum you expect per person. UniGo checks it, adds it to the website and customers book your seats.</p>
       <div class="row">
-        <div class="field"><label data-i18n="bk.from">From</label><input name="from" list="places" required placeholder="Lalpet"></div>
+        <div class="field"><label data-i18n="bk.from">From</label><input name="from" list="places" required placeholder="Town"></div>
         <div class="field"><label data-i18n="bk.to">To</label><input name="to" list="places" required placeholder="Chennai"></div>
       </div>
       <div class="row">
@@ -179,6 +191,9 @@ page_head('Pilot app', ['noindex' => true]);
           <div><strong><?= e($b['from_place']) ?> → <?= e($b['to_place']) ?></strong>
             <div class="small"><?= e(TRIP_TYPES[$b['trip_type']]) ?> · <?= e(date('D d M, g:i A', strtotime($b['travel_date'] . ' ' . $b['travel_time']))) ?> · <?= (int) $b['seats'] ?> seat(s)</div>
             <?php if ($b['fare_mode'] === 'offer'): ?><div class="small">💰 Customer offers <?= money($b['fare_per_seat']) ?> <?= e(unit_label($b)) ?></div><?php endif; ?>
+            <?php if ($b['fare_mode'] === 'estimate'): ?><div class="small">📏 Website estimate <?= money($b['fare_per_seat']) ?> <?= e(unit_label($b)) ?><?= $b['est_km'] ? ' · ~' . (int) $b['est_km'] . ' km' : '' ?> — send your final price</div><?php endif; ?>
+            <?php if ((int) $b['extra_per_seat'] > 0): ?><div class="small"><span class="badge green">+<?= money($b['extra_per_seat']) ?> extra</span> <?= e(unit_label($b)) ?> from the customer</div><?php endif; ?>
+            <?php if ($b['trip_type'] === 'full' && $b['vehicle']): ?><div class="small">🚘 <?= e(VEHICLES[$b['vehicle']] ?? $b['vehicle']) ?><?= $b['round_trip'] ? ' · Return trip' : ' · One way' ?></div><?php endif; ?>
             <?php if ($b['my_quote']): ?><div class="small"><span data-i18n="pa.yourQuote">Your price</span>: <strong><?= money($b['my_quote']) ?></strong></div><?php endif; ?>
           </div>
           <form method="post" class="inline-btn" style="max-width:260px"><?= csrf_field() ?><input type="hidden" name="action" value="quote"><input type="hidden" name="booking_id" value="<?= (int) $b['id'] ?>">

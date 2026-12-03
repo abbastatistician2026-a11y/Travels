@@ -4,7 +4,7 @@
  * After you upload a new version, the first page visit adds any new tables/columns
  * from sql/schema.sql (existing data is never removed). No need to run install.php again.
  */
-const SCHEMA_VERSION = '6';
+const SCHEMA_VERSION = '7';
 
 /** schema.sql as statements for the current database (MySQL or SQLite). */
 function schema_statements(): array {
@@ -61,6 +61,8 @@ function maybe_migrate(): void {
 
 /** Default content added by updates (only when missing — never overwrites your edits). */
 function seed_defaults(): void {
+    // v7: the old single full-cab price becomes the Sedan one-way price.
+    try { q('UPDATE routes SET sedan_fare = full_cab_fare WHERE sedan_fare IS NULL AND full_cab_fare IS NOT NULL'); } catch (Throwable $e) {}
     if ((int) val('SELECT COUNT(*) FROM packages') === 0) {
         foreach (DEFAULT_PACKAGES as $i => [$name, $desc, $dur, $icon]) {
             insert('packages', ['name' => $name, 'description' => $desc, 'duration' => $dur, 'icon' => $icon, 'price' => null, 'sort' => ($i + 1) * 10, 'active' => 1]);

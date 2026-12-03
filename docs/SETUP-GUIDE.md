@@ -974,6 +974,41 @@ touched. The database is not touched (it upgrades itself on the next visit). Upl
 
 ---
 
+## Part W — Update 4: simpler booking, place list with PIN codes, estimates, re-request
+
+**Nothing to set up** — after Hostinger pulls the update, the database upgrades itself on the first page visit.
+
+### What customers see
+- The booking box is the **first thing on the home page** (top on phones, right side on laptops).
+- **Place list with PIN codes:** typing 2 letters in From / To / Your town / Pickup point shows matching towns and areas
+  from all over South India (Tamil Nadu, Pondy, Kerala, Karnataka, Andhra, Telangana — about 43,000 post-office areas)
+  with district and PIN code. Typing a PIN code works too.
+- **Share, town to town:** no price is shown until both places are chosen. Then the site works out the distance and shows an
+  **estimated fare** with the note *"final price will be quoted by your Pilot"*.
+- **Full cab:** choose **Sedan / SUV** and **One way / Return**. If you have entered that route, your price is shown
+  (with the waiting-charge rule). Otherwise an estimate is shown **only after you have entered at least one full-cab route**
+  for that car type; before that, customers send a request and you call them with the price.
+- No town names in the headings any more: *"All over Tamil Nadu, Pondy & neighbouring states"*.
+  The promotion text now simply says *"Launch offer prices"* (nothing about commission).
+- The *Install app* button is hidden for now.
+
+### Admin → Routes & prices
+1. **Add a route:** type From and To (pick from the list — the map pin and distance fill in by themselves, or use 📍 Map).
+2. Fill any of: **share price per person** (Pilot fare + your commission), **Sedan one way / return**, **SUV one way / return**,
+   **waiting charge ₹ per hour** and **free waiting hours**. Leave a box empty if you don't offer it.
+3. The **Automatic rates** table at the top shows the ₹/km the site has learned from your routes (share per person, Sedan,
+   SUV, one way and return). These rates make the estimates for routes you have not entered.
+4. **Minimum fares** (share / Sedan / SUV): no estimate goes below these.
+5. **Edit / On-Off / Delete** each route in the list.
+
+### When a Pilot can't take a trip
+- In the Pilot app, an assigned (not yet paid) trip has **"Can't do this trip?" → Decline trip** with a reason.
+- The booking goes back to *Confirmed — needs a Pilot*; you get WhatsApp + email; the customer gets a message with a link.
+- On their booking page the customer can tap **+₹100 / +₹200 / +₹300 / +₹500** to raise the fare and ask again. You get a
+  message with the new total. Pilots see the extra in green in **Price requests**.
+- Admin dashboard shows **📞 To call**, **🧑‍✈️ Need a Pilot**, **🛣 Pilot rides to approve** and **💳 Payments to verify** at the top;
+  bookings that a Pilot declined have a red *Pilot declined* tag.
+
 ## Appendix — Test UniGo on your laptop first
 
 You can try the whole website on your own laptop **before** putting it on Hostinger. Nobody else can see it, nothing

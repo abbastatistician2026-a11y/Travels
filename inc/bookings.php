@@ -46,6 +46,7 @@ const PLACE_ALIASES = [
 ];
 /** Comparable key for a place name: lower-case, no punctuation, aliases resolved. */
 function place_key(string $s): string {
+    $s = preg_replace('/\s*[-,(]?\s*\d{6}\)?\s*$/', '', $s);   // "Lalpet - 608303" → "Lalpet"
     $k = trim(preg_replace('/[^a-z0-9]+/', ' ', strtolower($s)));
     if (isset(PLACE_ALIASES[$k])) $k = strtolower(PLACE_ALIASES[$k]);
     return trim(preg_replace('/[^a-z0-9]+/', ' ', $k));
@@ -85,20 +86,28 @@ function route_full_seat(array $r): int {
  * Prices for a route & trip type: list = regular price, pay = what the customer pays now.
  * During the launch promotion the commission is waived (pay = Pilot fare) and prices end in 9.
  */
-function route_price(?array $r, string $type): ?array {
+function route_price(?array $r, string $type, string $veh = 'sedan', bool $ret = false): ?array {
     if (!$r) return null;
     if ($type === 'full') {
-        // Full cab: only when you have entered a full-cab price for this route (no guessing).
-        if (!$r['full_cab_fare']) return null;
-        $regular = (int) $r['full_cab_fare'];
+        // Full cab: only the prices you entered for this route (Sedan / SUV, one way / return). No guessing.
+        $regular = (int) ($r[route_col(cab_key($veh, $ret))] ?? 0);
+        if ($regular <= 0) return null;
         $pay = end9($regular);
     } else {
         $regular = route_full_seat($r);
+        if ($regular <= 0) return null;
         $pay = end9(promo_on() && $r['pilot_fare'] !== null ? min((int) $r['pilot_fare'], $regular) : $regular);
     }
     $list = strike_price($regular);
     return ['list' => $list, 'pay' => $pay, 'saving' => max(0, $list - $pay)];
 }
+const VEHICLES = ['sedan' => 'Sedan (4 seats)', 'suv' => 'SUV (6–7 seats)'];
+/** Column / rate key for a cab: sedan, sedan_return, suv, suv_return. */
+function cab_key(string $veh, bool $ret): string {
+    $veh = $veh === 'suv' ? 'suv' : 'sedan';
+    return $ret ? $veh . '_return' : ($veh === 'sedan' ? 'sedan' : 'suv');
+}
+function route_col(string $key): string { return ['sedan' => 'sedan_fare', 'suv' => 'suv_fare'][$key] ?? $key; }
 /** Crossed-out price: the regular fare rounded UP to the next ₹100 (₹3,150 → ₹3,200). */
 function strike_price(int $regular): int { return (int) (ceil($regular / 100) * 100); }
 
@@ -115,24 +124,58 @@ function road_km(float $lat1, float $lng1, float $lat2, float $lng2): int {
     $a = sin($dLat / 2) ** 2 + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLng / 2) ** 2;
     return (int) round(2 * $r * asin(min(1, sqrt($a))) * 1.25);
 }
-/** Per-km settings (Admin → Routes & fares). Empty = no estimate → "Enquire for price". */
-function rate_settings(string $type): array {
-    $k = $type === 'full' ? 'full' : 'share';
-    $perKm = setting($k . '_per_km'); $min = setting($k . '_min_fare');
-    return [$perKm === '' ? null : (float) $perKm, $min === '' ? 0 : (int) $min];
+/**
+ * ₹ per km learnt from the routes YOU entered in Admin → Routes & fares:
+ * total price ÷ total km over every route that has that price and a distance.
+ * Keys: share (per person), sedan, sedan_return, suv, suv_return. Null = no data yet → no estimate.
+ */
+function derived_rates(bool $fresh = false): array {
+    static $cache = null;
+    if ($cache !== null && !$fresh) return $cache;
+    $sum = []; $km = []; $n = [];
+    foreach (active_routes() as $r) {
+        $d = (int) $r['distance_km'];
+        if ($d < 5) continue;
+        $prices = ['share' => ($p = route_price($r, 'shared')) ? $p['pay'] : 0];
+        foreach (['sedan', 'sedan_return', 'suv', 'suv_return'] as $k) $prices[$k] = (int) ($r[route_col($k)] ?? 0);
+        foreach ($prices as $k => $p) {
+            if ($p <= 0) continue;
+            $sum[$k] = ($sum[$k] ?? 0) + $p; $km[$k] = ($km[$k] ?? 0) + $d; $n[$k] = ($n[$k] ?? 0) + 1;
+        }
+    }
+    $cache = [];
+    foreach (['share', 'sedan', 'sedan_return', 'suv', 'suv_return'] as $k) {
+        $cache[$k] = isset($sum[$k]) ? ['rate' => round($sum[$k] / $km[$k], 2), 'routes' => $n[$k]] : null;
+    }
+    return $cache;
 }
-/** Estimated fare for a distance: max(minimum fare, ₹/km × km), shown as "may vary". */
-function estimate_fare(string $type, ?int $km): ?array {
-    if (!$km || $km < 1 || $type === 'tour') return null;
-    [$perKm, $min] = rate_settings($type);
-    if ($perKm === null || $perKm <= 0) return null;
-    $pay = end9((int) max($min, round($perKm * $km)));
-    return ['pay' => $pay, 'list' => $pay, 'saving' => 0, 'km' => $km, 'estimate' => true];
+/** Minimum fare for an estimate (Admin → Routes & fares). */
+function min_fare(string $key): int {
+    $base = str_starts_with($key, 'suv') ? 'suv' : (str_starts_with($key, 'sedan') ? 'sedan' : 'share');
+    return (int) setting($base . '_min_fare', '0');
 }
-/** What the customer pays per unit (seat, or whole cab for full-cab trips). */
-function route_unit_fare(?array $r, string $type): ?int {
-    return ($p = route_price($r, $type)) ? $p['pay'] : null;
+/** Estimated fare for a distance: max(minimum fare, ₹/km × km). Null when you have not entered prices for this kind yet. */
+function estimate_fare(string $key, ?int $km): ?array {
+    if (!$km || $km < 1) return null;
+    $r = derived_rates()[$key] ?? null;
+    if (!$r) return null;
+    $pay = end9((int) max(min_fare($key), round($r['rate'] * $km / 10) * 10));
+    return ['pay' => $pay, 'list' => $pay, 'saving' => 0, 'km' => $km, 'estimate' => true, 'rate' => $r['rate']];
 }
+/** Waiting charges for a full cab: the route's own values, otherwise the average of the routes you entered. */
+function wait_terms(?array $route): ?array {
+    if ($route && $route['wait_per_hour']) return ['per_hour' => (int) $route['wait_per_hour'], 'free' => (float) $route['free_wait_hours']];
+    $p = []; $f = [];
+    foreach (active_routes() as $r) if ($r['wait_per_hour']) { $p[] = (int) $r['wait_per_hour']; $f[] = (float) $r['free_wait_hours']; }
+    if (!$p) return null;
+    return ['per_hour' => (int) (round(array_sum($p) / count($p) / 10) * 10), 'free' => min($f)];
+}
+function wait_text(?array $w): string {
+    if (!$w) return '';
+    $free = rtrim(rtrim(number_format($w['free'], 1), '0'), '.');
+    return ($free !== '0' ? "First $free hr" . ($free === '1' ? '' : 's') . ' waiting free, then ' : 'Waiting ') . money($w['per_hour']) . '/hr';
+}
+
 /** Lowest "~₹ per km" among airport routes, for the home-page rate card. */
 function airport_rate_per_km(): ?float {
     $best = null;
@@ -358,6 +401,8 @@ function booking_rows(array $b, ?array $c = null, ?array $p = null): array {
     if ($b['drop_address'] || $b['drop_lat']) $r['Drop address'] = $b['drop_address'] . ($b['drop_lat'] ? "\n" . gmaps_link($b['drop_lat'], $b['drop_lng']) : '');
     if ($fl = flight_line($b)) $r['Flight'] = $fl;
     if ($b['utt_ref']) $r['UTT flight booking'] = $b['utt_ref'];
+    if ($b['trip_type'] === 'full' && !empty($b['vehicle'])) $r['Car'] = (VEHICLES[$b['vehicle']] ?? $b['vehicle']) . (!empty($b['round_trip']) ? ' — RETURN trip' : ' — one way');
+    if (!empty($b['declined_count'])) $r['Declined'] = (int) $b['declined_count'] . ' time(s) by Pilots — last ' . date('d M, g:i A', strtotime($b['declined_at']));
     $r['Fare'] = $b['total_amount'] === null
         ? ($b['fare_mode'] === 'request' ? 'Enquire for price — please call the customer' : 'To be confirmed')
         : money($b['total_amount']) . ($b['discount'] ? ' (after ' . money($b['discount']) . ' coupon ' . $b['coupon_code'] . ')' : '')
@@ -457,6 +502,93 @@ function notify_cancelled(array $b): void {
     owner_email($b, 'Booking cancelled by ' . $b['cancelled_by'], "Reason: {$b['cancel_reason']}. $refund");
 }
 
+/** Approximate town centres (lat, lng), used for distance estimates when the customer has not pinned a point. */
+const PLACE_COORDS = [
+    'lalpet' => [11.3236, 79.5650], 'chidambaram' => [11.3993, 79.6936], 'kattumannarkoil' => [11.2779, 79.5524],
+    'sethiathope' => [11.4686, 79.5393], 'bhuvanagiri' => [11.4458, 79.6464], 'srimushnam' => [11.4011, 79.4033],
+    'vriddhachalam' => [11.5183, 79.3242], 'neyveli' => [11.6088, 79.4870], 'cuddalore' => [11.7480, 79.7714],
+    'panruti' => [11.7766, 79.5522], 'kodipallam' => [11.3500, 79.6300], 'parangipettai' => [11.4910, 79.7550],
+    'vadalur' => [11.5570, 79.5520], 'kollidam' => [11.3450, 79.7500], 'sirkazhi' => [11.2400, 79.7360],
+    'karuvi' => [11.3000, 79.6000], 'poompuhar' => [11.1400, 79.8550], 'akkur' => [11.1250, 79.7550],
+    'mayiladuthurai' => [11.1035, 79.6550], 'thirukkadaiyur' => [11.0717, 79.8282], 'kuthalam' => [11.0650, 79.5600],
+    'poraiyar' => [11.0300, 79.8400], 'aduthurai' => [11.0100, 79.4800], 'karaikal' => [10.9254, 79.8380],
+    'kumbakonam' => [10.9617, 79.3881], 'nachiyarkovil' => [10.9150, 79.4450], 'swamimalai' => [10.9570, 79.3280],
+    'papanasam' => [10.9230, 79.2710], 'thiruvarur' => [10.7720, 79.6368], 'ayyampettai' => [10.9030, 79.1800],
+    'mannargudi' => [10.6650, 79.4510], 'thanjavur' => [10.7870, 79.1378], 'tiruchirappalli' => [10.7905, 78.7047],
+    'puducherry' => [11.9416, 79.8083], 'chennai' => [13.0827, 80.2707], 'chennai airport maa' => [12.9941, 80.1709],
+    'velankanni' => [10.6806, 79.8487], 'nagore' => [10.8200, 79.8430], 'nagapattinam' => [10.7672, 79.8449],
+    'madurai' => [9.9252, 78.1198], 'coimbatore' => [11.0168, 76.9558], 'bengaluru' => [12.9716, 77.5946], 'bangalore' => [12.9716, 77.5946],
+    'tirupati' => [13.6288, 79.4192], 'villupuram' => [11.9401, 79.4861], 'tindivanam' => [12.2340, 79.6550],
+    'kanchipuram' => [12.8342, 79.7036], 'vellore' => [12.9165, 79.1325], 'salem' => [11.6643, 78.1460],
+    'erode' => [11.3410, 77.7172], 'tiruppur' => [11.1085, 77.3411], 'karur' => [10.9601, 78.0766],
+    'namakkal' => [11.2189, 78.1674], 'dindigul' => [10.3673, 77.9803], 'tirunelveli' => [8.7139, 77.7567],
+    'thoothukudi' => [8.7642, 78.1348], 'tuticorin' => [8.7642, 78.1348], 'nagercoil' => [8.1833, 77.4119], 'kanyakumari' => [8.0883, 77.5385],
+    'rameswaram' => [9.2881, 79.3129], 'ramanathapuram' => [9.3639, 78.8395], 'pudukkottai' => [10.3833, 78.8001],
+    'karaikudi' => [10.0731, 78.7733], 'sivaganga' => [9.8433, 78.4809], 'virudhunagar' => [9.5680, 77.9624],
+    'ooty' => [11.4102, 76.6950], 'kodaikanal' => [10.2381, 77.4892], 'yercaud' => [11.7753, 78.2093],
+    'tiruvannamalai' => [12.2253, 79.0747], 'mahabalipuram' => [12.6208, 80.1945], 'perambalur' => [11.2342, 78.8807],
+    'ariyalur' => [11.1401, 79.0786], 'kallakurichi' => [11.7383, 78.9639], 'hosur' => [12.7409, 77.8253],
+    'krishnagiri' => [12.5266, 78.2150], 'dharmapuri' => [12.1211, 78.1582], 'kanchipuram town' => [12.8342, 79.7036],
+    'tambaram' => [12.9249, 80.1000], 'chengalpattu' => [12.6819, 79.9888], 'trichy airport trz' => [10.7654, 78.7097],
+    'kochi' => [9.9312, 76.2673], 'thiruvananthapuram' => [8.5241, 76.9366], 'trivandrum' => [8.5241, 76.9366],
+    'palakkad' => [10.7867, 76.6548], 'mysuru' => [12.2958, 76.6394], 'mysore' => [12.2958, 76.6394],
+    'nellore' => [14.4426, 79.9865], 'chittoor' => [13.2172, 79.1003], 'kurnool' => [15.8281, 78.0373], 'hyderabad' => [17.3850, 78.4867],
+];
+/** Approximate point for a typed place: admin-pinned route ends first, then the built-in table. */
+function place_point(string $name): ?array {
+    $k = place_key($name);
+    if ($k === '') return null;
+    if (preg_match('/(\d{6})\)?\s*$/', $name, $m)) {   // chosen from the list: exact name + PIN
+        foreach (place_search($m[1], 50) as $p) if (place_key($p['name']) === $k && $p['lat']) return [$p['lat'], $p['lng']];
+    }
+    foreach (active_routes() as $r) {
+        if (($r['from_lat'] ?? null) && place_key($r['from_place']) === $k) return [(float) $r['from_lat'], (float) $r['from_lng']];
+        if (($r['to_lat'] ?? null) && place_key($r['to_place']) === $k) return [(float) $r['to_lat'], (float) $r['to_lng']];
+    }
+    if (isset(PLACE_COORDS[$k])) return PLACE_COORDS[$k];
+    foreach (place_search($name, 1) as $p) if (place_key($p['name']) === $k && $p['lat']) return [$p['lat'], $p['lng']];
+    foreach (PLACE_COORDS as $pk => $pt) if (str_starts_with($k, $pk . ' ') || str_ends_with($k, ' ' . $pk)) return $pt;   // "Lalpet bus stand"
+    return null;
+}
+
+const STATE_NAMES = ['TN' => 'Tamil Nadu', 'PY' => 'Puducherry', 'KL' => 'Kerala', 'KA' => 'Karnataka', 'AP' => 'Andhra Pradesh', 'TG' => 'Telangana'];
+/**
+ * Search the South India place list (name, PIN, district, state, lat, lng).
+ * Best first: name starts with the text, towns (head/sub post offices) before villages, Tamil Nadu & Pondy first.
+ */
+function place_search(string $q, int $limit = 12): array {
+    $q = trim(preg_replace('/\s+/', ' ', mb_substr($q, 0, 60)));
+    $q = trim(preg_replace('/\s*[-,(]?\s*\d{6}\)?$/', '', $q)) ?: $q;   // "Lalpet - 608303" → "Lalpet"
+    if (mb_strlen($q) < 2) return [];
+    $fh = @fopen(__DIR__ . '/data/places-south.tsv', 'r');
+    if (!$fh) return [];
+    $isPin = ctype_digit($q);
+    $ql = strtolower($q); $n = strlen($ql);
+    $hits = [];
+    while (($line = fgets($fh)) !== false) {
+        if ($line[0] === '#') continue;
+        if ($isPin) { if (strncmp(substr($line, strpos($line, "\t") + 1, $n), $q, $n) !== 0) continue; $score = 0; }
+        else {
+            $name = strtolower(substr($line, 0, strpos($line, "\t")));
+            if (strncmp($name, $ql, $n) === 0) $score = $name === $ql ? 0 : 1;
+            elseif (str_contains($name, ' ' . $ql)) $score = 3;
+            else continue;
+        }
+        $r = explode("\t", rtrim($line, "\n"));
+        $score = $score * 10 + (int) $r[6] * 2 + (in_array($r[3], ['TN', 'PY'], true) ? 0 : 1);
+        $hits[] = [$score, $r];
+        if (count($hits) > 4000) break;
+    }
+    fclose($fh);
+    usort($hits, fn($a, $b) => $a[0] <=> $b[0] ?: strcmp($a[1][0], $b[1][0]));
+    $out = [];
+    foreach (array_slice($hits, 0, $limit) as [, $r]) {
+        $out[] = ['name' => $r[0], 'pin' => $r[1], 'district' => $r[2], 'state' => STATE_NAMES[$r[3]] ?? $r[3],
+            'label' => $r[0] . ' - ' . $r[1], 'lat' => (float) $r[4], 'lng' => (float) $r[5]];
+    }
+    return $out;
+}
+
 /* Suggestions for the From / To boxes. Customers can still type any place. */
 const PLACES = ['Lalpet', 'Chidambaram', 'Kattumannarkoil', 'Sethiathope', 'Bhuvanagiri', 'Srimushnam', 'Vriddhachalam',
     'Neyveli', 'Cuddalore', 'Panruti', 'Kodipallam', 'Parangipettai', 'Vadalur', 'Kollidam', 'Sirkazhi', 'Karuvi', 'Poompuhar',
@@ -537,20 +669,68 @@ function rides_published(int $limit = 9): array {
  *  3) otherwise null → "Enquire for price" (the owner calls the customer).
  * $pts = [pickup lat, pickup lng, drop lat, drop lng] (any may be null); $airport = airport code for airport trips.
  */
-function trip_price(string $type, string $from, string $to, string $pkg = '', array $pts = [], ?string $airport = null): array {
+function trip_price(string $type, string $from, string $to, string $pkg = '', array $pts = [], ?string $airport = null, string $veh = 'sedan', bool $ret = false): array {
     if ($type === 'tour') {
         $p = package_price(package_by_name($pkg));
         return $p ? $p + ['mode' => 'fixed', 'km' => null] : ['mode' => 'request', 'km' => null];
     }
-    $route = route_fare($from, $to);
-    if ($p = route_price($route, $type)) return $p + ['mode' => 'fixed', 'km' => $route['distance_km'] ? (int) $route['distance_km'] : null, 'route' => $route];
-    [$aLat, $aLng, $bLat, $bLng] = array_pad(array_map(fn($x) => is_numeric($x) ? (float) $x : null, $pts), 4, null);
+    [$aLat, $aLng, $bLat, $bLng] = array_pad(array_map(fn($x) => is_numeric($x) && (float) $x != 0.0 ? (float) $x : null, $pts), 4, null);
+    // No point from the browser? Use the town's approximate centre.
+    $origin = $type === 'airport' && $airport && place_key($from) === place_key(airport_place($airport)) ? $to : $from;
+    if ($aLat === null && ($p = place_point($origin))) [$aLat, $aLng] = $p;
+    if ($bLat === null && $type !== 'airport' && ($p = place_point($to))) [$bLat, $bLng] = $p;
     $km = null;
     if ($type === 'airport' && $airport && isset(AIRPORT_COORDS[$airport]) && $aLat !== null) {
         $km = road_km($aLat, $aLng, AIRPORT_COORDS[$airport][0], AIRPORT_COORDS[$airport][1]);
     } elseif ($aLat !== null && $bLat !== null) {
         $km = road_km($aLat, $aLng, $bLat, $bLng);
     }
-    if ($e = estimate_fare($type, $km)) return $e + ['mode' => 'estimate'];
+    $route = route_fare($from, $to);
+    $rkm = $route && $route['distance_km'] ? (int) $route['distance_km'] : null;
+    if ($type === 'full') {
+        $key = cab_key($veh, $ret);
+        $wait = wait_terms($route);
+        if ($p = route_price($route, 'full', $veh, $ret)) return $p + ['mode' => 'fixed', 'km' => $rkm ?? $km, 'route' => $route, 'wait' => $wait];
+        if ($e = estimate_fare($key, $km ?? $rkm)) return $e + ['mode' => 'estimate', 'wait' => $wait];
+        return ['mode' => 'request', 'km' => $km, 'wait' => $wait];
+    }
+    if ($type === 'airport') {
+        if ($p = route_price($route, 'airport')) return $p + ['mode' => 'fixed', 'km' => $rkm, 'route' => $route];
+        if ($e = estimate_fare('share', $km)) return $e + ['mode' => 'estimate'];
+        return ['mode' => 'request', 'km' => $km];
+    }
+    // Share, town to town: only an ESTIMATE, once the places are known; the Pilot quotes the final price.
+    if ($p = route_price($route, 'shared')) return $p + ['mode' => 'estimate', 'km' => $rkm ?? $km, 'route' => $route];
+    if ($e = estimate_fare('share', $km)) return $e + ['mode' => 'estimate'];
     return ['mode' => 'request', 'km' => $km];
+}
+
+/* ---------------- Pilot declines → customer can add money and ask again ---------------- */
+/** The assigned Pilot can't do the trip: free the booking so it can be offered again. */
+function booking_pilot_declined(array $b, array $pilot, string $reason = ''): array {
+    update('bookings', (int) $b['id'], ['pilot_id' => null,
+        'declined_count' => (int) ($b['declined_count'] ?? 0) + 1, 'declined_at' => now()]);
+    $b = booking_set_status($b, 'confirmed', [], 'Pilot ' . $pilot['name'] . ' declined' . ($reason !== '' ? ": $reason" : ''), 'pilot');
+    notify_customer($b, "Sorry, the Pilot for your UniGo trip {$b['ref']} (" . trip_line($b) . ") could not take it. We are finding another Pilot. "
+        . "Tip: add a little extra to your fare and Pilots will accept it faster: " . booking_link($b) . '#reask', 'Finding you another Pilot');
+    notify_whatsapp((int) $b['id'], (string) cfg('owner.phone'), 'owner', "Pilot {$pilot['name']} DECLINED {$b['ref']} (" . trip_line($b) . ')'
+        . ($reason !== '' ? " — $reason" : '') . '. Please assign another Pilot. ' . admin_link($b), $b['ref']);
+    owner_email($b, 'Pilot declined — assign another Pilot', 'Pilot ' . $pilot['name'] . ' declined this trip' . ($reason !== '' ? " ($reason)" : '') . '.');
+    return $b;
+}
+/** Can the customer add money to get the trip accepted? (waiting for a Pilot, not yet paid) */
+function can_bump(array $b): bool {
+    return in_array($b['status'], ['requested', 'confirmed'], true) && !$b['pilot_id'] && !$b['ride_id'] && pickup_ts($b) > time();
+}
+/** Customer adds ₹ per seat (per cab for a full cab) and asks again. */
+function booking_bump(array $b, int $add): array {
+    $add = max(0, min(2000, $add));
+    $extra = min(5000, (int) $b['extra_per_seat'] + $add);
+    update('bookings', (int) $b['id'], ['extra_per_seat' => $extra]);
+    $b = booking_recalc((int) $b['id']);
+    $b = booking_set_status($b, 'requested', [], 'Customer added ' . money($add) . ' ' . unit_label($b) . ' (extra now ' . money($extra) . ') and asked again', 'customer');
+    notify_whatsapp((int) $b['id'], (string) cfg('owner.phone'), 'owner', "Customer added +" . money($add) . ' ' . unit_label($b) . " to {$b['ref']} (" . trip_line($b) . ')'
+        . ($b['total_amount'] !== null ? '. New total ' . money($b['total_amount']) : '') . '. Please assign a Pilot. ' . admin_link($b), $b['ref']);
+    owner_email($b, 'Customer increased the fare — please assign a Pilot', 'The customer added ' . money($add) . ' ' . unit_label($b) . ' to get the trip accepted faster.');
+    return $b;
 }

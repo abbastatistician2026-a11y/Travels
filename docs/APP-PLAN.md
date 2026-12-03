@@ -18,7 +18,7 @@ app update needed. Later, a small native Pilot app adds background location.
 ### 1. What's already done in the website
 - `manifest.webmanifest`: app name, icons (192/512 + maskable), colours, shortcuts (Book a seat, Airport drop, My bookings, Pilot app).
 - `sw.js`: service worker, so the site works like an app: fast loading and an offline screen.
-- An **📲 Install app** button shows in the menu on Android Chrome.
+- The *Install app* button is switched off for now (the site still works as an installable app for PWABuilder).
 - All pages work on phones; the Pilot app is at `/pilot/`.
 
 ### 2. Create a Google Play developer account
@@ -46,7 +46,7 @@ app update needed. Later, a small native Pilot app adds background location.
    and add it to `assetlinks.json` as well (PWABuilder's guide shows the exact place).
 
 ### 5. Store listing (Play Console → Create app)
-- **Short description (80 chars):** `Shared taxi & airport rides from Lalpet, Chidambaram & Kattumannarkoil.`
+- **Short description (80 chars):** `Shared taxi, airport cabs & tours all over Tamil Nadu, Pondy & nearby states.`
 - **Full description:** shared seats, airport drop & pickup (shared), full cab, tour packages; verified Pilots; live tracking;
   e-ticket; English & Tamil.
 - **Graphics:** icon 512×512 (`assets/img/icon-512.png`), feature graphic 1024×500 (from your poster), 4–8 phone screenshots
