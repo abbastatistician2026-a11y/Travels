@@ -117,9 +117,14 @@ page_head('Booking ' . $b['ref'], ['noindex' => true]);
     case 'paid': ?>
       <h3 data-i18n="bv.paidT">Travel confirmed 🚖</h3>
       <p data-i18n="bv.paidD">Your Pilot will call you before pickup. Happy journey!</p>
+      <div class="btn-row">
+        <a class="btn btn-gold" href="<?= e(ticket_link($b)) ?>" data-i18n="bv.ticket">⬇ Download e-ticket (PDF)</a>
+        <a class="btn btn-ghost" href="https://wa.me/?text=<?= rawurlencode('Track my UniGo taxi live: ' . track_link($b)) ?>" target="_blank" rel="noopener" data-i18n="bv.shareFamily">📤 Share live tracking with family</a>
+      </div>
       <?php break;
     case 'completed': ?>
       <h3 data-i18n="bv.doneT">Thanks for riding with UniGo!</h3>
+      <p><a href="<?= e(ticket_link($b)) ?>" data-i18n="bv.ticket">⬇ Download e-ticket (PDF)</a></p>
       <?php if (!val('SELECT 1 FROM feedback WHERE booking_id = ?', [$b['id']])): ?>
         <a class="btn btn-gold" href="<?= e(feedback_link($b)) ?>" data-i18n="bv.rate">⭐ Rate your ride</a>
       <?php else: ?><p data-i18n="bv.rated">Thank you for your feedback.</p><?php endif; ?>
@@ -238,7 +243,9 @@ page_head('Booking ' . $b['ref'], ['noindex' => true]);
   <div class="panel">
     <h3><?= $tracking ? '<span data-i18n="bv.track">🚖 Track your Pilot</span>' : '<span data-i18n="bv.map">Map</span>' ?></h3>
     <div class="mini-map" data-map-points="<?= e(json_encode($pts)) ?>"<?= $tracking ? ' data-track-url="' . e(url('api/track.php?ref=' . $b['ref'] . '&t=' . $b['token'])) . '"' : '' ?>></div>
-    <?php if ($tracking): ?><p class="small track-info" data-live="Pilot location updated {t} ago." data-waiting="Your Pilot's live location appears here when they start the trip and share it.">…</p><?php endif; ?>
+    <?php if ($tracking): ?><p class="small track-info" data-live="Pilot location updated {t} ago." data-waiting="Your Pilot's live location appears here when they start the trip and share it.">…</p>
+    <p class="small" data-i18n="bv.trackNote">You don't need to keep this page open — we send you the live-tracking link on WhatsApp/email when your Pilot starts the trip.</p>
+    <?= sos_bar() ?><?php endif; ?>
   </div>
   <?php endif; ?>
 

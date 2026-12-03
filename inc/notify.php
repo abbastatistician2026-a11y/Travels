@@ -76,13 +76,13 @@ function http_json(string $method, string $url, ?array $data = null, array $head
 
 /* ---------------- Email ---------------- */
 
-function notify_email(?int $bookingId, string $to, string $label, string $subject, string $html): void {
+function notify_email(?int $bookingId, string $to, string $label, string $subject, string $html, array $attach = []): void {
     if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) return;
     $id = insert('outbox', [
         'booking_id' => $bookingId, 'channel' => 'email', 'recipient' => $to, 'recipient_label' => $label,
         'subject' => $subject, 'body' => $html, 'status' => 'pending', 'created_at' => now(),
     ]);
-    [$ok, $err] = send_email($to, $subject, $html);
+    [$ok, $err] = send_email($to, $subject, $html, $attach);
     update('outbox', $id, $ok ? ['status' => 'sent', 'sent_at' => now()] : ['status' => 'failed', 'error' => mb_substr($err, 0, 250)]);
 }
 
@@ -102,9 +102,11 @@ function email_table(array $rows): string {
 }
 
 /** Send one email. SMTP if configured, PHP mail() otherwise, file log when local. */
-function send_email(string $to, string $subject, string $html): array {
+/** $attach = ['file-name.pdf' => bytes, ...] */
+function send_email(string $to, string $subject, string $html, array $attach = []): array {
     if (is_local()) {
-        @file_put_contents(ROOT . '/storage/mail.log', "[" . now() . "] To: $to\nSubject: $subject\n" . strip_tags(str_replace(['</tr>', '<br>', '<br />'], "\n", $html)) . "\n\n", FILE_APPEND);
+        foreach ($attach as $fn => $bytes) @file_put_contents(ROOT . '/storage/' . basename($fn), $bytes);
+        @file_put_contents(ROOT . '/storage/mail.log', "[" . now() . "] To: $to\nSubject: $subject\n" . ($attach ? 'Attached: ' . implode(', ', array_keys($attach)) . "\n" : '') . strip_tags(str_replace(['</tr>', '<br>', '<br />'], "\n", $html)) . "\n\n", FILE_APPEND);
         return [true, ''];
     }
     $from = (string) cfg('mail.from_email');
@@ -112,14 +114,26 @@ function send_email(string $to, string $subject, string $html): array {
     $encSubject = '=?UTF-8?B?' . base64_encode($subject) . '?=';
     $headers = [
         'MIME-Version: 1.0',
-        'Content-Type: text/html; charset=UTF-8',
-        'Content-Transfer-Encoding: base64',
         'From: =?UTF-8?B?' . base64_encode($name) . "?= <$from>",
         'Reply-To: ' . cfg('owner.email', $from),
         'Date: ' . date('r'),
         'Message-ID: <' . rand_token(8) . '@' . (substr(strrchr($from, '@'), 1) ?: 'unigo') . '>',
     ];
-    $body = chunk_split(base64_encode($html));
+    if ($attach) {
+        $bnd = 'ug_' . rand_token(12);
+        $headers[] = "Content-Type: multipart/mixed; boundary=\"$bnd\"";
+        $body = "--$bnd\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($html));
+        foreach ($attach as $fn => $bytes) {
+            $fn = preg_replace('/[^A-Za-z0-9._-]/', '_', (string) $fn);
+            $type = str_ends_with($fn, '.pdf') ? 'application/pdf' : 'application/octet-stream';
+            $body .= "--$bnd\r\nContent-Type: $type; name=\"$fn\"\r\nContent-Transfer-Encoding: base64\r\nContent-Disposition: attachment; filename=\"$fn\"\r\n\r\n" . chunk_split(base64_encode($bytes));
+        }
+        $body .= "--$bnd--\r\n";
+    } else {
+        $headers[] = 'Content-Type: text/html; charset=UTF-8';
+        $headers[] = 'Content-Transfer-Encoding: base64';
+        $body = chunk_split(base64_encode($html));
+    }
     if (!cfg('mail.smtp_host')) {
         $ok = mail($to, $encSubject, $body, implode("\r\n", $headers));
         return [$ok, $ok ? '' : 'mail() failed'];

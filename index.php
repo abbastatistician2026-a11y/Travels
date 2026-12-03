@@ -66,6 +66,7 @@ page_head('Shared Taxi from Lalpet, Chidambaram & Kattumannarkoil');
   </div>
 </section>
 
+<?= ads_ticker() ?>
 <?php if ($ad = utt_ad('strip')): ?><div class="container ad-strip-wrap"><?= $ad ?></div><?php endif; ?>
 
 <section id="services">
@@ -200,6 +201,7 @@ page_head('Shared Taxi from Lalpet, Chidambaram & Kattumannarkoil');
       <p data-i18n="ct.sub">Call, WhatsApp or follow us — we reply quickly.</p>
     </div>
     <?= contact_cards('cards') ?>
+    <?= hours_note() ?>
   </div>
 </section>
 

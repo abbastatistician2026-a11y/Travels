@@ -317,6 +317,7 @@ page_head('Book a ride', ['body' => 'page-book']);
         <div class="field"><label for="email" data-i18n="bf.email">Email (optional, for receipts)</label><input id="email" name="email" type="email" value="<?= e($v['email']) ?>" autocomplete="email"><?= err($errors, 'email') ?></div>
         <div class="field"><label for="notes" data-i18n="bf.notes">Notes for us (optional)</label><input id="notes" name="notes" value="<?= e($v['notes']) ?>" placeholder="Luggage, elderly passenger, ladies seat…"></div>
       </div>
+      <p class="small rules-note" data-i18n="bf.rulesNote">🚭 No alcohol, drugs or violence in the car — the Pilot may de-board such passengers without refund.</p>
       <label class="check"><input type="checkbox" name="agree" value="1" <?= post('agree') ? 'checked' : '' ?>>
         <span><span data-i18n="bf.agree2">I agree to the</span> <a href="<?= e(url('terms.php')) ?>" target="_blank" data-i18n="bf.terms">Terms &amp; Conditions and passenger rules</a> <span data-i18n="bf.and">and the</span> <a href="<?= e(url('policy.php')) ?>" target="_blank" data-i18n="nav.policy">cancellation policy</a></span></label>
       <?= err($errors, 'agree') ?>

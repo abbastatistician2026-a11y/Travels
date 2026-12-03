@@ -291,5 +291,16 @@ function initMisc() {
 
 document.addEventListener('DOMContentLoaded', () => {
   initHeader(); initSteppers(); initQuick(); initBook(); initRazorpay(); initMisc();
-  applyLang();
+  applyLang(); initApp();
 });
+
+/* Installable app (PWA): service worker + "Install app" button when the browser allows it. */
+function initApp() {
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1')) {
+    navigator.serviceWorker.register(BASE + 'sw.js').catch(() => {});
+  }
+  let ev = null;
+  const btn = document.getElementById('installBtn');
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); ev = e; btn?.classList.remove('hidden'); });
+  btn?.addEventListener('click', async () => { if (!ev) return; ev.prompt(); await ev.userChoice; ev = null; btn.classList.add('hidden'); });
+}

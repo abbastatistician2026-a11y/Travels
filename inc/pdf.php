@@ -55,8 +55,13 @@ const PASSENGER_RULES = [
     'Violent, abusive or unsafe behaviour towards the Pilot or other passengers is not allowed.',
     'In such cases the Pilot has full rights to stop the trip and de-board the passenger. No refund will be given.',
     'Pickup time is approximate and may vary by about ±1 hour. Please be ready at the pickup point.',
-    'Cancellation: 48+ hrs before pickup 100% refund, 24-48 hrs 50%, under 24 hrs no refund.',
 ];
+/** Cancellation line built from the configured policy (config: 'cancellation'). */
+function cancel_rule_text(): string {
+    $parts = [];
+    foreach (cfg('cancellation', [[48, 100], [0, 0]]) as [$h, $p]) $parts[] = ($h ? "$h+ hrs before pickup" : 'later / no-show') . ": $p% refund";
+    return 'Cancellation: ' . implode(', ', $parts) . '.';
+}
 
 /** Build the e-ticket PDF for a paid / completed booking. */
 function ticket_pdf(array $b): string {
@@ -104,14 +109,15 @@ function ticket_pdf(array $b): string {
     // Rules box
     $y += 10;
     $boxTop = $y;
-    $lines = 0; foreach (PASSENGER_RULES as $r) $lines += (int) ceil(strlen($r) / 90);
-    $pdf->rect(40, $boxTop, $W - 80, 34 + $lines * 13.5, '#FFF7E6', '#D4A23A');
+    $rules = array_merge(PASSENGER_RULES, [cancel_rule_text()]);
+    $lines = 0; foreach ($rules as $r) $lines += (int) ceil(strlen($r) / 90);
+    $pdf->rect(40, $boxTop, $W - 80, 30 + $lines * 13.5, '#FFF7E6', '#D4A23A');
     $y += 20;
     $pdf->text(54, $y, 'PASSENGER RULES - please read', 11, true, '#7A5A12'); $y += 16;
-    foreach (PASSENGER_RULES as $i => $r) $y = $pdf->para(54, $y, ($i + 1) . '. ' . $r, $W - 110, 9.5, $i < 3, '#111827', 1.4);
+    foreach ($rules as $i => $r) $y = $pdf->para(54, $y, ($i + 1) . '. ' . $r, $W - 110, 9.5, $i < 3, '#111827', 1.4);
 
     $y = max($y + 24, 700);
-    $land = setting('hours_note', 'Landline +91 4144 454653 (9 AM - 7 PM). After hours: please email us.');
+    $land = hours_note(false);
     $pdf->text(40, $y, 'Help: ' . $land, 9, false, '#374151');
     $pdf->text(40, $y + 14, 'Email: ' . cfg('mail.from_email') . '   WhatsApp: ' . show_phone(whatsapp_number()), 9, false, '#374151');
     $pdf->text(40, $y + 28, 'Live tracking & booking: ' . track_link($b), 8, false, '#1D4ED8');

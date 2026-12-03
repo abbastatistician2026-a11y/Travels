@@ -267,6 +267,14 @@ function booking_by_ref(string $ref, string $token): ?array {
 }
 function booking_get(int $id): ?array { return row('SELECT * FROM bookings WHERE id = ?', [$id]); }
 function booking_link(array $b): string { return url('booking.php?ref=' . $b['ref'] . '&t=' . $b['token']); }
+/** Read-only live-tracking link that the passenger can open any time or share with family (no login, no personal data). */
+function track_key(array $b): string { return substr(hash_hmac('sha256', 'track|' . $b['ref'] . '|' . $b['token'], (string) cfg('app_secret')), 0, 24); }
+function track_link(array $b): string { return url('track.php?ref=' . $b['ref'] . '&k=' . track_key($b)); }
+function booking_by_track(string $ref, string $key): ?array {
+    $b = row('SELECT * FROM bookings WHERE ref = ?', [strtoupper($ref)]);
+    return $b && $key !== '' && hash_equals(track_key($b), $key) ? $b : null;
+}
+function ticket_link(array $b): string { return url('ticket.php?ref=' . $b['ref'] . '&t=' . $b['token']); }
 function feedback_link(array $b): string { return url('feedback.php?ref=' . $b['ref'] . '&t=' . $b['token']); }
 function admin_link(array $b): string { return url('admin/booking.php?id=' . $b['id']); }
 function pickup_ts(array $b): int { return strtotime($b['travel_date'] . ' ' . $b['travel_time']); }
@@ -411,9 +419,30 @@ function notify_payment_review(array $b): void {
 }
 function notify_paid(array $b): void {
     $p = pilot_of($b); $c = customer_of($b);
-    notify_customer($b, "Payment received. Your UniGo travel {$b['ref']} is CONFIRMED: " . trip_line($b) . ". Pilot {$p['name']} (" . show_phone($p['phone']) . ") will pick you up. " . TIME_NOTE . " Happy journey!", 'Travel confirmed');
+    $text = "Payment received. Your UniGo travel {$b['ref']} is CONFIRMED: " . trip_line($b) . ". Pilot {$p['name']} (" . show_phone($p['phone']) . ") will pick you up. " . TIME_NOTE
+        . "\nE-ticket: " . ticket_link($b) . "\nLive tracking (share with family): " . track_link($b)
+        . "\nRules: no alcohol, drugs or violence — the Pilot may de-board such passengers without refund. Happy journey!";
+    notify_whatsapp((int) $b['id'], $c['phone'], 'customer', $text, $b['ref']);
+    if ($c['email']) {
+        $rules = '<ol style="margin:6px 0 0 18px;padding:0">' . implode('', array_map(fn($r) => '<li>' . e($r) . '</li>', PASSENGER_RULES)) . '</ol>';
+        notify_email((int) $b['id'], $c['email'], 'customer', "UniGo: Travel confirmed — e-ticket ({$b['ref']})", email_layout('Travel confirmed — your e-ticket',
+            '<p>' . nl2br(e("Hi {$c['name']}, your payment is received and your trip is confirmed. Your e-ticket (PDF) is attached.")) . '</p>' . email_table(booking_rows($b))
+            . '<div style="background:#FFF7E6;border:1px solid #D4A23A;border-radius:10px;padding:12px;margin-top:14px"><b>Passenger rules</b>' . $rules . '</div>'
+            . '<p style="margin-top:14px"><a href="' . e(track_link($b)) . '">🚖 Live tracking</a> · <a href="' . e(booking_link($b)) . '">View booking</a> · <a href="' . e(ticket_link($b)) . '">Download e-ticket</a></p>'),
+            ['UniGo-ticket-' . $b['ref'] . '.pdf' => ticket_pdf($b)]);
+    }
     notify_whatsapp((int) $b['id'], $p['phone'], 'pilot', "Payment received for {$b['ref']}. Trip confirmed: " . trip_line($b) . ". Customer {$c['name']} " . show_phone($c['phone']) . '.', $b['ref']);
     owner_email($b, 'Payment received — travel confirmed', 'Payment is complete. The trip is confirmed for the customer and the Pilot.');
+}
+/** Called when a Pilot starts sharing live location: sends each passenger of today's trips the tracking link once. */
+function notify_tracking_started(int $pilotId): void {
+    $rows = rows("SELECT * FROM bookings WHERE pilot_id = ? AND status = 'paid' AND tracking_notified = 0 AND travel_date BETWEEN ? AND ?",
+        [$pilotId, date('Y-m-d', strtotime('-1 day')), date('Y-m-d', strtotime('+1 day'))]);
+    foreach ($rows as $b) {
+        if (abs(strtotime($b['travel_date'] . ' ' . $b['travel_time']) - time()) > 12 * 3600) continue;
+        update('bookings', (int) $b['id'], ['tracking_notified' => 1]);
+        notify_customer($b, "Your UniGo Pilot for {$b['ref']} has started the trip. Track the car live (you can share this link with family): " . track_link($b), 'Your Pilot is on the way');
+    }
 }
 function notify_completed(array $b, ?array $coupon): void {
     $text = "Thank you for riding with UniGo! Please rate your Pilot and car, or tell us about any problem: " . feedback_link($b);

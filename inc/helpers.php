@@ -91,6 +91,12 @@ function logout_user(): void {
 }
 function user(?string $role = null): ?array {
     $u = $_SESSION['user'] ?? null;
+    // Owner/admin sessions end after 45 minutes without activity (safety on shared phones/PCs).
+    if ($u && $u['role'] === 'admin') {
+        $last = $_SESSION['seen'] ?? time();
+        if (time() - $last > 2700) { unset($_SESSION['user'], $_SESSION['seen']); return null; }
+        $_SESSION['seen'] = time();
+    }
     if (!$u || ($role && $u['role'] !== $role)) return null;
     return $u;
 }

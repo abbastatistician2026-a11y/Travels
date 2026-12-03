@@ -21,6 +21,7 @@ function page_head(string $title, array $o = []): void {
   <?php if (!empty($o['noindex'])): ?><meta name="robots" content="noindex"><?php endif; ?>
   <link rel="icon" href="<?= e(asset('img/favicon.png')) ?>" type="image/png">
   <link rel="apple-touch-icon" href="<?= e(asset('img/apple-touch-icon.png')) ?>">
+  <link rel="manifest" href="<?= e(url('manifest.webmanifest')) ?>">
   <meta name="base" content="<?= e(url('')) ?>">
   <meta property="og:image" content="<?= e(url('assets/img/unigo-poster.webp')) ?>">
   <meta property="og:title" content="UniGo — <?= e($title) ?>">
@@ -42,6 +43,7 @@ function page_head(string $title, array $o = []): void {
       <a href="<?= e(url('#packages')) ?>" data-i18n="nav.packages">Tours</a>
       <a href="<?= e(url('#pilots')) ?>" data-i18n="nav.pilots">Pilots</a>
       <a href="<?= e(url('#contact')) ?>" data-i18n="ft.contact">Contact</a>
+      <button type="button" id="installBtn" class="nav-install hidden" data-i18n="nav.install">📲 Install app</button>
       <?php if (setting('utt_nav', '1') === '1'): ?><a class="nav-tickets" href="<?= e(utt_url()) ?>" target="_blank" rel="noopener" data-i18n="nav.tickets">✈ Flight tickets</a><?php endif; ?>
       <?php if ($u && $u['role'] === 'customer'): ?>
         <a href="<?= e(url('my-bookings.php')) ?>" data-i18n="nav.my">My bookings</a>
@@ -101,6 +103,7 @@ function page_foot(): void {
         <ul>
           <li><a href="<?= e(utt_url()) ?>" target="_blank" rel="noopener" data-i18n="nav.tickets">✈ Flight tickets (UTT)</a></li>
           <li><a href="<?= e(url('pilot-register.php')) ?>" data-i18n="pi.join">Join as Pilot</a></li>
+          <li><a href="<?= e(url('help.php')) ?>" data-i18n="nav.help">Help: register &amp; log in</a></li>
           <li><a href="<?= e(url('policy.php')) ?>" data-i18n="nav.policy">Cancellation policy</a></li>
           <li><a href="<?= e(url('terms.php')) ?>">Terms</a> · <a href="<?= e(url('privacy.php')) ?>">Privacy</a></li>
           <li><a href="<?= e(url('admin/')) ?>">Owner login</a></li>
@@ -109,6 +112,7 @@ function page_foot(): void {
       <div>
         <h4 data-i18n="ft.contact">Contact</h4>
         <?= contact_cards('list') ?>
+        <?= hours_note() ?>
       </div>
     </div>
     <div class="footer-bottom">
@@ -163,6 +167,7 @@ function admin_head(string $title): void {
       <?= $link('coupons.php', 'Coupons') ?>
       <?= $link('feedback.php', 'Feedback') ?>
       <?= $link('settings.php', 'Website') ?>
+      <a class="xl" href="<?= e(url('admin/export.php?what=all')) ?>" title="Download all data as an Excel file">⬇ Excel</a>
       <a href="<?= e(url('logout.php')) ?>">Log out</a>
     </nav>
   </div>
@@ -209,4 +214,45 @@ function gmaps_link($lat, $lng, bool $directions = false): string {
     if ($lat === null || $lng === null || $lat === '' || $lng === '') return '';
     return $directions ? 'https://www.google.com/maps/dir/?api=1&destination=' . $lat . ',' . $lng
                        : 'https://www.google.com/maps/search/?api=1&query=' . $lat . ',' . $lng;
+}
+
+/** Safety buttons shown during a trip. */
+function sos_bar(): string {
+    $land = '';
+    foreach (contacts() as $c) if ($c['kind'] === 'phone') { $land = $c['value']; break; }
+    return '<div class="sos-bar"><a class="btn btn-danger" href="tel:112">🆘 <span data-i18n="bv.sos">Emergency 112</span></a>'
+        . ($land ? '<a class="btn btn-ghost" href="tel:' . e(digits_intl($land) ? '+' . digits_intl($land) : $land) . '">📞 <span data-i18n="bv.callUs">Call UniGo</span></a>' : '')
+        . '<a class="btn btn-ghost" href="https://wa.me/' . e(whatsapp_number()) . '" target="_blank" rel="noopener">💬 WhatsApp</a></div>';
+}
+
+/** Working-hours line (landline 9 AM – 7 PM, email after hours). Editable in Admin → Website. */
+const HOURS_NOTE = 'Call us 9 AM – 7 PM on our landline +91 4144 454653. Outside working hours, please email us — we reply the next morning.';
+function hours_note(bool $html = true): string {
+    $en = setting('hours_en') !== '' ? setting('hours_en') : HOURS_NOTE;
+    if (!$html) return $en;
+    $ta = setting('hours_ta') !== '' ? setting('hours_ta') : 'காலை 9 – மாலை 7 மணி வரை எங்கள் லேண்ட்லைன் +91 4144 454653-ல் அழையுங்கள். வேலை நேரத்திற்குப் பிறகு மின்னஞ்சல் அனுப்புங்கள் — மறுநாள் காலை பதிலளிப்போம்.';
+    return '<p class="hours-note" data-ta="' . e('🕘 ' . $ta) . '">🕘 ' . e($en) . '</p>';
+}
+
+/** Moving ad strip: best airport prices (struck → offer price) + UTT services + owner's own lines. */
+function ads_ticker(): string {
+    if (setting('ticker_show', '1') !== '1') return '';
+    $items = [];
+    $best = [];
+    foreach (active_routes() as $r) {
+        $isAir = str_contains(strtolower($r['from_place'] . $r['to_place']), 'airport');
+        if (!$isAir || !($p = route_price($r, 'airport'))) continue;
+        $town = str_contains(strtolower($r['from_place']), 'airport') ? $r['to_place'] : $r['from_place'];
+        $best[] = [$p['saving'], $town, $p];
+    }
+    $home = ['lalpet' => 0, 'chidambaram' => 1, 'kattumannarkoil' => 2, 'sethiathope' => 3, 'bhuvanagiri' => 4];
+    usort($best, fn($a, $b) => ($home[strtolower($a[1])] ?? 9) <=> ($home[strtolower($b[1])] ?? 9) ?: $b[0] <=> $a[0]);
+    foreach (array_slice($best, 0, 8) as [, $town, $p]) {
+        $items[] = '<a href="' . e(url('book.php?type=airport&town=' . rawurlencode($town))) . '">✈ Chennai Airport ⇄ ' . e($town) . ' '
+            . ($p['saving'] >= 10 ? '<s>' . money($p['list']) . '</s> ' : '') . '<b>' . money($p['pay']) . '</b><small>/seat</small></a>';
+    }
+    $items[] = '<a class="tk-utt" href="' . e(utt_url()) . '" target="_blank" rel="noopener sponsored">🌍 Unicorn Travel &amp; Tourism — flights, hotels, trains, buses, visa, passport, Hajj &amp; Umrah</a>';
+    foreach (preg_split('/\R/', setting('ticker_en')) as $line) if (trim($line) !== '') $items[] = '<span>' . e(trim($line)) . '</span>';
+    $row = implode('<i>•</i>', $items);
+    return '<div class="ticker" aria-label="Offers"><div class="ticker-track">' . $row . '<i>•</i>' . $row . '<i>•</i></div></div>';
 }

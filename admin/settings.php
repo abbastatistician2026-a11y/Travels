@@ -7,6 +7,8 @@ const TEXT_SETTINGS = [
     'hero_title'   => ['Home page headline', "2 lines: the 2nd line is shown in gold.\ne.g. Share the ride.\nArrive in comfort.", 2],
     'hero_lead'    => ['Home page text under the headline', '', 3],
     'footer_tag'   => ['Footer text', '', 2],
+    'hours'        => ['Working-hours note (contact section, footer, e-ticket)', 'Default: Call us 9 AM – 7 PM on our landline +91 4144 454653. Outside working hours, please email us — we reply the next morning.', 2],
+    'ticker'       => ['Extra running ads (one per line)', "Shown in the moving ad strip on the home page, after the best airport prices.\ne.g. 🎉 Diwali special: ₹100 off with code DIWALI100", 3],
 ];
 const AD_SETTINGS = [
     'utt_url'       => ['UTT website address (all flight-ticket links)', 'https://unicorntravelandtourism.com/'],
@@ -31,6 +33,7 @@ if (is_post()) {
         foreach (AD_SETTINGS as $k => $_) setting_set($k, mb_substr(post($k), 0, 300));
         setting_set('utt_ad_show', post('utt_ad_show') ? '1' : '0');
         setting_set('utt_nav', post('utt_nav') ? '1' : '0');
+        setting_set('ticker_show', post('ticker_show') ? '1' : '0');
         flash('Flight-ticket ad saved.');
     }
     if (in_array($a, ['contact_save', 'contact_add', 'contact_delete'], true)) {
@@ -122,6 +125,7 @@ admin_head('Website');
   <h3>✈ Flight-ticket ad (Unicorn Travel &amp; Tourism)</h3>
   <p class="small" style="margin-bottom:12px">Shown below the home page banner and on booking pages; clicking it opens the UTT website.</p>
   <label class="check"><input type="checkbox" name="utt_ad_show" value="1" <?= setting('utt_ad_show', '1') === '1' ? 'checked' : '' ?>><span>Show the ad</span></label>
+  <label class="check"><input type="checkbox" name="ticker_show" value="1" <?= setting('ticker_show', '1') === '1' ? 'checked' : '' ?>><span>Show the running ads strip (best airport prices + UTT) on the home page</span></label>
   <label class="check"><input type="checkbox" name="utt_nav" value="1" <?= setting('utt_nav', '1') === '1' ? 'checked' : '' ?>><span>Show “✈ Flight tickets” in the menu</span></label>
   <?php foreach (AD_SETTINGS as $k => [$label, $def]): ?>
     <div class="field"><label><?= e($label) ?></label><input name="<?= $k ?>" value="<?= e(setting($k)) ?>" placeholder="<?= e($def) ?>"></div>
