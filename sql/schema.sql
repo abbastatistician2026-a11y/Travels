@@ -150,6 +150,8 @@ CREATE TABLE IF NOT EXISTS bookings (
   refund_status VARCHAR(12) NULL,
   completed_at DATETIME NULL,
   reward_coupon VARCHAR(30) NULL,
+  tracking_notified TINYINT NOT NULL DEFAULT 0,
+  est_km INT NULL,
   created_at DATETIME NOT NULL,
   updated_at DATETIME NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -236,6 +238,19 @@ CREATE TABLE IF NOT EXISTS contacts (
   kind VARCHAR(20) NOT NULL,
   label VARCHAR(80) NOT NULL DEFAULT '',
   value VARCHAR(255) NOT NULL,
+  sort INT NOT NULL DEFAULT 0,
+  active TINYINT NOT NULL DEFAULT 1
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Tour packages (price optional: empty = "Enquire for price").
+CREATE TABLE IF NOT EXISTS packages (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(120) NOT NULL,
+  description VARCHAR(500) NOT NULL DEFAULT '',
+  duration VARCHAR(40) NOT NULL DEFAULT '',
+  icon VARCHAR(10) NOT NULL DEFAULT '',
+  price INT NULL,
+  price_note VARCHAR(40) NOT NULL DEFAULT 'per person',
   sort INT NOT NULL DEFAULT 0,
   active TINYINT NOT NULL DEFAULT 1
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

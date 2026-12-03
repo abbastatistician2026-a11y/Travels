@@ -30,10 +30,12 @@ function norm_phone(string $p): ?string {
 function show_phone(?string $p): string {
     if (!$p) return '';
     $p = preg_replace('/\D/', '', $p);
+    if (strlen($p) === 11 && $p[0] === '0') $p = substr($p, 1);   // 04144 454653 → 4144454653
     if (strlen($p) === 10) $p = '91' . $p;
     if (strlen($p) !== 12 || !str_starts_with($p, '91')) return '+' . $p;   // international number
     $d = substr($p, -10);
-    return '+91 ' . substr($d, 0, 5) . ' ' . substr($d, 5);
+    // Mobiles start with 6–9: +91 98765 43210. Landlines (STD code): +91 4144 454653.
+    return preg_match('/^[6-9]/', $d) ? '+91 ' . substr($d, 0, 5) . ' ' . substr($d, 5) : '+91 ' . substr($d, 0, 4) . ' ' . substr($d, 4);
 }
 function valid_date(string $d): bool {
     $x = DateTime::createFromFormat('Y-m-d', $d);

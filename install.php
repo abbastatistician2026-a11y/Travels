@@ -8,6 +8,7 @@ require __DIR__ . '/inc/bootstrap.php';
 
 function run_schema(): void {
     migrate_db();
+    seed_defaults();
     setting_set('schema_version', SCHEMA_VERSION);
 }
 

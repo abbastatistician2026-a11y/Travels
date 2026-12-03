@@ -21,7 +21,14 @@ if (is_post()) {
         setting_set('price_end9', post('price_end9') ? '1' : '0');
         flash('Pricing options saved.');
     }
-    if ($a === 'standard') { [$ad, $up] = load_standard_fares(); flash("Standard airport fares loaded: $ad added, $up updated."); }
+    if ($a === 'rates') {
+        foreach (['share_per_km', 'share_min_fare', 'full_per_km', 'full_min_fare'] as $k) {
+            $x = trim(post($k));
+            setting_set($k, $x === '' ? '' : (string) max(0, (float) $x));
+        }
+        flash('Estimate rates saved.');
+    }
+        if ($a === 'standard') { [$ad, $up] = load_standard_fares(); flash("Standard airport fares loaded: $ad added, $up updated."); }
     if ($a === 'save' && ($rid = (int) post('id'))) { update('routes', $rid, $data()); flash('Route saved.'); }
     if ($a === 'add') {
         $d = $data();
@@ -40,9 +47,22 @@ admin_head('Routes & fares');
 
 <form method="post" class="panel" style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">
   <?= csrf_field() ?><input type="hidden" name="action" value="promo">
-  <label class="check" style="margin:0"><input type="checkbox" name="promo_no_commission" value="1" <?= promo_on() ? 'checked' : '' ?>><span><b>Launch promotion:</b> waive commission — customer pays the Pilot fare; the regular fare is shown crossed out</span></label>
+  <label class="check" style="margin:0"><input type="checkbox" name="promo_no_commission" value="1" <?= promo_on() ? 'checked' : '' ?>><span><b>Launch promotion:</b> waive commission — customer pays the Pilot fare (ending in 9); the regular fare rounded up to ₹100 is shown crossed out (e.g. <s>₹3,200</s> ₹2,999)</span></label>
   <label class="check" style="margin:0"><input type="checkbox" name="price_end9" value="1" <?= end9_on() ? 'checked' : '' ?>><span><b>Prices end in 9</b> (₹3,000 → ₹2,999)</span></label>
   <button class="btn btn-navy btn-sm">Save</button>
+</form>
+
+<form method="post" class="panel">
+  <?= csrf_field() ?><input type="hidden" name="action" value="rates">
+  <h3>📏 Estimated fares from the map (places without a fixed route)</h3>
+  <p class="small" style="margin-bottom:10px">When a customer pins pickup &amp; drop on the map, the fare is estimated as <b>₹/km × distance</b> (at least the minimum fare) and shown as “may vary”. <b>Leave empty</b> to show “Enquire for price” instead.</p>
+  <div class="row3" style="grid-template-columns:repeat(4,1fr)">
+    <div class="field"><label>Share — ₹ per km per seat</label><input name="share_per_km" inputmode="decimal" value="<?= e(setting('share_per_km')) ?>" placeholder="empty = enquire"></div>
+    <div class="field"><label>Share — minimum fare ₹</label><input name="share_min_fare" inputmode="numeric" value="<?= e(setting('share_min_fare')) ?>"></div>
+    <div class="field"><label>Full cab — ₹ per km</label><input name="full_per_km" inputmode="decimal" value="<?= e(setting('full_per_km')) ?>" placeholder="empty = enquire"></div>
+    <div class="field"><label>Full cab — minimum fare ₹</label><input name="full_min_fare" inputmode="numeric" value="<?= e(setting('full_min_fare')) ?>"></div>
+  </div>
+  <button class="btn btn-navy btn-sm">Save rates</button>
 </form>
 
 <div class="admin-grid" style="grid-template-columns:1fr 340px">
@@ -85,7 +105,7 @@ admin_head('Routes & fares');
         <td><button form="rnew" class="btn btn-gold btn-sm">+ Add</button></td>
       </tr>
     </table></div>
-    <p class="small" style="margin-top:8px">“Full cab” empty = per-seat price × <?= (int) cfg('seats_per_cab', 4) ?> seats. “Home” is not used for prices any more (no public price list). Airport names: <code><?= e(airport_place('MAA')) ?></code>.</p>
+    <p class="small" style="margin-top:8px">“Full cab” empty = full-cab price not set → estimate (if you set a full-cab ₹/km above) or “Enquire for price”. “Home” is not used for prices any more (no public price list). Airport names: <code><?= e(airport_place('MAA')) ?></code>.</p>
     <form method="post" class="panel" style="margin-top:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap" data-confirm="Add/update the 30 standard Chennai Airport fares? Routes for the same towns will be overwritten.">
       <?= csrf_field() ?><input type="hidden" name="action" value="standard">
       <span class="small"><b>Standard airport fares</b> — Pondy ₹2,500+150 … Lalpet ₹3,000+150 … Trichy ₹5,500+300 (30 towns ⇄ Chennai Airport).</span>

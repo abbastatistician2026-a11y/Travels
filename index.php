@@ -19,36 +19,40 @@ page_head('Shared Taxi from Lalpet, Chidambaram & Kattumannarkoil');
     </div>
 
     <form class="book-card" id="quickForm" action="<?= e(url('book.php')) ?>" method="get">
-      <input type="hidden" name="type" value="shared" id="qType">
+      <input type="hidden" name="type" value="shared" id="qType"><input type="hidden" name="dir" value="drop" id="qDir">
       <div class="tabs" role="tablist">
-        <button type="button" class="active" data-mode="shared" data-i18n="bk.shared">Shared seat</button>
-        <button type="button" data-mode="airport" data-i18n="bk.airport">Airport</button>
-        <button type="button" data-mode="full" data-i18n="bk.full">Full cab</button>
+        <button type="button" class="active" data-tab="share" data-i18n="bk.share">Share</button>
+        <button type="button" data-tab="full" data-i18n="bk.full">Full cab</button>
+        <button type="button" data-tab="tour" data-i18n="bk.package">Package</button>
       </div>
-
+      <div data-tab="share" class="seg seg3">
+        <label><input type="radio" name="kind" value="town" checked><span data-i18n="bk.townTown">Town to town</span></label>
+        <label><input type="radio" name="kind" value="drop"><span data-i18n="bk.drop">Drop to airport</span></label>
+        <label><input type="radio" name="kind" value="pickup"><span data-i18n="bk.pickup">Pickup from airport</span></label>
+      </div>
       <div data-show="shared full">
         <div class="field"><label for="qFrom" data-i18n="bk.from">From</label>
-          <input id="qFrom" name="from" list="places" value="Lalpet" autocomplete="off" required></div>
+          <input id="qFrom" name="from" list="places" value="Lalpet" autocomplete="off"></div>
         <div class="swap"><button type="button" id="swapBtn" aria-label="Swap">⇅</button></div>
         <div class="field"><label for="qTo" data-i18n="bk.to">To</label>
-          <input id="qTo" name="to" list="places" value="Chennai" autocomplete="off" required></div>
+          <input id="qTo" name="to" list="places" value="Chennai" autocomplete="off"></div>
       </div>
-
       <div data-show="airport" class="hidden">
-        <div class="seg" role="radiogroup">
-          <label><input type="radio" name="dir" value="drop" checked><span data-i18n="bk.drop">Drop to airport</span></label>
-          <label><input type="radio" name="dir" value="pickup"><span data-i18n="bk.pickup">Pickup from airport</span></label>
+        <div class="row">
+          <div class="field"><label for="qAirport" data-i18n="bk.airportSel">Airport</label>
+            <select id="qAirport" name="airport"><?= airport_options('MAA') ?></select></div>
+          <div class="field"><label for="qTown" data-i18n="bk.town">Your town</label>
+            <input id="qTown" name="town" list="places" value="Lalpet" autocomplete="off"></div>
         </div>
-        <div class="field"><label for="qAirport" data-i18n="bk.airportSel">Airport</label>
-          <select id="qAirport" name="airport"><?= airport_options('MAA') ?></select></div>
-        <div class="field"><label for="qTown" data-i18n="bk.town">Your town</label>
-          <input id="qTown" name="town" list="places" value="Chidambaram" autocomplete="off"></div>
       </div>
-
+      <div data-show="tour" class="hidden">
+        <div class="field"><label for="qPkg" data-i18n="bf.pkg">Tour package</label>
+          <select id="qPkg" name="pkg"><?php foreach (packages_list() as $pk) echo '<option value="' . e($pk['name']) . '">' . e($pk['name']) . '</option>'; ?></select></div>
+      </div>
       <div class="row">
         <div class="field"><label for="qDate" data-i18n="bk.date">Date</label>
           <input type="date" id="qDate" name="date" min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d', strtotime('+1 day')) ?>" required></div>
-        <div class="field" data-show="shared airport"><label for="qSeats" data-i18n="bk.seats">Seats</label>
+        <div class="field" data-show="shared airport tour"><label for="qSeats"><span data-i18n="bk.seats">Seats</span></label>
           <select id="qSeats" name="seats"><?php for ($i = 1; $i <= 7; $i++) echo "<option>$i</option>"; ?></select></div>
       </div>
       <div class="fare-hint">
@@ -150,20 +154,13 @@ page_head('Shared Taxi from Lalpet, Chidambaram & Kattumannarkoil');
       <p data-i18n="pk.sub">Car, pilot and itinerary — we handle it. You enjoy the journey.</p>
     </div>
     <div class="grid grid-3">
-      <?php
-      $pk = [
-          ['t1', '🛕', 'pk.1', 'Nataraja Temple, Thillai Kali and Vaitheeswaran Koil.', '1 day'],
-          ['t2', '🛶', 'pk.2', 'Boat ride through the mangrove forest and a beach evening.', 'Half day'],
-          ['t3', '🏖️', 'pk.3', 'French Town, beaches and Auroville.', '1–2 days'],
-          ['t4', '🪔', 'pk.4', 'All nine Navagraha shrines around Kumbakonam.', '2 days'],
-          ['t6', '🕌', 'pk.5', 'Velankanni Basilica and Nagore Dargah.', '1 day'],
-          ['t5', '⛰️', 'pk.6', 'Cool hills, lakes and viewpoints.', '3 days'],
-      ];
-      foreach ($pk as $i => [$cls, $ico, $key, $desc, $days]): $name = PACKAGES[$i]; ?>
-        <div class="card pkg"><div class="thumb <?= $cls ?>"><span class="tag" data-i18n="<?= $key ?>k"><?= e($days) ?></span><?= $ico ?></div>
-          <div class="body"><h3 data-i18n="<?= $key ?>t"><?= e($name) ?></h3><p data-i18n="<?= $key ?>d"><?= e($desc) ?></p>
-            <div class="meta"><span class="small" data-i18n="pk.price">Price on request</span>
-              <a href="<?= e(url('book.php?type=tour&pkg=' . rawurlencode($name))) ?>" class="btn btn-ghost btn-sm" data-i18n="pk.enquire">Enquire / Book</a></div></div></div>
+      <?php foreach (packages_list() as $i => $pk): $pp = package_price($pk); ?>
+        <div class="card pkg"><div class="thumb t<?= ($i % 6) + 1 ?>"><?php if ($pk['duration']): ?><span class="tag"><?= e($pk['duration']) ?></span><?php endif; ?><?= e($pk['icon'] ?: '🧳') ?></div>
+          <div class="body"><h3><?= e($pk['name']) ?></h3><p><?= e($pk['description']) ?></p>
+            <div class="meta">
+              <?php if ($pp): ?><span><?php if ($pp['saving'] >= 10): ?><span class="strike"><?= money($pp['list']) ?></span><?php endif; ?><strong><?= money($pp['pay']) ?></strong> <span class="small"><?= e($pk['price_note']) ?></span></span>
+              <?php else: ?><span class="small" data-i18n="bk.enquire">Enquire for price</span><?php endif; ?>
+              <a href="<?= e(url('book.php?type=tour&pkg=' . rawurlencode($pk['name']))) ?>" class="btn btn-ghost btn-sm" data-i18n="<?= $pp ? 'pk.book' : 'pk.enquire2' ?>"><?= $pp ? 'Book' : 'Enquire' ?></a></div></div></div>
       <?php endforeach; ?>
     </div>
   </div>

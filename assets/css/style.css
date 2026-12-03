@@ -526,3 +526,12 @@ body.ta .nav{gap:16px;font-size:.86rem}
 .track-info{font-weight:700;color:var(--navy);margin-top:8px}
 .live-share{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
 .live-share > div{flex:1;min-width:240px}
+/* v6: three booking tabs */
+.seg3{grid-template-columns:repeat(3,1fr)}
+.seg3 span{padding:9px 6px;font-size:.82rem}
+.share-note{background:#EFF6FF;color:#1E3A8A;border-radius:10px;padding:8px 12px;margin:-4px 0 14px}
+.big-fare{font-size:1.3rem;color:var(--navy)}
+.est-note{background:#FFF7E6;color:#7A5A12;border-radius:10px;padding:8px 12px}
+.pin-hint{color:#1D4ED8;font-weight:600}
+.type-pick{grid-template-columns:repeat(3,1fr)}
+@media (max-width:640px){.type-pick{grid-template-columns:repeat(3,1fr)}.seg3 span{font-size:.74rem;padding:8px 3px}}

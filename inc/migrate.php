@@ -4,7 +4,7 @@
  * After you upload a new version, the first page visit adds any new tables/columns
  * from sql/schema.sql (existing data is never removed). No need to run install.php again.
  */
-const SCHEMA_VERSION = '5';
+const SCHEMA_VERSION = '6';
 
 /** schema.sql as statements for the current database (MySQL or SQLite). */
 function schema_statements(): array {
@@ -54,6 +54,25 @@ function maybe_migrate(): void {
     if (setting('schema_version') === SCHEMA_VERSION) return;
     try { val('SELECT COUNT(*) FROM admins'); } catch (Throwable $e) { return; }   // not installed yet
     migrate_db();
+    seed_defaults();
     setting_set('schema_version', SCHEMA_VERSION);
     settings_all(true);
+}
+
+/** Default content added by updates (only when missing — never overwrites your edits). */
+function seed_defaults(): void {
+    if ((int) val('SELECT COUNT(*) FROM packages') === 0) {
+        foreach (DEFAULT_PACKAGES as $i => [$name, $desc, $dur, $icon]) {
+            insert('packages', ['name' => $name, 'description' => $desc, 'duration' => $dur, 'icon' => $icon, 'price' => null, 'sort' => ($i + 1) * 10, 'active' => 1]);
+        }
+    }
+    // Office landline (9 AM – 7 PM) as a contact card.
+    if (!val("SELECT 1 FROM contacts WHERE kind = 'phone' AND value LIKE ?", ['%4144454653%'])) {
+        if (setting('contacts_managed') !== '1') {
+            $i = 0;
+            foreach (contacts() as $c) insert('contacts', ['kind' => $c['kind'], 'label' => $c['label'], 'value' => $c['value'], 'sort' => ($i += 10), 'active' => 1]);
+            setting_set('contacts_managed', '1');
+        }
+        insert('contacts', ['kind' => 'phone', 'label' => 'Landline (9 AM – 7 PM)', 'value' => '04144454653', 'sort' => 1, 'active' => 1]);
+    }
 }

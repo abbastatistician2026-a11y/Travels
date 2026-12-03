@@ -48,6 +48,7 @@
     document.getElementById(la).value = ll.lat.toFixed(7);
     document.getElementById(ln).value = ll.lng.toFixed(7);
     document.getElementById(target + '_pin')?.classList.remove('hidden');
+    document.dispatchEvent(new CustomEvent('pinchange', { detail: target }));
     const input = document.getElementById(target);
     close();
     if (input && input.value.trim().length < 5) {   // fill the address text if it is still empty

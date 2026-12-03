@@ -12,6 +12,8 @@ $v = [
     'name' => $me['name'] ?? '', 'phone' => $me ? substr($me['phone'], 2) : '', 'email' => $me['email'] ?? '', 'notes' => '',
 ];
 if (!array_key_exists($v['type'], TRIP_TYPES)) $v['type'] = 'shared';
+// Airport drop / pickup are SHARED-seat trips: they live under the "Share" tab.
+$v['share_kind'] = $v['type'] === 'airport' ? ($v['dir'] === 'pickup' ? 'pickup' : 'drop') : 'town';
 if ($v['type'] === 'tour' && $v['pkg'] && !$v['from']) $v['from'] = '';
 $errors = [];
 
@@ -29,6 +31,10 @@ if (is_post()) {
     csrf_check();
     foreach ($v as $k => $_) if (isset($_POST[$k])) $v[$k] = post($k);
     $v['seats'] = (int) $v['seats'];
+    if (in_array($v['type'], ['shared', 'airport'], true)) {
+        $v['type'] = in_array($v['share_kind'], ['drop', 'pickup'], true) ? 'airport' : 'shared';
+        if ($v['type'] === 'airport') $v['dir'] = $v['share_kind'];
+    }
     $type = array_key_exists($v['type'], TRIP_TYPES) ? $v['type'] : 'shared';
     if ($ride) {   // ride details are fixed by the ride, not by the form
         $type = 'shared'; $v['from'] = $ride['from_place']; $v['to'] = $ride['to_place']; $v['date'] = $ride['ride_date'];
@@ -89,18 +95,17 @@ if (is_post()) {
     if (mb_strlen($v['name']) < 2) $errors['name'] = 'Enter your name';
     if (!$phone) $errors['phone'] = 'Enter a valid 10-digit mobile number';
     if ($v['email'] !== '' && !filter_var($v['email'], FILTER_VALIDATE_EMAIL)) $errors['email'] = 'Enter a valid email or leave it empty';
-    if (!post('agree')) $errors['agree'] = 'Please accept the cancellation policy';
+    if (!post('agree')) $errors['agree'] = 'Please accept the Terms & Conditions, passenger rules and cancellation policy';
 
-    // --- Price ---
-    $route = route_fare($from, $to);
-    $price = $type === 'tour' ? null : route_price($route, $type);
-    $unit = $price['pay'] ?? null;
-    $listFare = $price && $price['saving'] >= 10 ? $price['list'] : null;
-    $pilotFare = route_pilot_fare($route, $type);
-    if ($ride) { $unit = (int) $ride['fare_per_seat']; $pilotFare = (int) $ride['pilot_fare']; $listFare = null; }
+    // --- Price: fixed route / package price, else map-distance estimate, else "Enquire for price" ---
+    $tp = trip_price($type, $from, $to, $v['pkg'], [$aLat, $aLng, $dLat, $dLng], $airport);
+    $unit = in_array($tp['mode'], ['fixed', 'estimate'], true) ? $tp['pay'] : null;
+    $listFare = $tp['mode'] === 'fixed' && ($tp['saving'] ?? 0) >= 10 ? $tp['list'] : null;
+    $pilotFare = route_pilot_fare($tp['route'] ?? null, $type);
+    if ($ride) { $unit = (int) $ride['fare_per_seat']; $pilotFare = (int) $ride['pilot_fare']; $listFare = null; $tp['mode'] = 'fixed'; }
     $extra = max(0, min(5000, (int) $v['extra']));
     if ($unit !== null) {
-        $mode = 'fixed'; $fare = $unit;
+        $mode = $tp['mode']; $fare = $unit;
     } elseif ($v['price_choice'] === 'offer') {
         $mode = 'offer'; $fare = (int) $v['offer']; $extra = 0;
         if ($fare < 100 || $fare > 100000) $errors['offer'] = 'Enter the amount you want to offer (₹100 or more)';
@@ -141,8 +146,8 @@ if (is_post()) {
             'drop_address' => $airportPickup ? mb_substr($v['address'], 0, 255) : ($type === 'airport' ? '' : mb_substr($v['drop_address'], 0, 255)),
             'drop_lat' => $airportPickup ? $aLat : ($type === 'airport' ? null : $dLat), 'drop_lng' => $airportPickup ? $aLng : ($type === 'airport' ? null : $dLng),
             'travel_date' => $v['date'], 'travel_time' => $v['time'], 'seats' => $v['seats'],
-            'fare_mode' => $mode, 'fare_per_seat' => $fare, 'list_fare' => $mode === 'fixed' ? $listFare : null,
-            'pilot_fare' => $mode === 'fixed' ? $pilotFare : null, 'extra_per_seat' => $extra,
+            'fare_mode' => $mode, 'fare_per_seat' => $fare, 'list_fare' => $mode === 'fixed' ? $listFare : null, 'est_km' => $tp['km'] ?? null,
+            'pilot_fare' => in_array($mode, ['fixed', 'estimate'], true) ? $pilotFare : null, 'extra_per_seat' => $extra,
             'ride_id' => $ride['id'] ?? null,
             'coupon_code' => $coupon['code'] ?? null, 'notes' => mb_substr($v['notes'], 0, 500),
             'status' => 'requested', 'created_at' => now(), 'updated_at' => now(),
@@ -191,9 +196,19 @@ page_head('Book a ride', ['body' => 'page-book']);
         <input type="hidden" name="from" value="<?= e($ride['from_place']) ?>"><input type="hidden" name="to" value="<?= e($ride['to_place']) ?>">
       <?php endif; ?>
       <div class="type-pick<?= $ride ? ' hidden' : '' ?>">
-        <?php foreach (['shared' => ['🚖', 'bk.shared'], 'full' => ['🚘', 'bk.full'], 'airport' => ['✈️', 'bk.airport'], 'tour' => ['🛕', 'bk.tour']] as $t => [$ico, $key]): ?>
-          <button type="button" data-mode="<?= $t ?>" class="<?= $v['type'] === $t ? 'active' : '' ?>"><span class="emoji"><?= $ico ?></span><span data-i18n="<?= $key ?>"><?= e(TRIP_TYPES[$t]) ?></span></button>
+        <?php $curTab = in_array($v['type'], ['shared', 'airport'], true) ? 'share' : $v['type'];
+        foreach (['share' => ['🚖', 'bk.share', 'Share'], 'full' => ['🚘', 'bk.full', 'Full cab'], 'tour' => ['🛕', 'bk.package', 'Package']] as $t => [$ico, $key, $label]): ?>
+          <button type="button" data-tab="<?= $t ?>" class="<?= $curTab === $t ? 'active' : '' ?>"><span class="emoji"><?= $ico ?></span><span data-i18n="<?= $key ?>"><?= e($label) ?></span></button>
         <?php endforeach; ?>
+      </div>
+      <input type="hidden" name="dir" id="dirInput" value="<?= e($v['dir'] === 'pickup' ? 'pickup' : 'drop') ?>">
+      <div data-show="shared airport"<?= $ride ? ' style="display:none"' : '' ?>>
+        <div class="seg seg3">
+          <label><input type="radio" name="share_kind" value="town" <?= $v['share_kind'] === 'town' ? 'checked' : '' ?>><span data-i18n="bk.townTown">Town to town</span></label>
+          <label><input type="radio" name="share_kind" value="drop" <?= $v['share_kind'] === 'drop' ? 'checked' : '' ?>><span data-i18n="bk.drop">Drop to airport</span></label>
+          <label><input type="radio" name="share_kind" value="pickup" <?= $v['share_kind'] === 'pickup' ? 'checked' : '' ?>><span data-i18n="bk.pickup">Pickup from airport</span></label>
+        </div>
+        <p class="small share-note" data-i18n="bk.shareNote">Airport drops &amp; pickups are shared rides — you book seats and travel with other passengers. Need the whole car? Choose “Full cab”.</p>
       </div>
 
       <div data-show="shared full"<?= $ride ? ' style="display:none"' : '' ?>>
@@ -208,17 +223,13 @@ page_head('Book a ride', ['body' => 'page-book']);
       <div data-show="tour">
         <div class="row">
           <div class="field"><label for="pkg" data-i18n="bf.pkg">Tour package</label>
-            <select id="pkg" name="pkg"><?php foreach (PACKAGES as $p) echo '<option' . ($v['pkg'] === $p ? ' selected' : '') . '>' . e($p) . '</option>'; ?></select><?= err($errors, 'pkg') ?></div>
+            <select id="pkg" name="pkg"><?php foreach (packages_list() as $p) echo '<option value="' . e($p['name']) . '"' . ($v['pkg'] === $p['name'] ? ' selected' : '') . '>' . e($p['name']) . ($p['duration'] ? ' · ' . e($p['duration']) : '') . '</option>'; ?></select><?= err($errors, 'pkg') ?></div>
           <div class="field"><label for="tourFrom" data-i18n="bf.startFrom">Start from</label>
             <input id="tourFrom" name="from" list="places" value="<?= e($v['from']) ?>" placeholder="Chidambaram" autocomplete="off" disabled></div>
         </div>
       </div>
 
       <div data-show="airport">
-        <div class="seg">
-          <label><input type="radio" name="dir" value="drop" <?= $v['dir'] !== 'pickup' ? 'checked' : '' ?>><span data-i18n="bk.drop">Drop to airport</span></label>
-          <label><input type="radio" name="dir" value="pickup" <?= $v['dir'] === 'pickup' ? 'checked' : '' ?>><span data-i18n="bk.pickup">Pickup from airport</span></label>
-        </div>
         <div class="row">
           <div class="field"><label for="airport" data-i18n="bk.airportSel">Airport</label>
             <select id="airport" name="airport"><?= airport_options($v['airport']) ?></select><?= err($errors, 'airport') ?></div>
@@ -270,17 +281,19 @@ page_head('Book a ride', ['body' => 'page-book']);
     <div class="panel">
       <h2 class="panel-title"><span class="num">2</span><span data-i18n="bf.s2">Fare</span></h2>
       <div id="fixedBox" class="hidden">
-        <p><span data-i18n="bf.fixed">Fixed fare on this route:</span> <strong id="fixedFare"></strong> <span class="small" id="fixedPer"></span></p>
+        <p><span id="fixedLabel">Fare:</span> <strong id="fixedFare" class="big-fare"></strong> <span class="small" id="fixedPer"></span></p>
+        <p class="small est-note hidden" id="estNote" data-i18n="bf.estNote">This is an estimate from the map distance (minimum fare applies). The final fare may vary — we confirm it when we call you.</p>
         <div class="field"><label for="extra" data-i18n="bf.extra">Want it faster? Add extra (optional) — higher offers get matched with a Pilot first</label>
           <div class="money-input"><span>₹</span><input id="extra" name="extra" type="number" min="0" max="5000" step="10" value="<?= e($v['extra']) ?>" placeholder="0"></div>
           <div class="chips" data-target="extra"><button type="button" data-val="50">+₹50</button><button type="button" data-val="100">+₹100</button><button type="button" data-val="200">+₹200</button></div>
         </div>
       </div>
       <div id="openBox">
-        <p class="small" data-i18n="bf.noFixed">There is no fixed fare for this trip yet. Choose one:</p>
+        <p class="small" data-i18n="bf.noFixed2">We don't have a set price for this trip yet — send an enquiry and we'll call you with the price.</p>
+        <p class="small pin-hint hidden" id="pinHint" data-i18n="bf.pinHint">📍 Tip: pin your pickup and drop on the map (📍 Map buttons) to see an instant estimate.</p>
         <div class="choice">
           <label class="choice-card"><input type="radio" name="price_choice" value="request" <?= $v['price_choice'] !== 'offer' ? 'checked' : '' ?>>
-            <span><strong data-i18n="bf.req">Request a price</strong><small data-i18n="bf.reqD">We ask our Pilots and call you with the best price.</small></span></label>
+            <span><strong data-i18n="bk.enquire">Enquire for price</strong><small data-i18n="bf.reqD2">We call you with the price. Your details go only to the UniGo team.</small></span></label>
           <label class="choice-card"><input type="radio" name="price_choice" value="offer" <?= $v['price_choice'] === 'offer' ? 'checked' : '' ?>>
             <span><strong data-i18n="bf.offer">Offer my price — book now</strong><small data-i18n="bf.offerD">Tell us what you will pay. Fair offers are confirmed fastest.</small></span></label>
         </div>
@@ -305,7 +318,7 @@ page_head('Book a ride', ['body' => 'page-book']);
         <div class="field"><label for="notes" data-i18n="bf.notes">Notes for us (optional)</label><input id="notes" name="notes" value="<?= e($v['notes']) ?>" placeholder="Luggage, elderly passenger, ladies seat…"></div>
       </div>
       <label class="check"><input type="checkbox" name="agree" value="1" <?= post('agree') ? 'checked' : '' ?>>
-        <span><span data-i18n="bf.agree">I agree to the</span> <a href="<?= e(url('policy.php')) ?>" target="_blank" data-i18n="nav.policy">cancellation policy</a></span></label>
+        <span><span data-i18n="bf.agree2">I agree to the</span> <a href="<?= e(url('terms.php')) ?>" target="_blank" data-i18n="bf.terms">Terms &amp; Conditions and passenger rules</a> <span data-i18n="bf.and">and the</span> <a href="<?= e(url('policy.php')) ?>" target="_blank" data-i18n="nav.policy">cancellation policy</a></span></label>
       <?= err($errors, 'agree') ?>
       <label class="check"><input type="checkbox" name="offers" value="1" <?= post('offers') ? 'checked' : '' ?>>
         <span data-i18n="bf.offersOpt">Send me UniGo offers &amp; discounts on WhatsApp (optional)</span></label>

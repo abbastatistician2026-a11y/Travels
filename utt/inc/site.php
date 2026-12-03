@@ -71,6 +71,7 @@ function whatsapp_number(): string {
 }
 function digits_intl(string $v): string {
     $d = preg_replace('/\D/', '', $v);
+    if (strlen($d) === 11 && $d[0] === '0') $d = substr($d, 1);   // landline with leading 0
     return strlen($d) === 10 ? '91' . $d : $d;
 }
 function contact_href(array $c): string {

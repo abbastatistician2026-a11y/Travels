@@ -159,6 +159,7 @@ function admin_head(string $title): void {
       <?= $link('pilots.php', 'Pilots', $newP) ?>
       <?= $link('customers.php', 'Customers') ?>
       <?= $link('routes.php', 'Routes & fares') ?>
+      <?= $link('packages.php', 'Packages') ?>
       <?= $link('coupons.php', 'Coupons') ?>
       <?= $link('feedback.php', 'Feedback') ?>
       <?= $link('settings.php', 'Website') ?>

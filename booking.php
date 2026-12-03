@@ -200,7 +200,8 @@ page_head('Booking ' . $b['ref'], ['noindex' => true]);
         <?php if ($b['extra_per_seat']): ?><dt data-i18n="bf.extraLine">Your extra</dt><dd>+<?= money($b['extra_per_seat']) ?> <?= e(unit_label($b)) ?></dd><?php endif; ?>
         <?php if ($b['discount']): ?><dt data-i18n="bf.discount">Coupon discount</dt><dd>−<?= money($b['discount']) ?> (<?= e($b['coupon_code']) ?>)</dd><?php endif; ?>
         <?php if ($b['offer_discount']): ?><dt data-i18n="bv.offer">Special offer</dt><dd>−<?= money($b['offer_discount']) ?><?= $b['offer_note'] ? ' (' . e($b['offer_note']) . ')' : '' ?></dd><?php endif; ?>
-        <dt data-i18n="bf.total">Total</dt><dd><strong class="big-money"><?= money($b['total_amount']) ?></strong></dd>
+        <dt data-i18n="bf.total">Total</dt><dd><strong class="big-money"><?= $b['fare_mode'] === 'estimate' && in_array($b['status'], ['requested'], true) ? '~' : '' ?><?= money($b['total_amount']) ?></strong>
+          <?php if ($b['fare_mode'] === 'estimate' && $b['status'] === 'requested'): ?><br><span class="small" data-i18n="bv.estimate">Estimated fare — may vary. We confirm the final fare when we call you.</span><?php endif; ?></dd>
       <?php else: ?>
         <dt data-i18n="bf.total">Total</dt><dd data-i18n="bv.priceSoon">We will call you with the price.</dd>
         <?php if ($b['coupon_code']): ?><dt data-i18n="bf.coupon">Coupon</dt><dd><?= e($b['coupon_code']) ?></dd><?php endif; ?>

@@ -152,7 +152,7 @@ admin_head('Booking ' . $b['ref']);
           <dt><?= e($k) ?></dt><dd><?= nl2br(e($v)) ?></dd>
         <?php endforeach; ?>
         <?php if ($ride): ?><dt>Pilot ride</dt><dd>Booked on ride #<?= (int) $ride['id'] ?> (<a href="rides.php">Pilot rides</a>) — its Pilot is pre-selected below</dd><?php endif; ?>
-        <dt>Fare mode</dt><dd><?= e(['fixed' => 'Fixed route fare', 'request' => 'Customer requested a price', 'offer' => 'Customer offered a price'][$b['fare_mode']]) ?></dd>
+        <dt>Fare mode</dt><dd><?= e(['fixed' => 'Fixed route / package fare', 'estimate' => 'Estimate from map distance' . ($b['est_km'] ? ' (~' . $b['est_km'] . ' km)' : '') . ' — confirm the final fare', 'request' => 'Enquire for price — call the customer', 'offer' => 'Customer offered a price'][$b['fare_mode']] ?? $b['fare_mode']) ?></dd>
         <dt>Pilot gets</dt><dd><?= $b['pilot_fare'] !== null ? money((int) $b['pilot_fare'] * units($b)) . ' <span class="small">(' . money($b['pilot_fare']) . ' ' . e(unit_label($b)) . ')</span>' : '—' ?></dd>
         <dt>UniGo profit</dt><dd><strong style="color:<?= $profit !== null && $profit < 0 ? '#B91C1C' : 'var(--green)' ?>"><?= $profit === null ? '—' : money($profit) ?></strong></dd>
         <?php if ($b['payment_method']): ?><dt>Payment</dt><dd><?= e(strtoupper($b['payment_method'])) ?> · <?= e($b['payment_ref']) ?></dd><?php endif; ?>
