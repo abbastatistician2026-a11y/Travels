@@ -9,7 +9,7 @@ const UTT_DEFAULTS = [
     // Top & SEO
     'announcement'     => '',
     'seo_title'        => 'Unicorn Travel & Tourism | Global Holidays, Flights & Bespoke Journeys',
-    'seo_description'  => 'Unicorn Travel & Tourism - international holidays, flights, IRCTC train ticketing, Schengen/GCC visas and personalised Umrah journeys, in partnership with Israh Holidays, Muscat.',
+    'seo_description'  => 'Unicorn Travel & Tourism, Lalpet - flight, train, bus & hotel bookings, cabs (UniGo), Schengen/New Zealand/Gulf visas, passport services, Hajj & Umrah. Call +91 4144 454653.',
     'topbar_label'     => 'Global Holiday Concierge',
     'partner_short'    => 'Partner: Israh Holidays (Muscat, Oman)',
     'show_currency'    => '1',
@@ -44,9 +44,9 @@ const UTT_DEFAULTS = [
     'visa_text'        => 'From e-visas to complex embassy appointments, our specialists vet every file to ensure smooth approvals.',
     'umrah_show'       => '1',
     'umrah_badge'      => 'Revered Pilgrimage Care',
-    'umrah_title'      => 'Sacred Umrah Journeys Planned With Reverence & Care',
+    'umrah_title'      => 'Sacred Hajj & Umrah Journeys Planned With Reverence & Care',
     'umrah_text'       => "Every pilgrim's journey deserves thoughtful organization. We coordinate authorized Umrah visas, near-Haram hotels in Makkah and Madinah, direct flights, guided Ziyarah, and wholesome catering for families and senior citizens.",
-    'umrah_points'     => "Authorized Umrah E-Visa and Health Insurance Coverage\nHotels within short walking distance of Masjid al-Haram & Nabawi\nDepartures from Chennai, Trichy, Bengaluru or Muscat\nZamzam water supply & guided historical Ziyarah",
+    'umrah_points'     => "Hajj & Umrah packages with authorized visa processing\nAuthorized Umrah E-Visa and Health Insurance Coverage\nHotels within short walking distance of Masjid al-Haram & Nabawi\nDepartures from Chennai, Trichy, Bengaluru or Muscat\nZamzam water supply & guided historical Ziyarah",
     'about_eyebrow'    => 'Our Heritage & Vision',
     'about_title'      => 'Your Journey Begins with Unicorn Travel & Tourism',
     'about_text'       => "Unicorn Travel & Tourism helps you plan holidays with personal attention and clear guidance. From international getaways and family vacations to flight bookings and visa assistance, we bring your travel plans together around your interests, schedule, and budget.\nWe offer customised holiday packages, hotel reservations, airport transfers, sightseeing arrangements, and visa application assistance for destinations including the Schengen countries, Singapore, Malaysia, UAE, and Oman.",
@@ -58,6 +58,14 @@ const UTT_DEFAULTS = [
     'office_address'   => "Unicorn Travel & Tourism\nMain Road, Lalpet – 608301,\nCuddalore District, Tamil Nadu, India.",
     'partner_office'   => "Israh Holidays\nMuscat, Sultanate of Oman.",
     'footer_text'      => 'Delivering thoughtful planning, transparent communication, and personalized care for every traveller. Working alongside Israh Holidays in Muscat, Oman to curate remarkable holidays across the globe.',
+    // "One call books everything" strip
+    'help_show'        => '1',
+    'help_title'       => 'One call — we book it all for you',
+    'help_text'        => 'Need help? Just call us on +91 4144 454653 (9 AM – 7 PM). After working hours, please email us — we reply the next morning.',
+    'help_phone'       => '+914144454653',
+    'help_services'    => "Cab & share cab (UniGo)\nFlight tickets\nHotel booking\nTrain tickets\nBus tickets\nVisa — Europe (Schengen), New Zealand, Gulf (UAE, Oman, Saudi, Qatar, Kuwait, Bahrain)\nPassport services (new, renewal, Tatkal)\nHajj & Umrah",
+    'ticker_show'      => '1',
+    'ticker'           => "✈ Flight tickets at the best fares — call +91 4144 454653\n🛂 Visa help: Europe (Schengen), New Zealand & Gulf countries\n🕋 Hajj & Umrah packages from Chennai & Trichy\n🏨 Hotels, 🚆 train & 🚌 bus tickets booked for you\n📘 Passport: new, renewal & Tatkal assistance",
     // Inboxes
     'holidays_email'   => 'Holidays@unicorntravelandtourism.com',
     'visa_email'       => 'Visas@unicorntravelandtourism.com',
@@ -92,12 +100,13 @@ function inr(?int $n): string {
 
 const ENQ_SERVICES = [
     'flight' => 'Flight tickets', 'packages' => 'Holiday / tour', 'visa' => 'Visa assistance', 'train' => 'Train tickets',
-    'bus' => 'Bus tickets', 'umrah' => 'Umrah', 'callback' => 'Callback / general',
+    'bus' => 'Bus tickets', 'umrah' => 'Umrah / Hajj', 'hotel' => 'Hotel booking', 'cab' => 'Cab / share cab',
+    'passport' => 'Passport services', 'callback' => 'Callback / general',
 ];
 const ENQ_STATUSES = ['new' => 'New', 'contacted' => 'Contacted', 'quoted' => 'Quote sent', 'booked' => 'Booked', 'closed' => 'Closed'];
 
 function enquiry_inbox(string $service): string {
-    return $service === 'visa' ? st('visa_email') : st('holidays_email');
+    return in_array($service, ['visa', 'passport'], true) ? st('visa_email') : st('holidays_email');
 }
 
 /** Save an enquiry, email the team and (if given) the customer. Returns the saved row. */
@@ -176,4 +185,29 @@ function fa_color(string $kind): string {
 }
 function contacts_of(string ...$kinds): array {
     return array_values(array_filter(contacts(), fn($c) => in_array($c['kind'], $kinds, true)));
+}
+
+/** Content added in later versions (runs once per version, keeps everything you changed). */
+const UTT_CONTENT_VERSION = '2';
+function utt_upgrade_content(): void {
+    try { if (setting('content_version') === UTT_CONTENT_VERSION || (int) val('SELECT COUNT(*) FROM utt_admins') === 0) return; }
+    catch (Throwable $e) { return; }
+    $titles = array_map('strtolower', array_column(rows("SELECT title FROM utt_items WHERE section = 'visa'"), 'title'));
+    $sort = (int) val("SELECT COALESCE(MAX(sort), 0) FROM utt_items WHERE section = 'visa'");
+    foreach ([
+        ['New Zealand', 'Visitor visa filing, financial documents, cover letter, flight & hotel itinerary and NZeTA guidance.', 'fa-solid fa-earth-oceania'],
+        ['Gulf Countries (GCC)', 'Saudi, Qatar, Kuwait, Bahrain, UAE and Oman visit & tourist visas — quick processing.', 'fa-solid fa-mosque'],
+        ['Passport Services', 'New passport, renewal, Tatkal and minor passports — form filling, documents and appointment help.', 'fa-solid fa-id-card'],
+        ['Hajj & Umrah Visa', 'Authorized Hajj & Umrah visa processing with insurance, tickets and stay.', 'fa-solid fa-kaaba'],
+    ] as [$t, $d, $ic]) {
+        if (in_array(strtolower($t), $titles, true)) continue;
+        $sort += 10;
+        insert('utt_items', ['section' => 'visa', 'category' => '', 'badge' => '', 'title' => $t, 'description' => $d, 'image' => '', 'icon' => $ic,
+            'duration' => '', 'price' => null, 'price_note' => '', 'features' => '', 'sort' => $sort, 'active' => 1]);
+    }
+    if (!val("SELECT 1 FROM utt_contacts WHERE value LIKE '%4144454653%' OR value LIKE '%4144 454653%'")) {
+        insert('utt_contacts', ['kind' => 'phone', 'label' => 'Landline (9 AM – 7 PM)', 'value' => '04144454653', 'sort' => 1, 'active' => 1]);
+        setting_set('contacts_managed', '1');
+    }
+    setting_set('content_version', UTT_CONTENT_VERSION);
 }

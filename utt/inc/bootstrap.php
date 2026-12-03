@@ -70,3 +70,4 @@ require __DIR__ . '/site.php';
 require __DIR__ . '/mail.php';
 require __DIR__ . '/content.php';
 require __DIR__ . '/admin.php';
+if (PHP_SAPI !== 'cli') utt_upgrade_content();

@@ -16,3 +16,12 @@ body{transition:background-color .25s ease,color .25s ease}
 .hp{position:absolute!important;left:-9999px!important;width:1px;height:1px;opacity:0}
 .unigo-ad{background:radial-gradient(600px 200px at 90% 0%,rgba(246,212,122,.22),transparent 60%),linear-gradient(135deg,#14213D,#0A1128);border:1px solid rgba(246,212,122,.25);transition:transform .2s}
 .unigo-ad:hover{transform:translateY(-2px)}
+
+/* Running ads */
+.utt-ticker{background:#0c286d;color:#fff;overflow:hidden;white-space:nowrap;font-size:13px;font-weight:600}
+.utt-ticker-track{display:inline-flex;gap:22px;padding:9px 0;animation:utttick 55s linear infinite}
+.utt-ticker-track span{display:inline-flex;gap:22px}
+.utt-ticker i{color:#ff7a45;font-style:normal}
+.utt-ticker:hover .utt-ticker-track{animation-play-state:paused}
+@keyframes utttick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.utt-ticker-track{animation:none}}

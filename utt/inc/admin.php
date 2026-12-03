@@ -16,7 +16,7 @@ function admin_head(string $title): void {
 <header class="top"><div class="wrap">
   <a class="brand" href="<?= e(url('admin/')) ?>"><img src="<?= e(url('assets/img/utt-emblem.webp')) ?>" alt=""> UNICORN <small>Admin</small></a>
   <nav><?= $l('index.php', 'Enquiries', $new) ?><?= $l('website.php', 'Website texts') ?><?= $l('items.php', 'Packages &amp; visas') ?><?= $l('contacts.php', 'Contacts') ?>
-    <a href="<?= e(url('')) ?>" target="_blank">View site ↗</a><a href="<?= e(url('admin/login.php?logout=1')) ?>">Log out</a></nav>
+    <a href="<?= e(url('admin/export.php')) ?>" style="background:#16A34A;color:#fff;border-radius:999px">⬇ Excel</a><a href="<?= e(url('')) ?>" target="_blank">View site ↗</a><a href="<?= e(url('admin/login.php?logout=1')) ?>">Log out</a></nav>
 </div></header><main class="wrap"><?= flashes() ?>
 <?php
 }

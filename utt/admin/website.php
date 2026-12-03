@@ -5,8 +5,8 @@ admin_require();
 /* Groups of editable settings: key => [label, type]   type: text | area | toggle | email | url */
 const GROUPS = [
     'Enquiry inboxes' => [
-        'holidays_email' => ['Enquiries are emailed to (holidays, flights, trains, buses, Umrah, callbacks)', 'email'],
-        'visa_email'     => ['Visa enquiries are emailed to', 'email'],
+        'holidays_email' => ['Enquiries are emailed to (flights, hotels, cabs, trains, buses, holidays, Hajj/Umrah, callbacks)', 'email'],
+        'visa_email'     => ['Visa & passport enquiries are emailed to', 'email'],
     ],
     'Top of the page' => [
         'announcement'  => ['Announcement bar (empty = hidden)', 'text'],
@@ -21,6 +21,15 @@ const GROUPS = [
         'hero_title'     => ['Title (first line)', 'text'],
         'hero_highlight' => ['Title (coloured second line)', 'text'],
         'hero_text'      => ['Text under the title', 'area'],
+    ],
+    '"One call — we book it all" strip & running ads' => [
+        'help_show'     => ['Show the "we book it all" strip', 'toggle'],
+        'help_title'    => ['Title', 'text'],
+        'help_text'     => ['Text (phone number & working hours)', 'area'],
+        'help_phone'    => ['Call button number', 'text'],
+        'help_services' => ['Services list (one per line)', 'area'],
+        'ticker_show'   => ['Show the running ads strip at the top', 'toggle'],
+        'ticker'        => ['Running ads (one per line)', 'area'],
     ],
     'Partner strip (Israh Holidays)' => [
         'partner_show'   => ['Show this strip', 'toggle'],
