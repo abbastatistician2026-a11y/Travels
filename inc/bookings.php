@@ -1,6 +1,9 @@
 <?php
 /* Booking rules: pricing, coupons, status changes, cancellation, notifications. */
 
+/** Shown to customers wherever a pickup time is mentioned. */
+const TIME_NOTE = 'Pickup time is approximate and may vary by about ±1 hour; your Pilot will call you before pickup.';
+
 const STATUSES = [
     'requested'      => 'Requested',
     'confirmed'      => 'Confirmed by UniGo',
@@ -29,19 +32,126 @@ function airport_place(string $code): string {
 }
 
 /** Fixed fare for a route in either direction, or null when it must be requested. */
+/* ---------------- Places & fares ---------------- */
+
+/** Spelling variants customers type → the name used in Routes & fares. */
+const PLACE_ALIASES = [
+    'pondy' => 'Puducherry', 'pondicherry' => 'Puducherry', 'puducherry' => 'Puducherry',
+    'trichy' => 'Tiruchirappalli', 'tiruchi' => 'Tiruchirappalli', 'tiruchirapalli' => 'Tiruchirappalli', 'tiruchirappalli' => 'Tiruchirappalli',
+    'tanjore' => 'Thanjavur', 'mayavaram' => 'Mayiladuthurai', 'sirkali' => 'Sirkazhi', 'seerkazhi' => 'Sirkazhi',
+    'tiruvarur' => 'Thiruvarur', 'thirukadaiyur' => 'Thirukkadaiyur', 'thirukkadaiyur' => 'Thirukkadaiyur',
+    'parangipet' => 'Parangipettai', 'portonovo' => 'Parangipettai', 'kattumannarkudi' => 'Kattumannarkoil',
+    'chennai airport' => 'Chennai Airport (MAA)', 'maa' => 'Chennai Airport (MAA)', 'chennai airport maa' => 'Chennai Airport (MAA)',
+    'meenambakkam' => 'Chennai Airport (MAA)',
+];
+/** Comparable key for a place name: lower-case, no punctuation, aliases resolved. */
+function place_key(string $s): string {
+    $k = trim(preg_replace('/[^a-z0-9]+/', ' ', strtolower($s)));
+    if (isset(PLACE_ALIASES[$k])) $k = strtolower(PLACE_ALIASES[$k]);
+    return trim(preg_replace('/[^a-z0-9]+/', ' ', $k));
+}
+function active_routes(): array {
+    static $all = null;
+    return $all ??= rows('SELECT * FROM routes WHERE active = 1 ORDER BY id');
+}
+/** Route for two places in either direction (typing variants like Pondy / Trichy are understood). */
 function route_fare(string $from, string $to): ?array {
-    return row('SELECT * FROM routes WHERE active = 1 AND ((LOWER(from_place) = LOWER(?) AND LOWER(to_place) = LOWER(?)) OR (LOWER(from_place) = LOWER(?) AND LOWER(to_place) = LOWER(?))) LIMIT 1',
-        [trim($from), trim($to), trim($to), trim($from)]);
+    $a = place_key($from); $b = place_key($to);
+    if ($a === '' || $b === '') return null;
+    foreach (active_routes() as $r) {
+        $x = place_key($r['from_place']); $y = place_key($r['to_place']);
+        if (($x === $a && $y === $b) || ($x === $b && $y === $a)) return $r;
+    }
+    return null;
 }
-/** Unit price for a trip type from a route row. Full cab = whole car. */
-function route_unit_fare(?array $r, string $type): ?int {
+
+/* Promotion settings (Admin → Routes & fares). */
+function promo_on(): bool { return setting('promo_no_commission', '1') === '1'; }
+function end9_on(): bool { return setting('price_end9', '1') === '1'; }
+/** Charm price: the nearest amount ending in 9 that is not higher (3000 → 2999, 3150 → 3149). */
+function end9(int $n): int {
+    if ($n < 10 || !end9_on()) return $n;
+    return $n % 10 === 9 ? $n : $n - ($n % 10) - 1;
+}
+/** Regular per-seat fare = Pilot fare + commission (flat ₹ if set, otherwise %). */
+function route_full_seat(array $r): int {
+    if ($r['pilot_fare'] === null) return (int) $r['fare_per_seat'];
+    $comm = $r['commission_amt'] !== null && $r['commission_amt'] !== ''
+        ? (int) $r['commission_amt']
+        : (int) round((int) $r['pilot_fare'] * (float) ($r['commission_pct'] ?? 0) / 100);
+    return (int) $r['pilot_fare'] + $comm;
+}
+/**
+ * Prices for a route & trip type: list = regular price, pay = what the customer pays now.
+ * During the launch promotion the commission is waived (pay = Pilot fare) and prices end in 9.
+ */
+function route_price(?array $r, string $type): ?array {
     if (!$r) return null;
-    if ($type === 'full') return (int) ($r['full_cab_fare'] ?: $r['fare_per_seat'] * (int) cfg('seats_per_cab', 4));
-    return (int) $r['fare_per_seat'];
+    $cab = $type === 'full';
+    $mult = $cab ? (int) cfg('seats_per_cab', 4) : 1;
+    $list = $cab && $r['full_cab_fare'] ? (int) $r['full_cab_fare'] : route_full_seat($r) * $mult;
+    $base = promo_on() && $r['pilot_fare'] !== null ? (int) $r['pilot_fare'] * $mult : $list;
+    $pay = end9(min($base, $list));
+    return ['list' => $list, 'pay' => $pay, 'saving' => max(0, $list - $pay)];
 }
+/** What the customer pays per unit (seat, or whole cab for full-cab trips). */
+function route_unit_fare(?array $r, string $type): ?int {
+    return ($p = route_price($r, $type)) ? $p['pay'] : null;
+}
+/** Lowest "~₹ per km" among airport routes, for the home-page rate card. */
+function airport_rate_per_km(): ?float {
+    $best = null;
+    foreach (active_routes() as $r) {
+        if (!$r['distance_km'] || !str_contains(strtolower($r['from_place'] . $r['to_place']), 'airport')) continue;
+        $rate = route_price($r, 'shared')['pay'] / (int) $r['distance_km'];
+        $best = $best === null ? $rate : min($best, $rate);
+    }
+    return $best === null ? null : floor($best * 10) / 10;   // e.g. 11.86 → 11.8
+}
+/** Towns with an airport fare (shown as chips — without prices). */
+function airport_towns(): array {
+    $t = [];
+    foreach (active_routes() as $r) {
+        foreach ([[$r['from_place'], $r['to_place']], [$r['to_place'], $r['from_place']]] as [$town, $other]) {
+            if (str_contains(strtolower($other), 'airport') && !str_contains(strtolower($town), 'airport')) $t[$town] = $r['distance_km'] ?? 999;
+        }
+    }
+    asort($t);
+    return array_keys($t);
+}
+
+/** Standard airport fares (Chennai Airport MAA ⇄ town): [town, km, Pilot base fare, agent commission ₹]. */
+const STANDARD_AIRPORT_FARES = [
+    ['Puducherry', 150, 2500, 150], ['Cuddalore', 180, 3000, 150], ['Panruti', 180, 3000, 150], ['Kodipallam', 200, 3000, 150],
+    ['Neyveli', 200, 3000, 150], ['Parangipettai', 205, 3000, 150], ['Vadalur', 210, 3000, 150], ['Bhuvanagiri', 215, 3000, 150],
+    ['Chidambaram', 220, 3000, 150], ['Kollidam', 225, 3000, 150], ['Lalpet', 240, 3000, 150], ['Sirkazhi', 240, 3000, 150],
+    ['Karuvi', 250, 3500, 200], ['Poompuhar', 260, 3500, 200], ['Akkur', 260, 3500, 200], ['Mayiladuthurai', 260, 3500, 200],
+    ['Thirukkadaiyur', 265, 3500, 200], ['Kuthalam', 270, 3500, 200], ['Poraiyar', 275, 3500, 200], ['Aduthurai', 280, 3500, 200],
+    ['Karaikal', 285, 3500, 200], ['Kumbakonam', 290, 3500, 200], ['Nachiyarkovil', 295, 3500, 200], ['Swamimalai', 295, 3500, 200],
+    ['Papanasam', 305, 4000, 200], ['Thiruvarur', 310, 4000, 200], ['Ayyampettai', 310, 4500, 250], ['Mannargudi', 320, 4000, 200],
+    ['Tiruchirappalli', 325, 5500, 300], ['Thanjavur', 330, 4500, 250],
+];
+/** Add or update the standard airport fares (existing routes with the same towns are updated). Returns [added, updated]. */
+function load_standard_fares(): array {
+    $added = $updated = 0;
+    $airport = 'Chennai Airport (MAA)';
+    foreach (STANDARD_AIRPORT_FARES as [$town, $km, $base, $comm]) {
+        $data = ['pilot_fare' => $base, 'commission_amt' => $comm, 'commission_pct' => null, 'fare_per_seat' => $base + $comm,
+                 'distance_km' => $km, 'duration' => '~' . (round($km / 50 * 2) / 2) . ' hrs', 'active' => 1];
+        $r = route_fare($town, $airport);
+        if ($r) { update('routes', (int) $r['id'], $data); $updated++; }
+        else { insert('routes', $data + ['from_place' => $town, 'to_place' => $airport, 'full_cab_fare' => null, 'featured' => 0]); $added++; }
+    }
+    return [$added, $updated];
+}
+
 /** Customer price = Pilot fare + commission %, rounded up to the next ₹10. */
 function price_with_commission(int $pilotFare, float $pct): int {
     return (int) (ceil(round($pilotFare * (1 + $pct / 100), 2) / 10) * 10);
+}
+/** Default customer price for a Pilot's own price: promotion → Pilot price (ending in 9), otherwise + commission %. */
+function customer_price_for(int $pilotFare, ?float $pct = null): int {
+    return promo_on() ? end9($pilotFare) : end9(price_with_commission($pilotFare, $pct ?? (float) cfg('default_commission', 10)));
 }
 /** Pilot's share for a route and trip type (full cab = per-seat × seats per cab). */
 function route_pilot_fare(?array $r, string $type): ?int {
@@ -135,7 +245,8 @@ function booking_recalc(int $id): array {
         $c = row('SELECT * FROM coupons WHERE code = ?', [$b['coupon_code']]);
         if ($c) $discount = coupon_discount($c, $sub);
     }
-    update('bookings', $id, ['discount' => $discount, 'total_amount' => $sub === null ? null : $sub - $discount, 'updated_at' => now()]);
+    $offer = min((int) $b['offer_discount'], max(0, (int) $sub - $discount));
+    update('bookings', $id, ['discount' => $discount, 'total_amount' => $sub === null ? null : max(0, $sub - $discount - $offer), 'updated_at' => now()]);
     return booking_get($id);
 }
 
@@ -189,9 +300,9 @@ function trip_line(array $b): string {
     return $s . ', ' . $b['seats'] . ' seat' . ($b['seats'] > 1 ? 's' : '');
 }
 function flight_line(array $b): string {
-    if ($b['trip_type'] !== 'airport' || !$b['flight_no']) return '';
+    if ($b['trip_type'] !== 'airport' || !$b['flight_date'] || !$b['flight_time']) return '';
     $what = $b['airport_dir'] === 'pickup' ? 'arrives' : 'departs';
-    return 'Flight ' . $b['flight_no'] . ' ' . $what . ' ' . date('d M', strtotime($b['flight_date'])) . ' ' . date('g:i A', strtotime($b['flight_time']));
+    return 'Flight' . ($b['flight_no'] ? ' ' . $b['flight_no'] : '') . ' ' . $what . ' ' . date('d M', strtotime($b['flight_date'])) . ' ' . date('g:i A', strtotime($b['flight_time']));
 }
 function booking_rows(array $b, ?array $c = null, ?array $p = null): array {
     $c ??= row('SELECT * FROM customers WHERE id = ?', [$b['customer_id']]);
@@ -199,17 +310,20 @@ function booking_rows(array $b, ?array $c = null, ?array $p = null): array {
     $r = [
         'Booking' => $b['ref'] . ' — ' . status_label($b['status']),
         'Trip' => TRIP_TYPES[$b['trip_type']] . ': ' . trip_line($b),
-        'Pickup address' => $b['pickup_address'],
+        'Pickup address' => $b['pickup_address'] . ($b['pickup_lat'] ? "\n" . gmaps_link($b['pickup_lat'], $b['pickup_lng']) : ''),
     ];
+    if ($b['drop_address'] || $b['drop_lat']) $r['Drop address'] = $b['drop_address'] . ($b['drop_lat'] ? "\n" . gmaps_link($b['drop_lat'], $b['drop_lng']) : '');
     if ($fl = flight_line($b)) $r['Flight'] = $fl;
     if ($b['utt_ref']) $r['UTT flight booking'] = $b['utt_ref'];
     $r['Fare'] = $b['total_amount'] === null
         ? ($b['fare_mode'] === 'request' ? 'Price requested' : 'To be confirmed')
         : money($b['total_amount']) . ($b['discount'] ? ' (after ' . money($b['discount']) . ' coupon ' . $b['coupon_code'] . ')' : '')
-          . ($b['extra_per_seat'] ? ' — includes customer extra ₹' . $b['extra_per_seat'] . ' ' . unit_label($b) : '');
+          . ($b['extra_per_seat'] ? ' — includes customer extra ₹' . $b['extra_per_seat'] . ' ' . unit_label($b) : '')
+          . ($b['offer_discount'] ? ' — special offer −' . money($b['offer_discount']) : '')
+          . ($b['list_fare'] && $b['list_fare'] > $b['fare_per_seat'] ? ' (regular ' . money($b['list_fare']) . ' ' . unit_label($b) . ', promotion ' . money($b['fare_per_seat']) . ')' : '');
     if ($b['notes']) $r['Customer note'] = $b['notes'];
     $r['Customer'] = $c['name'] . ' — ' . show_phone($c['phone']) . ($c['email'] ? ' — ' . $c['email'] : '');
-    if ($p) $r['Pilot'] = $p['name'] . ' — ' . show_phone($p['phone']) . ' — ' . $p['vehicle_type'] . ' ' . $p['vehicle_no'];
+    if ($p) $r['Pilot'] = implode(' — ', array_filter([$p['name'], show_phone($p['phone']), trim($p['vehicle_type'] . ' ' . $p['vehicle_model'] . ' ' . $p['vehicle_no'])]));
     return $r;
 }
 function owner_email(array $b, string $subject, string $intro): void {
@@ -232,7 +346,7 @@ function notify_customer(array $b, string $text, string $subject = ''): void {
 function notify_new_booking(array $b): void {
     $c = customer_of($b);
     notify_customer($b, "Hi {$c['name']}, we received your UniGo booking {$b['ref']}: " . trip_line($b)
-        . ". Our team will call you shortly to confirm.\nTrack: " . booking_link($b), 'Booking received');
+        . ". Our team will call you shortly to confirm. " . TIME_NOTE . "\nTrack: " . booking_link($b), 'Booking received');
     notify_whatsapp((int) $b['id'], (string) cfg('owner.phone'), 'owner',
         "New UniGo booking {$b['ref']}: " . trip_line($b) . ". Call {$c['name']} on " . show_phone($c['phone']) . ' to confirm. ' . admin_link($b), $b['ref']);
     owner_email($b, 'New booking — call the customer to confirm', 'A new booking was placed. Please call the customer to confirm.');
@@ -246,9 +360,12 @@ function notify_matched(array $b): void {
     $fl = flight_line($b);
     notify_whatsapp((int) $b['id'], $p['phone'], 'pilot',
         "UniGo trip {$b['ref']}: " . trip_line($b) . ($fl ? ". $fl" : '') . ".\nCustomer: {$c['name']}, " . show_phone($c['phone'])
-        . ".\nPickup: {$b['pickup_address']}.\nTrip is confirmed once the customer pays. Pilot app: " . url('pilot/'), $b['ref']);
-    notify_customer($b, "Your Pilot for {$b['ref']}: {$p['name']}, " . show_phone($p['phone']) . ", {$p['vehicle_type']} {$p['vehicle_no']}.\nPlease pay "
-        . money($b['total_amount']) . " to confirm your travel: " . booking_link($b), 'Pilot assigned — please pay');
+        . ".\nPickup: {$b['pickup_address']}" . ($b['pickup_lat'] ? ' (map: ' . gmaps_link($b['pickup_lat'], $b['pickup_lng'], true) . ')' : '')
+        . ($b['drop_address'] ? ".\nDrop: {$b['drop_address']}" . ($b['drop_lat'] ? ' (map: ' . gmaps_link($b['drop_lat'], $b['drop_lng'], true) . ')' : '') : '')
+        . ".\nTrip is confirmed once the customer pays. Pilot app: " . url('pilot/'), $b['ref']);
+    notify_customer($b, "Your Pilot for {$b['ref']}: {$p['name']}, " . show_phone($p['phone']) . ", {$p['vehicle_type']} {$p['vehicle_no']}.\n"
+        . ($b['total_amount'] !== null ? 'Please pay ' . money($b['total_amount']) . ' to confirm your travel: ' : 'We will send your fare shortly. Your booking: ')
+        . booking_link($b), $b['total_amount'] !== null ? 'Pilot assigned — please pay' : 'Pilot assigned');
     owner_email($b, 'Pilot matched — waiting for payment', 'The booking has been matched with a Pilot. Customer and Pilot details are below.');
 }
 function notify_payment_review(array $b): void {
@@ -258,7 +375,7 @@ function notify_payment_review(array $b): void {
 }
 function notify_paid(array $b): void {
     $p = pilot_of($b); $c = customer_of($b);
-    notify_customer($b, "Payment received. Your UniGo travel {$b['ref']} is CONFIRMED: " . trip_line($b) . ". Pilot {$p['name']} (" . show_phone($p['phone']) . ") will pick you up. Happy journey!", 'Travel confirmed');
+    notify_customer($b, "Payment received. Your UniGo travel {$b['ref']} is CONFIRMED: " . trip_line($b) . ". Pilot {$p['name']} (" . show_phone($p['phone']) . ") will pick you up. " . TIME_NOTE . " Happy journey!", 'Travel confirmed');
     notify_whatsapp((int) $b['id'], $p['phone'], 'pilot', "Payment received for {$b['ref']}. Trip confirmed: " . trip_line($b) . ". Customer {$c['name']} " . show_phone($c['phone']) . '.', $b['ref']);
     owner_email($b, 'Payment received — travel confirmed', 'Payment is complete. The trip is confirmed for the customer and the Pilot.');
 }
@@ -277,8 +394,10 @@ function notify_cancelled(array $b): void {
 
 /* Suggestions for the From / To boxes. Customers can still type any place. */
 const PLACES = ['Lalpet', 'Chidambaram', 'Kattumannarkoil', 'Sethiathope', 'Bhuvanagiri', 'Srimushnam', 'Vriddhachalam',
-    'Neyveli', 'Cuddalore', 'Kumaratchi', 'Chennai', 'Puducherry', 'Tiruchirappalli', 'Kumbakonam', 'Mayiladuthurai',
-    'Thanjavur', 'Velankanni', 'Nagore', 'Madurai', 'Coimbatore', 'Bengaluru', 'Tirupati'];
+    'Neyveli', 'Cuddalore', 'Panruti', 'Kodipallam', 'Parangipettai', 'Vadalur', 'Kollidam', 'Sirkazhi', 'Karuvi', 'Poompuhar',
+    'Akkur', 'Mayiladuthurai', 'Thirukkadaiyur', 'Kuthalam', 'Poraiyar', 'Aduthurai', 'Karaikal', 'Kumbakonam', 'Nachiyarkovil',
+    'Swamimalai', 'Papanasam', 'Thiruvarur', 'Ayyampettai', 'Mannargudi', 'Thanjavur', 'Tiruchirappalli', 'Puducherry',
+    'Chennai', 'Kumaratchi', 'Velankanni', 'Nagore', 'Madurai', 'Coimbatore', 'Bengaluru', 'Tirupati'];
 const PACKAGES = [
     'Chidambaram Temple Circuit', 'Pichavaram Mangroves', 'Pondicherry Getaway',
     'Navagraha Temples', 'Velankanni & Nagore', 'Kodaikanal / Ooty Hills',

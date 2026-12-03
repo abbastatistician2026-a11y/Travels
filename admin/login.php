@@ -16,9 +16,9 @@ if (is_post()) {
     }
 }
 ?><!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
-<title>Owner login — UniGo</title><link rel="icon" href="<?= e(url('favicon.svg')) ?>"><link rel="stylesheet" href="<?= e(asset('css/style.css')) ?>"></head>
+<title>Owner login — UniGo</title><link rel="icon" href="<?= e(asset('img/favicon.png')) ?>"><link rel="stylesheet" href="<?= e(asset('css/style.css')) ?>"></head>
 <body class="auth-main" style="min-height:100vh"><div class="auth-box">
-  <img src="<?= e(asset('img/logo.svg')) ?>" alt="UniGo" style="height:44px;margin-bottom:18px">
+  <img src="<?= e(asset('img/unigo-logo.png')) ?>" alt="UniGo" style="height:56px;margin-bottom:18px">
   <h2>Owner login</h2><p class="sub">UniGo main head / admin</p>
   <?php if ($err): ?><div class="alert alert-err"><?= e($err) ?></div><?php endif; ?>
   <form method="post"><?= csrf_field() ?>

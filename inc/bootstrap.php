@@ -66,7 +66,7 @@ if (PHP_SAPI !== 'cli') {
     header('X-Content-Type-Options: nosniff');
     header('X-Frame-Options: SAMEORIGIN');
     header('Referrer-Policy: strict-origin-when-cross-origin');
-    header('Permissions-Policy: geolocation=(), camera=(), microphone=()');
+    header('Permissions-Policy: geolocation=(self), camera=(), microphone=()');   // location: map "My location" + Pilot live sharing
     if (!is_local()) header('Strict-Transport-Security: max-age=31536000');
 
     $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
@@ -86,4 +86,7 @@ require __DIR__ . '/otp.php';
 require __DIR__ . '/bookings.php';
 require __DIR__ . '/payment.php';
 require __DIR__ . '/site.php';
+require __DIR__ . '/migrate.php';
 require __DIR__ . '/layout.php';
+
+if (PHP_SAPI !== 'cli' || getenv('UNIGO_MIGRATE')) maybe_migrate();

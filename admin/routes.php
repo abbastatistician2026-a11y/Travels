@@ -1,148 +1,153 @@
 <?php
 require dirname(__DIR__) . '/inc/bootstrap.php';
 require_role('admin');
-$defPct = (float) cfg('default_commission', 10);
 
 if (is_post()) {
     csrf_check();
     $a = post('action');
-    $data = function () use ($defPct) {
-        $pilot = post('pilot_fare') === '' ? null : max(0, (int) post('pilot_fare'));
-        $pct = post('commission_pct') === '' ? $defPct : max(0, min(500, (float) post('commission_pct')));
-        $fare = post('fare_per_seat') !== '' ? max(0, (int) post('fare_per_seat')) : ($pilot !== null ? price_with_commission($pilot, $pct) : 0);
+    $int = fn($k) => post($k) === '' ? null : max(0, (int) post($k));
+    $data = function () use ($int) {
+        $pilot = $int('pilot_fare'); $comm = $int('commission_amt');
+        $full = $pilot !== null ? $pilot + (int) $comm : (int) $int('fare_per_seat');
         return [
             'from_place' => mb_substr(post('from_place'), 0, 80), 'to_place' => mb_substr(post('to_place'), 0, 80),
-            'pilot_fare' => $pilot, 'commission_pct' => $pct, 'fare_per_seat' => $fare,
-            'full_cab_fare' => post('full_cab_fare') === '' ? null : max(0, (int) post('full_cab_fare')),
+            'distance_km' => $int('distance_km'), 'pilot_fare' => $pilot, 'commission_amt' => $comm, 'commission_pct' => null,
+            'fare_per_seat' => $full, 'full_cab_fare' => $int('full_cab_fare'),
             'duration' => mb_substr(post('duration'), 0, 30), 'featured' => post('featured') ? 1 : 0, 'active' => post('active') ? 1 : 0,
         ];
     };
+    if ($a === 'promo') {
+        setting_set('promo_no_commission', post('promo_no_commission') ? '1' : '0');
+        setting_set('price_end9', post('price_end9') ? '1' : '0');
+        flash('Pricing options saved.');
+    }
+    if ($a === 'standard') { [$ad, $up] = load_standard_fares(); flash("Standard airport fares loaded: $ad added, $up updated."); }
     if ($a === 'save' && ($rid = (int) post('id'))) { update('routes', $rid, $data()); flash('Route saved.'); }
     if ($a === 'add') {
         $d = $data();
-        if (mb_strlen($d['from_place']) < 2 || mb_strlen($d['to_place']) < 2 || $d['fare_per_seat'] <= 0) flash('Enter From, To and a fare.', 'err');
+        if (mb_strlen($d['from_place']) < 2 || mb_strlen($d['to_place']) < 2 || $d['fare_per_seat'] <= 0) flash('Enter From, To and a Pilot fare.', 'err');
         else { insert('routes', $d); flash('Route added.'); }
     }
     if ($a === 'delete') { q('DELETE FROM routes WHERE id = ?', [(int) post('id')]); flash('Route deleted.'); }
-    if ($a === 'bulk_pct') {
-        $pct = max(0, min(500, (float) post('pct')));
-        foreach (rows('SELECT * FROM routes WHERE pilot_fare IS NOT NULL') as $r) {
-            update('routes', (int) $r['id'], ['commission_pct' => $pct, 'fare_per_seat' => price_with_commission((int) $r['pilot_fare'], $pct)]);
-        }
-        flash("All routes repriced at $pct% commission.");
-    }
     redirect(url('admin/routes.php'));
 }
-$routes = rows('SELECT * FROM routes ORDER BY active DESC, to_place, from_place');
+$routes = rows('SELECT * FROM routes ORDER BY active DESC, to_place, distance_km, from_place');
 admin_head('Routes & fares');
 ?>
 <h1>Routes & fares</h1>
-<p class="small" style="margin-bottom:16px"><b>Pilot fare</b> = what the Pilot gets (e.g. ₹3,000 per person for an airport drop/pickup). <b>Customer fare</b> = Pilot fare + your commission, rounded up to ₹10. Customers see the customer fare. Routes work in both directions. Any trip without a route here becomes “request a price / offer my price”.</p>
+<p class="small" style="margin-bottom:12px"><b>Pilot fare</b> = base fare the Pilot gets per seat. <b>Commission</b> = UniGo's ₹ per seat. <b>Regular fare</b> = both together.
+  Customers never see this list — they see the fare only for the trip they choose, and the home page shows “from ~₹/km”. Routes work in both directions; spellings like <i>Pondy</i>/<i>Trichy</i> are understood.</p>
 
-<div class="admin-grid" style="grid-template-columns:1fr 360px">
+<form method="post" class="panel" style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">
+  <?= csrf_field() ?><input type="hidden" name="action" value="promo">
+  <label class="check" style="margin:0"><input type="checkbox" name="promo_no_commission" value="1" <?= promo_on() ? 'checked' : '' ?>><span><b>Launch promotion:</b> waive commission — customer pays the Pilot fare; the regular fare is shown crossed out</span></label>
+  <label class="check" style="margin:0"><input type="checkbox" name="price_end9" value="1" <?= end9_on() ? 'checked' : '' ?>><span><b>Prices end in 9</b> (₹3,000 → ₹2,999)</span></label>
+  <button class="btn btn-navy btn-sm">Save</button>
+</form>
+
+<div class="admin-grid" style="grid-template-columns:1fr 340px">
   <div>
-    <?php foreach ($routes as $r): ?>
-      <form method="post" id="r<?= (int) $r['id'] ?>"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $r['id'] ?>"></form>
-    <?php endforeach; ?>
+    <?php foreach ($routes as $r): ?><form method="post" id="r<?= (int) $r['id'] ?>"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $r['id'] ?>"></form><?php endforeach; ?>
     <form method="post" id="rnew"><?= csrf_field() ?><input type="hidden" name="action" value="add"></form>
     <div class="tbl-wrap"><table class="tbl" id="routesTbl">
-      <tr><th>From</th><th>To</th><th>Pilot fare</th><th>Comm. %</th><th>Customer fare</th><th>Profit / seat</th><th>Full cab</th><th>Time</th><th>Home</th><th>On</th><th></th></tr>
-      <?php foreach ($routes as $r): ?>
+      <tr><th>From</th><th>To</th><th>Km</th><th>Pilot fare</th><th>Comm. ₹</th><th>Regular</th><th>Customer pays now</th><th>₹/km</th><th>Full cab</th><th>Time</th><th>Home</th><th>On</th><th></th></tr>
+      <?php foreach ($routes as $r): $f = 'r' . (int) $r['id']; $p = route_price($r, 'shared'); ?>
         <tr class="route-row">
-          <td><input form="r<?= (int) $r['id'] ?>" name="from_place" value="<?= e($r['from_place']) ?>"></td>
-          <td><input form="r<?= (int) $r['id'] ?>" name="to_place" value="<?= e($r['to_place']) ?>"></td>
-          <td><input form="r<?= (int) $r['id'] ?>" name="pilot_fare" type="number" min="0" value="<?= e($r['pilot_fare'] ?? '') ?>" class="rf-pilot" style="width:90px"></td>
-          <td><input form="r<?= (int) $r['id'] ?>" name="commission_pct" type="number" min="0" step="0.5" value="<?= e($r['commission_pct'] !== null ? (float) $r['commission_pct'] : $defPct) ?>" class="rf-pct" style="width:70px"></td>
-          <td><input form="r<?= (int) $r['id'] ?>" name="fare_per_seat" type="number" min="0" value="<?= (int) $r['fare_per_seat'] ?>" class="rf-fare" style="width:90px"></td>
-          <td class="rf-profit"><?= $r['pilot_fare'] !== null ? money($r['fare_per_seat'] - $r['pilot_fare']) : '—' ?></td>
-          <td><input form="r<?= (int) $r['id'] ?>" name="full_cab_fare" type="number" min="0" value="<?= e($r['full_cab_fare'] ?? '') ?>" placeholder="auto" style="width:80px"></td>
-          <td><input form="r<?= (int) $r['id'] ?>" name="duration" value="<?= e($r['duration']) ?>" style="width:90px"></td>
-          <td><input form="r<?= (int) $r['id'] ?>" type="checkbox" name="featured" value="1" <?= $r['featured'] ? 'checked' : '' ?>></td>
-          <td><input form="r<?= (int) $r['id'] ?>" type="checkbox" name="active" value="1" <?= $r['active'] ? 'checked' : '' ?>></td>
+          <td><input form="<?= $f ?>" name="from_place" value="<?= e($r['from_place']) ?>"></td>
+          <td><input form="<?= $f ?>" name="to_place" value="<?= e($r['to_place']) ?>"></td>
+          <td><input form="<?= $f ?>" name="distance_km" type="number" min="0" value="<?= e($r['distance_km'] ?? '') ?>" class="rf-km" style="width:66px"></td>
+          <td><input form="<?= $f ?>" name="pilot_fare" type="number" min="0" value="<?= e($r['pilot_fare'] ?? '') ?>" class="rf-pilot" style="width:84px"></td>
+          <td><input form="<?= $f ?>" name="commission_amt" type="number" min="0" value="<?= e($r['commission_amt'] ?? ($r['pilot_fare'] !== null ? route_full_seat($r) - (int) $r['pilot_fare'] : '')) ?>" class="rf-comm" style="width:70px"></td>
+          <td class="rf-regular"><?= money(route_full_seat($r)) ?></td>
+          <td class="rf-pay"><strong><?= money($p['pay']) ?></strong></td>
+          <td class="rf-rate small"><?= $r['distance_km'] ? '₹' . number_format($p['pay'] / $r['distance_km'], 2) : '—' ?></td>
+          <td><input form="<?= $f ?>" name="full_cab_fare" type="number" min="0" value="<?= e($r['full_cab_fare'] ?? '') ?>" placeholder="auto" style="width:76px"></td>
+          <td><input form="<?= $f ?>" name="duration" value="<?= e($r['duration']) ?>" style="width:84px"></td>
+          <td><input form="<?= $f ?>" type="checkbox" name="featured" value="1" <?= $r['featured'] ? 'checked' : '' ?>></td>
+          <td><input form="<?= $f ?>" type="checkbox" name="active" value="1" <?= $r['active'] ? 'checked' : '' ?>></td>
           <td style="white-space:nowrap">
-            <button form="r<?= (int) $r['id'] ?>" name="action" value="save" class="btn btn-navy btn-sm">Save</button>
-            <button form="r<?= (int) $r['id'] ?>" name="action" value="delete" class="btn btn-ghost btn-sm" onclick="return confirm('Delete this route?')">✕</button>
+            <button form="<?= $f ?>" name="action" value="save" class="btn btn-navy btn-sm">Save</button>
+            <button form="<?= $f ?>" name="action" value="delete" class="btn btn-ghost btn-sm" onclick="return confirm('Delete this route?')">✕</button>
           </td>
         </tr>
       <?php endforeach; ?>
       <tr class="route-row">
-        <td><input form="rnew" name="from_place" list="places" placeholder="From"></td>
-        <td><input form="rnew" name="to_place" list="places" placeholder="To"></td>
-        <td><input form="rnew" name="pilot_fare" type="number" min="0" class="rf-pilot" placeholder="3000" style="width:90px"></td>
-        <td><input form="rnew" name="commission_pct" type="number" step="0.5" value="<?= e($defPct) ?>" class="rf-pct" style="width:70px"></td>
-        <td><input form="rnew" name="fare_per_seat" type="number" min="0" class="rf-fare" placeholder="auto" style="width:90px"></td>
-        <td class="rf-profit">—</td>
-        <td><input form="rnew" name="full_cab_fare" type="number" min="0" placeholder="auto" style="width:80px"></td>
-        <td><input form="rnew" name="duration" placeholder="~5 hrs" style="width:90px"></td>
+        <td><input form="rnew" name="from_place" list="places" placeholder="Town"></td>
+        <td><input form="rnew" name="to_place" list="places" value="<?= e(airport_place('MAA')) ?>"></td>
+        <td><input form="rnew" name="distance_km" type="number" min="0" class="rf-km" placeholder="240" style="width:66px"></td>
+        <td><input form="rnew" name="pilot_fare" type="number" min="0" class="rf-pilot" placeholder="3000" style="width:84px"></td>
+        <td><input form="rnew" name="commission_amt" type="number" min="0" class="rf-comm" placeholder="150" style="width:70px"></td>
+        <td class="rf-regular">—</td><td class="rf-pay">—</td><td class="rf-rate small">—</td>
+        <td><input form="rnew" name="full_cab_fare" type="number" min="0" placeholder="auto" style="width:76px"></td>
+        <td><input form="rnew" name="duration" placeholder="~5 hrs" style="width:84px"></td>
         <td><input form="rnew" type="checkbox" name="featured" value="1"></td>
         <td><input form="rnew" type="checkbox" name="active" value="1" checked></td>
         <td><button form="rnew" class="btn btn-gold btn-sm">+ Add</button></td>
       </tr>
     </table></div>
-    <p class="small" style="margin-top:8px">“Full cab” empty = customer fare × <?= (int) cfg('seats_per_cab', 4) ?> seats. “Home” = show on the home page. Airport names must match exactly, e.g. <code><?= e(airport_place('MAA')) ?></code>.</p>
-
-    <form method="post" class="panel" style="margin-top:16px;display:flex;gap:10px;align-items:end;flex-wrap:wrap" data-confirm="Reprice ALL routes that have a Pilot fare?">
-      <?= csrf_field() ?><input type="hidden" name="action" value="bulk_pct">
-      <div class="field" style="margin:0"><label>Set the same commission % on all routes</label><input name="pct" type="number" step="0.5" min="0" value="<?= e($defPct) ?>" style="max-width:120px"></div>
-      <button class="btn btn-ghost btn-sm">Apply to all</button>
+    <p class="small" style="margin-top:8px">“Full cab” empty = per-seat price × <?= (int) cfg('seats_per_cab', 4) ?> seats. “Home” is not used for prices any more (no public price list). Airport names: <code><?= e(airport_place('MAA')) ?></code>.</p>
+    <form method="post" class="panel" style="margin-top:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap" data-confirm="Add/update the 30 standard Chennai Airport fares? Routes for the same towns will be overwritten.">
+      <?= csrf_field() ?><input type="hidden" name="action" value="standard">
+      <span class="small"><b>Standard airport fares</b> — Pondy ₹2,500+150 … Lalpet ₹3,000+150 … Trichy ₹5,500+300 (30 towns ⇄ Chennai Airport).</span>
+      <button class="btn btn-ghost btn-sm">Load / reset standard fares</button>
     </form>
   </div>
 
   <aside class="panel calc" id="calc">
     <h3>🧮 Profit calculator</h3>
-    <p class="small">Try different commissions before fixing a rate.</p>
-    <div class="field"><label>Pilot fare per person (₹)</label><input id="cPilot" type="number" min="0" value="3000"></div>
+    <p class="small">Try a commission before fixing a rate.</p>
     <div class="row">
-      <div class="field"><label>Seats sold per trip</label><input id="cSeats" type="number" min="1" max="7" value="4"></div>
+      <div class="field"><label>Pilot fare / seat ₹</label><input id="cPilot" type="number" min="0" value="3000"></div>
+      <div class="field"><label>Distance km</label><input id="cKm" type="number" min="0" value="240"></div>
+    </div>
+    <div class="row">
+      <div class="field"><label>Seats per trip</label><input id="cSeats" type="number" min="1" max="7" value="4"></div>
       <div class="field"><label>Trips per month</label><input id="cTrips" type="number" min="0" value="20"></div>
     </div>
-    <div class="field"><label>Commission: <strong id="cPctLbl"><?= e($defPct) ?>%</strong></label>
-      <input id="cPct" type="range" min="0" max="50" step="1" value="<?= e($defPct) ?>" style="width:100%;accent-color:#D4A23A"></div>
+    <div class="field"><label>Commission ₹ per seat</label><input id="cComm" type="number" min="0" value="150"></div>
     <div class="calc-out">
-      <div><span>Customer pays / person</span><strong id="cFare">—</strong></div>
-      <div><span>Your profit / person</span><strong id="cProfit">—</strong></div>
-      <div><span>Profit / trip</span><strong id="cTrip">—</strong></div>
+      <div><span>Regular fare</span><strong id="cFare">—</strong></div>
+      <div><span>Customer pays now</span><strong id="cPay">—</strong></div>
+      <div><span>Your profit / trip</span><strong id="cTrip">—</strong></div>
       <div><span>Profit / month</span><strong id="cMonth">—</strong></div>
     </div>
-    <table class="tbl" style="margin-top:12px" id="cTable">
-      <tr><th>Comm.</th><th>Customer pays</th><th>Profit/person</th><th>Profit/trip</th></tr>
-    </table>
-    <p class="small" style="margin-top:8px">Want a target price instead? <label>Customer price ₹ <input id="cTarget" type="number" style="max-width:90px"></label> → <strong id="cTargetPct">—</strong> commission.</p>
+    <p class="small" style="margin-top:8px" id="cNote"></p>
+    <table class="tbl" style="margin-top:8px" id="cTable"><tr><th>Comm. ₹</th><th>Regular</th><th>₹/km</th><th>Profit/trip</th></tr></table>
   </aside>
 </div>
 <?= places_datalist() ?>
 <script>
 (() => {
-  const ceil10 = n => Math.ceil(Math.round(n * 100) / 100 / 10) * 10;
+  const PROMO = <?= promo_on() ? 'true' : 'false' ?>, END9 = <?= end9_on() ? 'true' : 'false' ?>;
+  const end9 = n => (!END9 || n < 10) ? n : (n % 10 === 9 ? n : n - (n % 10) - 1);
+  const pay = (pilot, comm) => end9(Math.min(PROMO ? pilot : pilot + comm, pilot + comm));
   const r = n => '₹' + Math.round(n).toLocaleString('en-IN');
   const g = id => document.getElementById(id);
   function calc() {
-    const pilot = +g('cPilot').value || 0, seats = +g('cSeats').value || 1, trips = +g('cTrips').value || 0, pct = +g('cPct').value;
-    g('cPctLbl').textContent = pct + '%';
-    const fare = ceil10(pilot * (1 + pct / 100)), profit = fare - pilot;
-    g('cFare').textContent = r(fare); g('cProfit').textContent = r(profit);
+    const pilot = +g('cPilot').value || 0, comm = +g('cComm').value || 0, km = +g('cKm').value || 0, seats = +g('cSeats').value || 1, trips = +g('cTrips').value || 0;
+    const p = pay(pilot, comm), profit = p - pilot;
+    g('cFare').textContent = r(pilot + comm); g('cPay').textContent = r(p);
     g('cTrip').textContent = r(profit * seats); g('cMonth').textContent = r(profit * seats * trips);
-    const t = g('cTable');
-    t.querySelectorAll('tr.gen').forEach(x => x.remove());
-    [5, 10, 15, 20, 25, 30].forEach(p => {
-      const f = ceil10(pilot * (1 + p / 100));
-      const tr = document.createElement('tr'); tr.className = 'gen' + (p === pct ? ' hl' : '');
-      tr.innerHTML = `<td>${p}%</td><td>${r(f)}</td><td>${r(f - pilot)}</td><td>${r((f - pilot) * seats)}</td>`;
+    g('cNote').textContent = PROMO ? 'Launch promotion is ON: commission is waived, so profit is about ₹0 (prices ending in 9 cost ₹1/seat). Untick the promotion to earn commission.' : '';
+    const t = g('cTable'); t.querySelectorAll('tr.gen').forEach(x => x.remove());
+    [100, 150, 200, 250, 300, 400].forEach(c => {
+      const tr = document.createElement('tr'); tr.className = 'gen' + (c === comm ? ' hl' : '');
+      tr.innerHTML = `<td>₹${c}</td><td>${r(pilot + c)}</td><td>${km ? '₹' + ((pilot + c) / km).toFixed(2) : '—'}</td><td>${r(c * seats)}</td>`;
       t.appendChild(tr);
     });
-    const target = +g('cTarget').value;
-    g('cTargetPct').textContent = target && pilot ? ((target - pilot) / pilot * 100).toFixed(1) + '%' + ' (profit ' + r(target - pilot) + '/person)' : '—';
   }
-  ['cPilot', 'cSeats', 'cTrips', 'cPct', 'cTarget'].forEach(id => g(id).addEventListener('input', calc));
+  ['cPilot', 'cComm', 'cKm', 'cSeats', 'cTrips'].forEach(id => g(id).addEventListener('input', calc));
   calc();
-
-  // Live re-pricing inside the routes table.
   document.querySelectorAll('.route-row').forEach(row => {
-    const pilot = row.querySelector('.rf-pilot'), pct = row.querySelector('.rf-pct'), fare = row.querySelector('.rf-fare'), out = row.querySelector('.rf-profit');
-    const fromPct = () => { if (pilot.value) { fare.value = ceil10(+pilot.value * (1 + (+pct.value || 0) / 100)); show(); } };
-    const show = () => { out.textContent = pilot.value && fare.value ? r(+fare.value - +pilot.value) : '—'; };
-    const fromFare = () => { if (pilot.value && +pilot.value > 0) pct.value = ((+fare.value - +pilot.value) / +pilot.value * 100).toFixed(1); show(); };
-    pilot.addEventListener('input', fromPct); pct.addEventListener('input', fromPct); fare.addEventListener('input', fromFare);
+    const pilot = row.querySelector('.rf-pilot'), comm = row.querySelector('.rf-comm'), km = row.querySelector('.rf-km');
+    const upd = () => {
+      if (!pilot.value) return;
+      const p = pay(+pilot.value, +comm.value || 0);
+      row.querySelector('.rf-regular').textContent = r(+pilot.value + (+comm.value || 0));
+      row.querySelector('.rf-pay').innerHTML = '<strong>' + r(p) + '</strong>';
+      row.querySelector('.rf-rate').textContent = +km.value ? '₹' + (p / +km.value).toFixed(2) : '—';
+    };
+    [pilot, comm, km].forEach(i => i.addEventListener('input', upd));
   });
 })();
 </script>

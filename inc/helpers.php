@@ -110,9 +110,11 @@ function upsert_customer(string $phone, string $name = '', string $email = ''): 
         $id = insert('customers', ['phone' => $phone, 'name' => $name, 'email' => $email, 'created_at' => now()]);
         return row('SELECT * FROM customers WHERE id = ?', [$id]);
     }
+    // Only fill in missing details: a booking made with someone's number must never
+    // change the name/email on their account (the email is used for login codes).
     $upd = [];
-    if ($name !== '' && $name !== $c['name']) $upd['name'] = $name;
-    if ($email !== '' && $email !== $c['email']) $upd['email'] = $email;
+    if ($name !== '' && $c['name'] === '') $upd['name'] = $name;
+    if ($email !== '' && $c['email'] === '') $upd['email'] = $email;
     if ($upd) { update('customers', (int) $c['id'], $upd); $c = array_merge($c, $upd); }
     return $c;
 }

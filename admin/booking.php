@@ -18,7 +18,7 @@ if (is_post()) {
         if ($fare !== null) $upd['fare_per_seat'] = $fare;
         update('bookings', $id, $upd);
         $b = booking_recalc($id);
-        if ($b['total_amount'] === null) { flash('Enter the customer fare before confirming.', 'err'); redirect($self); }
+        // Fare is optional here: you can confirm now and set the fare later (Edit details).
         $b = booking_set_status($b, 'confirmed', [], 'Confirmed by phone. ' . post('note'), 'owner');
         notify_confirmed($b);
         flash('Booking confirmed. Customer notified.');
@@ -29,7 +29,7 @@ if (is_post()) {
         if ($qt) {
             $upd = ['pilot_fare' => (int) $qt['fare_per_seat']];
             if ($b['fare_mode'] !== 'offer' || $b['fare_per_seat'] === null) {
-                $upd['fare_per_seat'] = price_with_commission((int) $qt['fare_per_seat'], (float) post('pct', (string) cfg('default_commission', 10)));
+                $upd['fare_per_seat'] = customer_price_for((int) $qt['fare_per_seat'], (float) post('pct', (string) cfg('default_commission', 10)));
             }
             update('bookings', $id, $upd);
             $b = booking_recalc($id);
@@ -44,11 +44,10 @@ if (is_post()) {
         if (post('fare') !== '') { update('bookings', $id, ['fare_per_seat' => (int) post('fare')]); }
         $b = booking_recalc($id);
         if (!$pl) flash('Choose an approved Pilot.', 'err');
-        elseif ($b['total_amount'] === null) flash('Set the customer fare first.', 'err');
         else {
             $b = booking_set_status($b, 'matched', ['pilot_id' => $pl['id']], 'Matched with Pilot ' . $pl['name'], 'owner');
             notify_matched($b);
-            flash('Pilot assigned. Pilot, customer (with payment link) and you have been notified.');
+            flash('Pilot assigned. Pilot, customer and you have been notified.' . ($b['total_amount'] === null ? ' No fare yet — set it in “Edit details” and the customer can then pay.' : ''));
         }
     }
 
@@ -82,19 +81,36 @@ if (is_post()) {
         flash('Refund marked as done. Customer notified.');
     }
 
+    if ($a === 'offer' && !in_array($b['status'], ['paid', 'completed', 'cancelled'], true)) {
+        $sub = (int) subtotal($b) - (int) $b['discount'];
+        $val = max(0, (int) post('offer_value'));
+        $amt = post('offer_kind') === 'percent' ? intdiv($sub * min(100, $val), 100) : $val;
+        if ($b['total_amount'] === null && post('offer_kind') === 'percent') { flash('Set the fare first, or give a ₹ amount.', 'err'); redirect($self); }
+        update('bookings', $id, ['offer_discount' => min($amt, max(0, $sub)), 'offer_note' => mb_substr(post('offer_note'), 0, 150)]);
+        $b = booking_recalc($id);
+        booking_log($id, $b['status'], $amt ? 'Offer applied: −₹' . $b['offer_discount'] . ' ' . post('offer_note') : 'Offer removed', 'owner');
+        if ($amt) notify_customer($b, "Good news! We applied a special offer of " . money($b['offer_discount']) . " to your UniGo booking {$b['ref']}"
+            . (post('offer_note') !== '' ? ' (' . post('offer_note') . ')' : '') . '. ' . ($b['total_amount'] !== null ? 'New total: ' . money($b['total_amount']) . '. ' : '') . booking_link($b), 'Offer applied');
+        flash($amt ? 'Offer applied and the customer was told.' : 'Offer removed.');
+    }
+
     if ($a === 'edit') {
         $upd = [];
         if (valid_date(post('travel_date'))) $upd['travel_date'] = post('travel_date');
         if (valid_time(post('travel_time'))) $upd['travel_time'] = post('travel_time');
         if (post('pickup_address') !== '') $upd['pickup_address'] = mb_substr(post('pickup_address'), 0, 255);
+        $upd['drop_address'] = mb_substr(post('drop_address'), 0, 255);
         $upd['seats'] = max(1, min(7, (int) post('seats')));
         $upd['fare_per_seat'] = $intOrNull('fare');
         $upd['pilot_fare'] = $intOrNull('pilot_fare');
         $upd['extra_per_seat'] = max(0, (int) post('extra'));
         if (in_array($b['status'], ['paid', 'payment_review', 'completed'], true)) unset($upd['fare_per_seat'], $upd['extra_per_seat'], $upd['seats']);
         update('bookings', $id, $upd);
-        booking_recalc($id);
+        $nb = booking_recalc($id);
         booking_log($id, $b['status'], 'Details edited', 'owner');
+        if ($b['status'] === 'matched' && $b['total_amount'] === null && $nb['total_amount'] !== null) {
+            notify_customer($nb, "Your fare for UniGo booking {$nb['ref']} is " . money($nb['total_amount']) . '. Please pay to confirm your travel: ' . booking_link($nb), 'Fare ready — please pay');
+        }
         flash('Booking updated.');
     }
     redirect($self);
@@ -120,7 +136,8 @@ admin_head('Booking ' . $b['ref']);
   <div>
     <div class="panel">
       <h3>Customer</h3>
-      <p><strong><?= e($c['name']) ?></strong> · <?= e(show_phone($c['phone'])) ?><?= $c['email'] ? ' · ' . e($c['email']) : '' ?></p>
+      <p><strong><?= e($c['name']) ?></strong> · <?= e(show_phone($c['phone'])) ?><?= $c['email'] ? ' · ' . e($c['email']) : '' ?>
+        <?= $c['offers_optin'] ? ' <span class="badge green" title="Customer opted in to offers">🎁 wants offers</span>' : '' ?></p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
         <a class="btn btn-navy btn-sm" href="tel:+<?= e($c['phone']) ?>">📞 Call customer</a>
         <a class="btn wa-btn btn-sm" target="_blank" rel="noopener" href="<?= e(wa_link($c['phone'], "Hi {$c['name']}, this is UniGo about your booking {$b['ref']}.")) ?>">WhatsApp</a>
@@ -149,7 +166,7 @@ admin_head('Booking ' . $b['ref']);
     <?php if ($p): ?>
     <div class="panel">
       <h3>Pilot</h3>
-      <p><strong><?= e($p['name']) ?></strong> · <?= e(show_phone($p['phone'])) ?> · <?= e($p['vehicle_type'] . ' ' . $p['vehicle_no']) ?></p>
+      <p><strong><?= e($p['name'] ?: 'Pilot #' . $p['id']) ?></strong><?= e(implode('', array_map(fn($x) => ' · ' . $x, array_filter([show_phone($p['phone']), trim($p['vehicle_type'] . ' ' . $p['vehicle_model'] . ' ' . $p['vehicle_no'])])))) ?></p>
       <div style="display:flex;gap:8px;margin-top:10px">
         <a class="btn btn-navy btn-sm" href="tel:+<?= e($p['phone']) ?>">📞 Call Pilot</a>
         <a class="btn wa-btn btn-sm" target="_blank" rel="noopener" href="<?= e(wa_link($p['phone'])) ?>">WhatsApp</a>
@@ -175,6 +192,21 @@ admin_head('Booking ' . $b['ref']);
       </table></div>
       <?php if ($b['fare_mode'] === 'offer'): ?><p class="small" style="margin-top:8px">Customer offered <?= money($b['fare_per_seat']) ?> <?= e(unit_label($b)) ?> — accepting keeps the customer's price; your profit is the difference.</p><?php endif; ?>
     </div>
+    <?php endif; ?>
+
+    <?php
+    $pts = array_values(array_filter([
+        $b['pickup_lat'] ? ['lat' => (float) $b['pickup_lat'], 'lng' => (float) $b['pickup_lng'], 'kind' => 'pickup', 'label' => 'Pickup'] : null,
+        $b['drop_lat'] ? ['lat' => (float) $b['drop_lat'], 'lng' => (float) $b['drop_lng'], 'kind' => 'drop', 'label' => 'Drop'] : null,
+        $p && $p['last_lat'] && strtotime((string) $p['last_loc_at']) > time() - 3600 ? ['lat' => (float) $p['last_lat'], 'lng' => (float) $p['last_lng'], 'kind' => 'pilot', 'label' => 'Pilot (' . date('g:i A', strtotime($p['last_loc_at'])) . ')'] : null,
+    ]));
+    if ($pts): ?>
+    <div class="panel"><h3>Map</h3>
+      <div class="mini-map" data-map-points="<?= e(json_encode($pts)) ?>"></div>
+      <p class="small" style="margin-top:6px">
+        <?php if ($l = gmaps_link($b['pickup_lat'], $b['pickup_lng'])): ?><a href="<?= e($l) ?>" target="_blank" rel="noopener">Pickup in Google Maps</a><?php endif; ?>
+        <?php if ($l = gmaps_link($b['drop_lat'], $b['drop_lng'])): ?> · <a href="<?= e($l) ?>" target="_blank" rel="noopener">Drop in Google Maps</a><?php endif; ?>
+      </p></div>
     <?php endif; ?>
 
     <div class="panel">
@@ -260,6 +292,18 @@ admin_head('Booking ' . $b['ref']);
       </form>
     <?php endif; ?>
 
+    <?php if (!in_array($b['status'], ['paid', 'completed', 'cancelled'], true)): ?>
+      <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="offer">
+        <h4>🎁 Apply an offer<?= $c['offers_optin'] ? ' <span class="badge green">customer wants offers</span>' : '' ?></h4>
+        <div class="row">
+          <div class="field"><label>Discount</label><input name="offer_value" type="number" min="0" value="<?= (int) $b['offer_discount'] ?: '' ?>" placeholder="100"></div>
+          <div class="field"><label>Type</label><select name="offer_kind"><option value="flat">₹ off</option><option value="percent">% off</option></select></div>
+        </div>
+        <div class="field"><label>Note shown to customer (optional)</label><input name="offer_note" value="<?= e($b['offer_note']) ?>" placeholder="e.g. Festival offer"></div>
+        <button class="btn btn-ghost btn-sm">Apply offer (0 = remove)</button>
+      </form>
+    <?php endif; ?>
+
     <?php if ($b['status'] !== 'completed' && $b['status'] !== 'cancelled'): ?>
       <details class="panel" style="margin:0">
         <summary class="link">Edit details</summary>
@@ -267,6 +311,7 @@ admin_head('Booking ' . $b['ref']);
           <div class="row"><div class="field"><label>Date</label><input type="date" name="travel_date" value="<?= e($b['travel_date']) ?>"></div>
             <div class="field"><label>Time</label><input type="time" name="travel_time" value="<?= e($b['travel_time']) ?>"></div></div>
           <div class="field"><label>Pickup address</label><input name="pickup_address" value="<?= e($b['pickup_address']) ?>"></div>
+          <div class="field"><label>Drop address</label><input name="drop_address" value="<?= e($b['drop_address']) ?>"></div>
           <div class="row"><div class="field"><label>Seats</label><input type="number" name="seats" min="1" max="7" value="<?= (int) $b['seats'] ?>"></div>
             <div class="field"><label>Customer extra</label><input type="number" name="extra" min="0" value="<?= (int) $b['extra_per_seat'] ?>"></div></div>
           <div class="row"><div class="field"><label>Customer fare</label><input type="number" name="fare" min="0" value="<?= e($b['fare_per_seat'] ?? '') ?>"></div>
@@ -285,4 +330,4 @@ admin_head('Booking ' . $b['ref']);
     <?php endif; ?>
   </div>
 </div>
-<?php admin_foot();
+<?php map_assets(); admin_foot();

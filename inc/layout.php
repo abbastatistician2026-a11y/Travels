@@ -19,7 +19,11 @@ function page_head(string $title, array $o = []): void {
   <meta name="theme-color" content="#14213D">
   <meta name="csrf" content="<?= e(csrf_token()) ?>">
   <?php if (!empty($o['noindex'])): ?><meta name="robots" content="noindex"><?php endif; ?>
-  <link rel="icon" href="<?= e(url('favicon.svg')) ?>" type="image/svg+xml">
+  <link rel="icon" href="<?= e(asset('img/favicon.png')) ?>" type="image/png">
+  <link rel="apple-touch-icon" href="<?= e(asset('img/apple-touch-icon.png')) ?>">
+  <meta name="base" content="<?= e(url('')) ?>">
+  <meta property="og:image" content="<?= e(url('assets/img/unigo-poster.webp')) ?>">
+  <meta property="og:title" content="UniGo — <?= e($title) ?>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -31,7 +35,7 @@ function page_head(string $title, array $o = []): void {
 <?php endif; ?>
 <header class="header">
   <div class="container">
-    <a href="<?= e(url('')) ?>" class="brand"><img src="<?= e(asset('img/logo.svg')) ?>" alt="UniGo by Unicorn Travel & Tourism"></a>
+    <a href="<?= e(url('')) ?>" class="brand"><img src="<?= e(asset('img/unigo-logo.png')) ?>" alt="UniGo — by Unicorn Travel & Tourism"></a>
     <nav class="nav">
       <a href="<?= e(url('#routes')) ?>" data-i18n="nav.routes">Routes</a>
       <a href="<?= e(url('#services')) ?>" data-i18n="nav.services">Services</a>
@@ -80,7 +84,7 @@ function page_foot(): void {
   <div class="container">
     <div class="grid">
       <div>
-        <div class="brand-light"><img src="<?= e(asset('img/logo-mark.svg')) ?>" alt=""><span>Uni<span class="gold">Go</span></span></div>
+        <div class="footer-logo"><img src="<?= e(asset('img/unigo-logo-tagline.png')) ?>" alt="UniGo — இது நம்ம ஊரு டாக்ஸி"></div>
         <p <?= eattr('footer_tag', 'ft.tag') ?>><?= etext('footer_tag', 'Share the ride. Arrive in comfort. The shared-taxi service of Unicorn Travel & Tourism.') ?></p>
       </div>
       <div>
@@ -140,18 +144,20 @@ function admin_head(string $title): void {
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex"><meta name="csrf" content="<?= e(csrf_token()) ?>">
   <title><?= e($title) ?> — UniGo Admin</title>
-  <link rel="icon" href="<?= e(url('favicon.svg')) ?>" type="image/svg+xml">
+  <link rel="icon" href="<?= e(asset('img/favicon.png')) ?>" type="image/png">
+  <meta name="base" content="<?= e(url('')) ?>">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="<?= e(asset('css/style.css')) ?>">
 </head><body class="admin">
 <header class="admin-top">
   <div class="container">
-    <a href="<?= e(url('admin/')) ?>" class="brand-light"><img src="<?= e(asset('img/logo-mark.svg')) ?>" alt=""><span>Uni<span class="gold">Go</span> <small>Owner</small></span></a>
+    <a href="<?= e(url('admin/')) ?>" class="brand-light"><img src="<?= e(asset('img/unigo-mark.png')) ?>" alt=""><span>Uni<span class="gold">Go</span> <small>Owner</small></span></a>
     <nav class="admin-nav">
       <?= $link('index.php', 'Bookings', $newB) ?>
       <?= $link('outbox.php', 'Messages', $pending) ?>
       <?= $link('rides.php', 'Pilot rides', $newR) ?>
       <?= $link('pilots.php', 'Pilots', $newP) ?>
+      <?= $link('customers.php', 'Customers') ?>
       <?= $link('routes.php', 'Routes & fares') ?>
       <?= $link('coupons.php', 'Coupons') ?>
       <?= $link('feedback.php', 'Feedback') ?>
@@ -166,4 +172,40 @@ function admin_head(string $title): void {
 }
 function admin_foot(): void {
     echo '</main><script src="' . e(asset('js/app.js')) . '"></script></body></html>';
+}
+
+/* ---------------- Maps (Leaflet + OpenStreetMap, free) ---------------- */
+function map_assets(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    echo '<link rel="stylesheet" href="' . e(asset('vendor/leaflet/leaflet.css')) . '">'
+        . '<script src="' . e(asset('vendor/leaflet/leaflet.js')) . '"></script>'
+        . '<script src="' . e(asset('js/map.js')) . '" defer></script>';
+}
+/** Pop-up map used by the "📍 Map" buttons to choose a pickup / drop point. */
+function map_modal(): void {
+    ?>
+<div id="mapModal" class="map-modal hidden" data-not-found="Place not found — tap the map instead." data-no-gps="Could not get your location. Allow location access or tap the map." data-tap-first="Tap the map to drop the pin first.">
+  <div class="map-box">
+    <div class="map-head"><strong data-i18n="mp.title">Choose the location</strong><button type="button" class="link" data-map-close aria-label="Close">✕</button></div>
+    <div class="inline-btn map-tools">
+      <input id="mapSearch" placeholder="Search a place, street or landmark" data-i18n-ph="mp.search">
+      <button type="button" class="btn btn-ghost btn-sm" id="mapSearchBtn" data-i18n="mp.find">Find</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="mapGps" data-i18n="mp.gps">📡 My location</button>
+    </div>
+    <div id="mapCanvas" class="map-canvas"></div>
+    <p class="small" id="mapStatus"></p>
+    <p class="small" data-i18n="mp.help">Tap the map or drag the pin to the exact gate / landmark.</p>
+    <div class="map-actions"><button type="button" class="btn btn-ghost" data-map-close data-i18n="mp.cancel">Cancel</button><button type="button" class="btn btn-gold" id="mapOk" data-i18n="mp.ok">Use this location</button></div>
+  </div>
+</div>
+<?php
+    map_assets();
+}
+/** "Open in Google Maps" link (free, no API key) for a point or directions. */
+function gmaps_link($lat, $lng, bool $directions = false): string {
+    if ($lat === null || $lng === null || $lat === '' || $lng === '') return '';
+    return $directions ? 'https://www.google.com/maps/dir/?api=1&destination=' . $lat . ',' . $lng
+                       : 'https://www.google.com/maps/search/?api=1&query=' . $lat . ',' . $lng;
 }

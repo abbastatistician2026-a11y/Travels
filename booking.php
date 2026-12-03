@@ -40,7 +40,7 @@ if (is_post()) {
         redirect($self);
     }
 
-    if ($action === 'upi' && $b['status'] === 'matched' && cfg('upi.enabled')) {
+    if ($action === 'upi' && $b['status'] === 'matched' && $b['total_amount'] !== null && cfg('upi.enabled')) {
         $utr = preg_replace('/\D/', '', post('utr'));
         if (strlen($utr) !== 12) { flash('Enter the 12-digit UPI transaction ID (UTR).', 'err', 'bv.utrErr'); redirect($self . '#pay'); }
         if (val('SELECT 1 FROM bookings WHERE payment_ref = ? AND id <> ?', [$utr, $b['id']])) { flash('This transaction ID was already used.', 'err'); redirect($self . '#pay'); }
@@ -50,7 +50,7 @@ if (is_post()) {
         redirect($self);
     }
 
-    if ($action === 'rzp_order' && $b['status'] === 'matched' && rzp_enabled()) {
+    if ($action === 'rzp_order' && $b['status'] === 'matched' && (int) $b['total_amount'] > 0 && rzp_enabled()) {
         $order = rzp_create_order($b);
         if (!$order) json_out(['ok' => false, 'msg' => 'Payment could not be started. Please try UPI or contact us.'], 502);
         json_out(['ok' => true, 'key' => cfg('razorpay.key_id'), 'order_id' => $order, 'amount' => (int) $b['total_amount'] * 100,
@@ -147,7 +147,10 @@ page_head('Booking ' . $b['ref'], ['noindex' => true]);
     </div>
   <?php endif; ?>
 
-  <?php if ($b['status'] === 'matched'): ?>
+  <?php if ($b['status'] === 'matched' && $b['total_amount'] === null): ?>
+    <p class="alert alert-info" data-i18n="bv.fareSoon">Your Pilot is assigned. We will send your fare shortly — then you can pay here.</p>
+  <?php endif; ?>
+  <?php if ($b['status'] === 'matched' && $b['total_amount'] !== null): ?>
     <div id="pay" class="pay-box">
       <div class="pay-amount"><span data-i18n="bv.toPay">Amount to pay</span><strong><?= money($b['total_amount']) ?></strong></div>
       <?php if (rzp_enabled()): ?>
@@ -178,7 +181,8 @@ page_head('Booking ' . $b['ref'], ['noindex' => true]);
       <dt data-i18n="bv.type">Type</dt><dd data-i18n="bk.<?= e($b['trip_type']) ?>"><?= e(TRIP_TYPES[$b['trip_type']]) ?></dd>
       <dt data-i18n="bk.from">From</dt><dd><?= e($b['from_place']) ?></dd>
       <dt data-i18n="bk.to">To</dt><dd><?= e($b['to_place']) ?></dd>
-      <dt data-i18n="bv.pickup">Pickup</dt><dd><?= e(date('D, d M Y', strtotime($b['travel_date']))) ?> · <?= e(date('g:i A', strtotime($b['travel_time']))) ?><br><span class="small"><?= e($b['pickup_address']) ?></span></dd>
+      <dt data-i18n="bv.pickup">Pickup</dt><dd><?= e(date('D, d M Y', strtotime($b['travel_date']))) ?> · ~<?= e(date('g:i A', strtotime($b['travel_time']))) ?> <span class="small" data-i18n="bv.approx">(approx. ±1 hour)</span><br><span class="small"><?= e($b['pickup_address']) ?></span></dd>
+      <?php if ($b['drop_address']): ?><dt data-i18n="bv.drop">Drop</dt><dd class="small"><?= e($b['drop_address']) ?></dd><?php endif; ?>
       <?php if ($b['trip_type'] === 'airport'): ?><dt data-i18n="bv.flight">Flight</dt><dd><?= e(flight_line($b)) ?></dd><?php endif; ?>
       <dt><?= $b['trip_type'] === 'full' ? '<span data-i18n="bf.passengers">Passengers</span>' : '<span data-i18n="bk.seats">Seats</span>' ?></dt>
       <dd><?= (int) $b['seats'] ?>
@@ -191,9 +195,11 @@ page_head('Booking ' . $b['ref'], ['noindex' => true]);
     <h3 style="margin-top:18px" data-i18n="bf.s2">Fare</h3>
     <dl class="kv">
       <?php if ($b['fare_per_seat'] !== null): ?>
-        <dt data-i18n="bf.fareLine">Fare</dt><dd><?= money($b['fare_per_seat']) ?> <?= e(unit_label($b)) ?><?= $b['fare_mode'] === 'offer' ? ' <span class="badge">your offer</span>' : '' ?></dd>
+        <dt data-i18n="bf.fareLine">Fare</dt><dd><?php if ($b['list_fare'] && $b['list_fare'] > $b['fare_per_seat']): ?><span class="strike"><?= money($b['list_fare']) ?></span><?php endif; ?><?= money($b['fare_per_seat']) ?> <?= e(unit_label($b)) ?><?= $b['fare_mode'] === 'offer' ? ' <span class="badge">your offer</span>' : '' ?>
+          <?php if ($b['list_fare'] && $b['list_fare'] > $b['fare_per_seat']): ?><span class="save-tag"><span data-i18n="bv.youSave">You save</span> <?= money(($b['list_fare'] - $b['fare_per_seat']) * units($b)) ?></span><?php endif; ?></dd>
         <?php if ($b['extra_per_seat']): ?><dt data-i18n="bf.extraLine">Your extra</dt><dd>+<?= money($b['extra_per_seat']) ?> <?= e(unit_label($b)) ?></dd><?php endif; ?>
         <?php if ($b['discount']): ?><dt data-i18n="bf.discount">Coupon discount</dt><dd>−<?= money($b['discount']) ?> (<?= e($b['coupon_code']) ?>)</dd><?php endif; ?>
+        <?php if ($b['offer_discount']): ?><dt data-i18n="bv.offer">Special offer</dt><dd>−<?= money($b['offer_discount']) ?><?= $b['offer_note'] ? ' (' . e($b['offer_note']) . ')' : '' ?></dd><?php endif; ?>
         <dt data-i18n="bf.total">Total</dt><dd><strong class="big-money"><?= money($b['total_amount']) ?></strong></dd>
       <?php else: ?>
         <dt data-i18n="bf.total">Total</dt><dd data-i18n="bv.priceSoon">We will call you with the price.</dd>
@@ -221,6 +227,20 @@ page_head('Booking ' . $b['ref'], ['noindex' => true]);
   </details>
   <?php endif; ?>
 
+  <?php
+  $pts = array_values(array_filter([
+      $b['pickup_lat'] ? ['lat' => (float) $b['pickup_lat'], 'lng' => (float) $b['pickup_lng'], 'kind' => 'pickup', 'label' => 'Pickup'] : null,
+      $b['drop_lat'] ? ['lat' => (float) $b['drop_lat'], 'lng' => (float) $b['drop_lng'], 'kind' => 'drop', 'label' => 'Drop'] : null,
+  ]));
+  $tracking = $b['status'] === 'paid' && $b['pilot_id'];
+  if ($pts || $tracking): ?>
+  <div class="panel">
+    <h3><?= $tracking ? '<span data-i18n="bv.track">🚖 Track your Pilot</span>' : '<span data-i18n="bv.map">Map</span>' ?></h3>
+    <div class="mini-map" data-map-points="<?= e(json_encode($pts)) ?>"<?= $tracking ? ' data-track-url="' . e(url('api/track.php?ref=' . $b['ref'] . '&t=' . $b['token'])) . '"' : '' ?>></div>
+    <?php if ($tracking): ?><p class="small track-info" data-live="Pilot location updated {t} ago." data-waiting="Your Pilot's live location appears here when they start the trip and share it.">…</p><?php endif; ?>
+  </div>
+  <?php endif; ?>
+
   <?= utt_ad('wide') ?>
 </div>
-<?php page_foot();
+<?php map_assets(); page_foot();

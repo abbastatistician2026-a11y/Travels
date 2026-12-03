@@ -7,7 +7,7 @@ $coupons = rows("SELECT * FROM coupons WHERE phone = ? AND active = 1 AND (uses_
 page_head('My bookings', ['noindex' => true]);
 ?>
 <section class="page-top"><div class="container">
-  <p class="small light"><?= e(show_phone($me['phone'])) ?> · <a href="<?= e(url('logout.php')) ?>" data-i18n="db.logout">Log out</a></p>
+  <p class="small light"><?= e(show_phone($me['phone'])) ?> · <a href="<?= e(url('account.php')) ?>" data-i18n="ac.title">My account</a> · <a href="<?= e(url('logout.php')) ?>" data-i18n="db.logout">Log out</a></p>
   <h1 data-i18n="mb.title">My bookings</h1>
 </div></section>
 <div class="container narrow" style="padding-bottom:60px">

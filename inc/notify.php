@@ -8,13 +8,14 @@
  * Every message is stored in the `outbox` table so nothing is lost.
  */
 
-function wa_link(string $phone, string $text = ''): string {
+function wa_link(?string $phone, string $text = ''): string {
+    $phone = (string) $phone;
     return 'https://wa.me/' . preg_replace('/\D/', '', $phone) . ($text !== '' ? '?text=' . rawurlencode($text) : '');
 }
 
 /** Queue + (try to) send a WhatsApp message. */
-function notify_whatsapp(?int $bookingId, string $phone, string $label, string $text, string $ref = ''): void {
-    if ($phone === '') return;
+function notify_whatsapp(?int $bookingId, ?string $phone, string $label, string $text, string $ref = ''): void {
+    if ((string) $phone === '') return;
     $id = insert('outbox', [
         'booking_id' => $bookingId, 'channel' => 'whatsapp', 'recipient' => $phone,
         'recipient_label' => $label, 'body' => $text, 'status' => 'pending', 'created_at' => now(),

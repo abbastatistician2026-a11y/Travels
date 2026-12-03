@@ -2,44 +2,65 @@
 require __DIR__ . '/inc/bootstrap.php';
 
 $role = (post('role') ?: get('role')) === 'pilot' ? 'pilot' : 'customer';
-$pending = $_SESSION['otp_pending'] ?? null;
-$err = ''; $devCode = null;
+$mode = get('mode') === 'code' ? 'code' : 'password';
+$pending = $_SESSION['code_pending'] ?? null;          // [role, id, msg, dev]
+if ($pending && $mode === 'code') $role = $pending['role'];
+$err = '';
+$ident = post('identifier');
+
+function finish_login(string $role, array $a, bool $viaCode): never {
+    unset($_SESSION['code_pending']);
+    login_user($role, (int) $a['id'], (string) $a['phone']);
+    $_SESSION['code_login'] = $viaCode;     // allows setting a new password without the old one
+    if ($viaCode && !$a['password_hash']) { flash('You are logged in. Set a password so next time is quicker.', 'ok'); redirect(url('account.php')); }
+    $next = $_SESSION['after_login'] ?? null; unset($_SESSION['after_login']);
+    redirect($next ?: url($role === 'pilot' ? 'pilot/' : 'my-bookings.php'));
+}
 
 if (is_post()) {
     csrf_check();
-    if (post('action') === 'send') {
-        $phone = norm_phone(post('phone'));
-        if (!$phone) {
-            $err = 'Enter a valid 10-digit mobile number';
-        } elseif ($role === 'pilot' && !($pl = row('SELECT * FROM pilots WHERE phone = ?', [$phone]))) {
-            $err = 'This number is not registered as a Pilot. Please register first.';
-        } elseif ($role === 'pilot' && $pl['status'] !== 'approved') {
-            $err = 'Your Pilot application is still under review. We will call you soon.';
+    $a = post('action');
+    if ($a === 'password') {
+        if (rate_limited('login-ip:' . client_ip(), 10, 900) || rate_limited('login-id:' . strtolower($ident), 6, 900)) {
+            $err = 'Too many attempts. Please wait 15 minutes or log in with a code.';
         } else {
-            [$ok, $msg, $devCode] = otp_send($phone, $role);
-            if ($ok) { $_SESSION['otp_pending'] = $pending = ['phone' => $phone, 'role' => $role]; $_SESSION['otp_dev'] = $devCode; $_SESSION['otp_msg'] = $msg; }
+            $acct = find_account($role, $ident);
+            if (!$acct || !$acct['password_hash'] || !password_verify(post('password'), $acct['password_hash'])) {
+                $err = $acct && !$acct['password_hash']
+                    ? 'This account has no password yet. Use “Log in with a code” below, then set a password.'
+                    : 'Wrong mobile/email/username or password.';
+            } elseif ($why = account_block_reason($role, $acct)) {
+                $err = $why;
+            } else {
+                finish_login($role, $acct, false);
+            }
+        }
+    }
+    if ($a === 'send') {
+        $acct = find_account($role, $ident);
+        if (!$acct) {
+            $err = $role === 'pilot' ? 'No Pilot account found with that mobile number, email or username.'
+                : 'No account found. Check the mobile number / email / username, or create an account.';
+        } elseif ($why = account_block_reason($role, $acct)) {
+            $err = $why;
+        } else {
+            [$ok, $msg, $dev] = login_code_send($role, $acct);
+            if ($ok) { $_SESSION['code_pending'] = $pending = ['role' => $role, 'id' => (int) $acct['id'], 'msg' => $msg, 'dev' => $dev]; }
             else $err = $msg;
         }
-    } elseif (post('action') === 'verify' && $pending) {
-        $code = preg_replace('/\D/', '', post('otp'));
-        if (otp_verify($pending['phone'], $pending['role'], $code)) {
-            unset($_SESSION['otp_pending'], $_SESSION['otp_dev']);
-            if ($pending['role'] === 'pilot') {
-                $pl = row('SELECT * FROM pilots WHERE phone = ?', [$pending['phone']]);
-                login_user('pilot', (int) $pl['id'], $pl['phone']);
-                redirect(url('pilot/'));
-            }
-            $c = upsert_customer($pending['phone']);
-            login_user('customer', (int) $c['id'], $c['phone']);
-            redirect(url('my-bookings.php'));
-        }
-        $err = 'Incorrect or expired OTP. Please try again.';
-    } elseif (post('action') === 'change') {
-        unset($_SESSION['otp_pending']); $pending = null;
+        $mode = 'code';
     }
+    if ($a === 'verify' && $pending) {
+        $mode = 'code';
+        if (login_code_verify($pending['role'], $pending['id'], preg_replace('/\D/', '', post('code')))) {
+            $acct = row('SELECT * FROM ' . ROLE_TABLES[$pending['role']] . ' WHERE id = ?', [$pending['id']]);
+            if ($acct) finish_login($pending['role'], $acct, true);
+        }
+        $err = 'Incorrect or expired code. Please try again.';
+    }
+    if ($a === 'restart') { unset($_SESSION['code_pending']); $pending = null; $mode = 'code'; }
 }
-if ($pending) $role = $pending['role'];
-$devCode = $_SESSION['otp_dev'] ?? null;
+$self = fn(array $q = []) => e(url('login.php?' . http_build_query(array_merge(['role' => $role, 'mode' => $mode], $q))));
 page_head('Log in', ['noindex' => true]);
 ?>
 <div class="auth">
@@ -48,50 +69,58 @@ page_head('Log in', ['noindex' => true]);
       <h1 data-i18n="au.welcome">Welcome to<br><span class="gold">UniGo</span></h1>
       <p data-i18n="au.welcomeSub">One account for booking rides today — and on our app tomorrow.</p>
       <ul class="checks hide-sm">
-        <li data-i18n="au.p1">Verified pilots</li>
-        <li data-i18n="au.p2">Clear fares</li>
-        <li data-i18n="au.p3">Doorstep pickup</li>
+        <li data-i18n="au.p1">Verified pilots</li><li data-i18n="au.p2">Clear fares</li><li data-i18n="au.p3">Doorstep pickup</li>
       </ul>
     </div>
   </aside>
   <main class="auth-main">
     <div class="auth-box">
       <h2 data-i18n="au.title">Log in</h2>
-      <p class="sub" data-i18n="au.sub">Choose how you ride with us</p>
-      <?php if (!$pending): ?>
+      <p class="sub" data-i18n="au.sub2">Use your mobile number, email or username.</p>
       <div class="role-switch">
-        <a href="?role=customer" class="<?= $role === 'customer' ? 'active' : '' ?>"><span class="emoji">🧳</span><span data-i18n="au.customer">Customer</span></a>
-        <a href="?role=pilot" class="<?= $role === 'pilot' ? 'active' : '' ?>"><span class="emoji">🧑‍✈️</span><span data-i18n="au.pilot">Pilot</span></a>
+        <a href="?role=customer&mode=<?= e($mode) ?>" class="<?= $role === 'customer' ? 'active' : '' ?>"><span class="emoji">🧳</span><span data-i18n="au.customer">Customer</span></a>
+        <a href="?role=pilot&mode=<?= e($mode) ?>" class="<?= $role === 'pilot' ? 'active' : '' ?>"><span class="emoji">🧑‍✈️</span><span data-i18n="au.pilot">Pilot</span></a>
       </div>
-      <?php endif; ?>
+      <?= flashes() ?>
       <?php if ($err): ?><div class="alert alert-err"><?= e($err) ?></div><?php endif; ?>
 
-      <?php if (!$pending): ?>
+      <?php if ($mode === 'password'): ?>
+        <form method="post">
+          <?= csrf_field() ?><input type="hidden" name="action" value="password"><input type="hidden" name="role" value="<?= e($role) ?>">
+          <div class="field"><label for="identifier" data-i18n="au.ident">Mobile number, email or username</label>
+            <input id="identifier" name="identifier" value="<?= e($ident) ?>" autocomplete="username" required autofocus placeholder="98765 43210 / name@gmail.com / username"></div>
+          <div class="field"><label for="password" data-i18n="au.password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required></div>
+          <button class="btn btn-gold btn-block" data-i18n="au.loginBtn">Log in</button>
+        </form>
+        <p class="small center" style="margin-top:14px"><a class="link" href="<?= $self(['mode' => 'code']) ?>" data-i18n="au.useCode">Forgot password? Log in with a one-time code</a></p>
+
+      <?php elseif (!$pending): ?>
         <form method="post">
           <?= csrf_field() ?><input type="hidden" name="action" value="send"><input type="hidden" name="role" value="<?= e($role) ?>">
-          <div class="field"><label for="phone" data-i18n="au.mobile">Mobile number</label>
-            <div class="phone-input"><span>+91</span><input id="phone" name="phone" type="tel" inputmode="numeric" maxlength="11" placeholder="98765 43210" autocomplete="tel-national" required autofocus></div></div>
-          <button class="btn btn-gold btn-block" data-i18n="au.send">Send OTP</button>
+          <div class="field"><label for="identifier" data-i18n="au.ident">Mobile number, email or username</label>
+            <input id="identifier" name="identifier" value="<?= e($ident) ?>" required autofocus></div>
+          <p class="small" style="margin:-6px 0 12px" data-i18n="au.codeWhere">We send a 6-digit code to the email saved on your account<?= cfg('otp.provider') === 'whatsapp' && cfg('whatsapp.enabled') ? ' or your WhatsApp' : '' ?>. The next screen shows exactly where.</p>
+          <button class="btn btn-gold btn-block" data-i18n="au.sendCode">Send login code</button>
         </form>
+        <p class="small center" style="margin-top:14px"><a class="link" href="<?= $self(['mode' => 'password']) ?>" data-i18n="au.usePw">← Log in with password</a></p>
+
       <?php else: ?>
-        <?php if ($devCode): ?><div class="alert alert-ok">TEST MODE — your OTP is <strong><?= e($devCode) ?></strong></div><?php endif; ?>
-        <p class="small" style="margin-bottom:12px"><span data-i18n="au.otpSent">Enter the 6-digit OTP sent to</span> <strong><?= e(str_contains($_SESSION['otp_msg'] ?? '', '@') ? substr($_SESSION['otp_msg'], strlen('OTP sent to your email ')) : show_phone($pending['phone'])) ?></strong></p>
+        <div class="alert alert-ok"><?= e($pending['msg']) ?><?php if ($pending['dev']): ?> <strong><?= e($pending['dev']) ?></strong><?php endif; ?></div>
         <form method="post">
           <?= csrf_field() ?><input type="hidden" name="action" value="verify">
-          <input class="otp-single" name="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="\d{6}" placeholder="••••••" required autofocus>
+          <label class="small" for="code" data-i18n="au.enterCode">Enter the 6-digit code</label>
+          <input class="otp-single" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="\d{6}" placeholder="••••••" required autofocus>
           <button class="btn btn-gold btn-block" data-i18n="au.verify">Verify & continue</button>
         </form>
-        <form method="post" style="margin-top:12px;display:flex;justify-content:space-between">
-          <?= csrf_field() ?>
-          <button class="link small" name="action" value="change" data-i18n="au.change">Change number</button>
-        </form>
+        <form method="post" style="margin-top:12px"><?= csrf_field() ?><button class="link small" name="action" value="restart" data-i18n="au.restart">Use a different account / send again</button></form>
       <?php endif; ?>
 
       <div class="divider">•</div>
       <?php if ($role === 'customer'): ?>
-        <p class="small" data-i18n="au.newCust">New here? Your account is created automatically. You don't need to log in to book.</p>
+        <p class="small center"><span data-i18n="au.noAcct">New here?</span> <a class="link" href="<?= e(url('register.php')) ?>" data-i18n="au.create">Create an account</a> · <span data-i18n="au.noNeed">You can also book without an account.</span></p>
       <?php else: ?>
-        <p class="small"><span data-i18n="au.notPilot">Not a pilot yet?</span> <a class="link" href="<?= e(url('pilot-register.php')) ?>" data-i18n="au.register">Register as Pilot</a></p>
+        <p class="small center"><span data-i18n="au.notPilot">Not a pilot yet?</span> <a class="link" href="<?= e(url('pilot-register.php')) ?>" data-i18n="au.register">Register as Pilot</a></p>
       <?php endif; ?>
     </div>
   </main>

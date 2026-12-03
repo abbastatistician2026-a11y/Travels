@@ -34,6 +34,7 @@ need a few days of approval by Meta and Razorpay. You can add them later; the we
 - [Part P — Changing things later](#part-p--changing-things-later)
 - [Part Q — Troubleshooting](#part-q--troubleshooting)
 - [Part R — The Unicorn Travel & Tourism website (utt folder)](#part-r--the-unicorn-travel--tourism-website-utt-folder)
+- [Part S — December update: what's new & what to do next](#part-s--december-update-whats-new--what-to-do-next)
 - [Appendix — Test UniGo on your laptop first](#appendix--test-unigo-on-your-laptop-first)
 
 ---
@@ -777,6 +778,41 @@ Only if someone changes the HTML classes in `index.php`, rebuild from the `utt` 
 ```bash
 npx tailwindcss@3 -c tools/tailwind.config.js -i tools/tailwind.in.css -o assets/css/tailwind.css --minify
 ```
+
+---
+
+## Part S — December update: what's new & what to do next
+
+### S1. What changed
+| Area | What's new |
+|---|---|
+| **Logo** | The UNIGO logo from your poster (header, footer with Tamil tagline, browser icon). Sharing the site on WhatsApp shows your poster. |
+| **Fares** | Your 30 Chennai Airport (MAA) fares are built in (Pondy ₹2,500+150 … Lalpet ₹3,000+150 … Trichy ₹5,500+300). The public site shows **no price list**, only a "from ~₹X/km per seat · minimum charge may apply" card. The exact fare appears when a customer picks their town. |
+| **Launch promotion** | Commission is waived: customers see the regular fare crossed out (~~₹3,150~~) and pay the Pilot fare ending in 9 (**₹2,999**). Switch this off any time in **Routes & fares**. Note: ending in 9 means the customer pays ₹1 less than the Pilot fare per seat during the promotion. |
+| **Airport bookings** | Flight number is optional. Flight date & time are required. Pickup must be **before departure** (drop) / **after arrival** (pickup), checked on the page and on the server. A "pickup time may vary by about ±1 hour" notice is on the form, the booking page and in messages. |
+| **Map** | Customers can pin the pickup and drop on a map (tap, drag, search, or "My location"). Pilots get Google Maps "Navigate" links. The owner sees a map on each booking. Free: OpenStreetMap, no API key. |
+| **Live tracking** | Pilot app → **Share live location** while driving. The customer sees the car on the booking page on the travel day (for paid trips). The owner sees it on the booking. |
+| **Login** | Mobile number, email **or** username + password. "Forgot password" sends a code and clearly says where (e.g. "sent to your email p•••@gmail.com"). Usernames are unique across customers and Pilots. New pages: **Create account** and **My account**. |
+| **Pilots** | Owner → Pilots → **+ Add Pilot**: enter any details you have (all optional): login (mobile/email/username + password), car (type, model, colour, number, seats), licence, RC, insurance and permit dates (warns when expiring). Pilot self-sign-up now asks for a password. |
+| **Passengers ⇄ Pilots** | Pilots: **Request passengers** (post trip, seats, price per seat; you approve). Customers: request a price or offer their own (as before). |
+| **Offers** | Customers can tick "Send me offers". Owner: **🎁 Apply an offer** (₹ or %) on any booking before payment; **Coupons → Send an offer** to everyone who opted in; **Customers** page shows who opted in. |
+| **Owner forms** | Confirming and assigning a Pilot no longer require a fare. You can add it later in "Edit details" and the customer is then sent the payment link. |
+| **Fixes** | Location was blocked by a security header (the map's "My location" and live sharing would not have worked); a booking could overwrite the name/email of an existing account; Pilots without a phone could crash messages; flight details vanished when no flight number was given; "Pondy" / "Trichy" spellings didn't match fares. |
+
+### S2. What to do next (in this order)
+1. **Upload the new version** (Part D or N2). The database upgrades **automatically** on the first page visit. Don't run `install.php` again.
+2. **Owner panel → Routes & fares** → check the 30 fares. If the list is empty or old, click **Load / reset standard fares**. Keep **Launch promotion** and **Prices end in 9** ticked for now.
+3. **Owner panel → Website** → set your real **contact cards** (WhatsApp, phone, Instagram, Facebook).
+4. **Add your Pilots** (Owner → Pilots → + Add Pilot) with a username/mobile + password, and send them the link `https://YOUR-ADDRESS/login.php?role=pilot`.
+5. **Test on your phone** (Part H). Book an airport drop, pin the pickup on the map, assign a Pilot, open the Pilot app on another phone → **Share live location** → watch the car on the customer's booking page.
+6. **Login codes:** keep `'otp' => ['provider' => 'email']` in the config (free). Customers and Pilots need an **email** on their account to use "Forgot password". Add WhatsApp codes later (Part J/K).
+7. **Decide about full-cab prices:** the standard fares are per seat; a full cab is priced at 4 × seat by default. If you want a lower full-cab price for some routes, type it in the **Full cab** column.
+8. **Before launch:** have the Tamil text, Terms and Privacy pages read by someone you trust; then share the website and your poster on WhatsApp/Instagram.
+
+### S3. About the free map
+The map uses **OpenStreetMap** (free, no key). Their rule is "light use": fine for a growing local service. If you later get very busy, or want Google's map look, switch to Google Maps (it needs a Google Cloud account with billing; it has a monthly free allowance). Ask a developer: only `assets/js/map.js` needs changing.
+
+Live tracking works through the browser: the Pilot must keep the Pilot app page **open with the screen on** while driving. The Play Store app (later) can track in the background.
 
 ---
 

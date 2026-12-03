@@ -80,7 +80,7 @@ $rating = pilot_rating($pid);
 page_head('Pilot app', ['noindex' => true]);
 ?>
 <section class="page-top"><div class="container" style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap">
-  <div><p class="small light"><?= e(show_phone($me['phone'])) ?> · <?= e($me['vehicle_type'] . ' ' . $me['vehicle_no']) ?> · <a href="<?= e(url('logout.php')) ?>" data-i18n="db.logout">Log out</a></p>
+  <div><p class="small light"><?= e(implode(' · ', array_filter([show_phone($me['phone']), trim($me['vehicle_type'] . ' ' . $me['vehicle_no'])]))) ?> · <a href="<?= e(url('account.php')) ?>" data-i18n="ac.title">My account</a> · <a href="<?= e(url('logout.php')) ?>" data-i18n="db.logout">Log out</a></p>
     <h1><span data-i18n="pa.hello">Hello,</span>&nbsp;<?= e($me['name']) ?> 🧑‍✈️</h1></div>
   <form method="post" style="display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.08);padding:10px 16px;border-radius:999px">
     <?= csrf_field() ?><input type="hidden" name="action" value="online">
@@ -99,11 +99,17 @@ page_head('Pilot app', ['noindex' => true]);
   </div>
   <div class="filters">
     <a class="<?= $tab === 'trips' ? 'on' : '' ?>" href="?tab=trips" data-i18n="pa.trips">My trips</a>
-    <a class="<?= $tab === 'rides' ? 'on' : '' ?>" href="?tab=rides" data-i18n="pa.rides">Offer a ride</a>
+    <a class="<?= $tab === 'rides' ? 'on' : '' ?>" href="?tab=rides" data-i18n="pa.rides2">Request passengers</a>
     <a class="<?= $tab === 'requests' ? 'on' : '' ?>" href="?tab=requests"><span data-i18n="pa.requests">Price requests</span> <?= $requests ? '<span class="count">' . count($requests) . '</span>' : '' ?></a>
   </div>
 
   <?php if ($tab === 'trips'): ?>
+    <div class="panel live-share">
+      <div><strong data-i18n="pa.liveT">📡 Live location</strong>
+        <p class="small" data-i18n="pa.liveD">Turn this on when you start a trip — your paid customers can see where you are. Keep this page open (phone screen on) while driving.</p>
+        <p class="small" id="liveStatus"><?= $me['last_loc_at'] ? 'Last shared: ' . e(date('d M, g:i A', strtotime($me['last_loc_at']))) : '' ?></p></div>
+      <button type="button" class="btn btn-gold" id="liveBtn" data-on="Stop sharing" data-off="Share live location">Share live location</button>
+    </div>
     <div class="panel">
       <?php if (!$trips): ?><p data-i18n="pa.none">Nothing right now.</p><?php endif; ?>
       <?php foreach ($trips as $b): ?>
@@ -111,7 +117,9 @@ page_head('Pilot app', ['noindex' => true]);
           <div><strong><?= e($b['from_place']) ?> → <?= e($b['to_place']) ?></strong>
             <div class="small"><?= e($b['ref']) ?> · <?= e(date('D d M, g:i A', strtotime($b['travel_date'] . ' ' . $b['travel_time']))) ?> · <?= (int) $b['seats'] ?> seat(s) · <span data-i18n="pa.youGet">You get</span> <?= money((int) $b['pilot_fare'] * units($b)) ?></div>
             <?php if ($fl = flight_line($b)): ?><div class="small">✈️ <?= e($fl) ?></div><?php endif; ?>
-            <div class="small">👤 <?= e($b['cname']) ?> · <a href="tel:+<?= e($b['cphone']) ?>"><?= e(show_phone($b['cphone'])) ?></a> · 📍 <?= e($b['pickup_address']) ?></div>
+            <div class="small">👤 <?= e($b['cname']) ?> · <a href="tel:+<?= e($b['cphone']) ?>"><?= e(show_phone($b['cphone'])) ?></a> · 📍 <?= e($b['pickup_address']) ?>
+              <?php if ($l = gmaps_link($b['pickup_lat'], $b['pickup_lng'], true)): ?> · <a href="<?= e($l) ?>" target="_blank" rel="noopener" data-i18n="pa.navPickup">Navigate to pickup</a><?php endif; ?></div>
+            <?php if ($b['drop_address'] || $b['drop_lat']): ?><div class="small">🏁 <?= e($b['drop_address']) ?><?php if ($l = gmaps_link($b['drop_lat'], $b['drop_lng'], true)): ?> · <a href="<?= e($l) ?>" target="_blank" rel="noopener" data-i18n="pa.navDrop">Navigate to drop</a><?php endif; ?></div><?php endif; ?>
           </div>
           <div style="text-align:right">
             <?= $b['status'] === 'paid' ? status_badge('paid') : '<span class="badge" data-i18n="pa.waitPay">Waiting for payment</span>' ?>
@@ -130,7 +138,7 @@ page_head('Pilot app', ['noindex' => true]);
   <?php elseif ($tab === 'rides'): ?>
     <form method="post" class="panel">
       <?= csrf_field() ?><input type="hidden" name="action" value="offer_ride">
-      <h3 data-i18n="pa.offerT">Going somewhere? Offer your empty seats</h3>
+      <h3 data-i18n="pa.offerT2">Request passengers — post your trip, seats &amp; price per seat</h3>
       <p class="small" style="margin-bottom:12px" data-i18n="pa.offerD">Tell us your trip and the minimum you expect per person. UniGo checks it, adds it to the website and customers book your seats.</p>
       <div class="row">
         <div class="field"><label data-i18n="bk.from">From</label><input name="from" list="places" required placeholder="Lalpet"></div>
@@ -141,11 +149,11 @@ page_head('Pilot app', ['noindex' => true]);
         <div class="field"><label data-i18n="pa.timeOpt">Time (optional)</label><input name="time" type="time"></div>
       </div>
       <div class="row">
-        <div class="field"><label data-i18n="pa.minFare">Your minimum fare per person</label><div class="money-input"><span>₹</span><input name="fare" type="number" min="100" step="10" required placeholder="800"></div></div>
+        <div class="field"><label data-i18n="pa.pricePerSeat">Your price per seat (₹)</label><div class="money-input"><span>₹</span><input name="fare" type="number" min="100" step="10" required placeholder="800"></div></div>
         <div class="field"><label data-i18n="pa.seatsAvail">Seats available</label><input name="seats" type="number" min="1" max="12" value="4" required></div>
       </div>
       <div class="field"><label data-i18n="bf.notes">Note (optional)</label><input name="note" placeholder="AC, luggage space, stops on the way…"></div>
-      <button class="btn btn-gold" data-i18n="pa.sendRide">Send for approval</button>
+      <button class="btn btn-gold" data-i18n="pa.sendRide2">Post request (UniGo approves it)</button>
     </form>
     <div class="panel"><h3 data-i18n="pa.myRides">My ride offers</h3>
       <?php if (!$myRides): ?><p class="small" data-i18n="pa.none">Nothing right now.</p><?php endif; ?>
@@ -181,4 +189,27 @@ page_head('Pilot app', ['noindex' => true]);
   <?php endif; ?>
 </div>
 <?= places_datalist() ?>
+<script>
+(() => {
+  const btn = document.getElementById('liveBtn'); if (!btn) return;
+  const st = document.getElementById('liveStatus'), csrf = document.querySelector('meta[name=csrf]').content;
+  const api = (document.querySelector('meta[name=base]')?.content || '/') + 'api/pilot-location.php';
+  let watch = null, last = 0, wake = null;
+  async function send(p) {
+    if (Date.now() - last < 15000) return;   // at most every 15 s
+    last = Date.now();
+    try {
+      const r = await fetch(api, { method: 'POST', body: new URLSearchParams({ csrf, lat: p.coords.latitude, lng: p.coords.longitude }) });
+      st.textContent = r.ok ? '✅ Sharing — last sent ' + new Date().toLocaleTimeString() : '⚠️ Could not send location';
+    } catch { st.textContent = '⚠️ No internet — will retry'; }
+  }
+  btn.addEventListener('click', async () => {
+    if (watch !== null) { navigator.geolocation.clearWatch(watch); watch = null; wake?.release?.(); btn.textContent = btn.dataset.off; st.textContent = 'Stopped.'; return; }
+    if (!navigator.geolocation) { st.textContent = 'This phone/browser cannot share location.'; return; }
+    watch = navigator.geolocation.watchPosition(send, e => { st.textContent = '⚠️ Please allow location access for this website.'; }, { enableHighAccuracy: true, maximumAge: 10000 });
+    try { wake = await navigator.wakeLock?.request('screen'); } catch {}
+    btn.textContent = btn.dataset.on; st.textContent = 'Starting…';
+  });
+})();
+</script>
 <?php page_foot();

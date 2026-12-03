@@ -27,6 +27,21 @@ if (is_post()) {
             else { insert('coupons', $data + ['code' => $code, 'active' => 1, 'created_at' => now()]); flash("Coupon $code created."); }
         } else { $c = coupon_create($data); flash("Coupon {$c['code']} created."); }
     }
+    if ($a === 'broadcast') {
+        // Queue a WhatsApp message (and email) to every customer who opted in to offers.
+        $msg = trim(post('message'));
+        if (mb_strlen($msg) < 5) flash('Write the offer message.', 'err');
+        else {
+            $n = 0;
+            foreach (rows('SELECT * FROM customers WHERE offers_optin = 1') as $cu) {
+                $text = str_replace('{name}', $cu['name'] ?: 'there', $msg) . "\nBook: " . url('book.php') . "\n(Reply STOP to stop offers.)";
+                notify_whatsapp(null, $cu['phone'], 'customer', $text);
+                if ($cu['email']) notify_email(null, $cu['email'], 'customer', 'A UniGo offer for you', email_layout('A UniGo offer for you', '<p>' . nl2br(e($text)) . '</p>'));
+                $n++;
+            }
+            flash("Offer queued for $n customer(s). " . (cfg('whatsapp.enabled') ? 'WhatsApp messages are being sent.' : 'Open Messages to send each WhatsApp with one tap.'));
+        }
+    }
     if ($a === 'toggle') { q('UPDATE coupons SET active = 1 - active WHERE id = ?', [(int) post('id')]); }
     redirect(url('admin/coupons.php'));
 }
@@ -34,6 +49,13 @@ $list = rows('SELECT * FROM coupons ORDER BY id DESC LIMIT 300');
 admin_head('Coupons');
 ?>
 <h1>Coupons</h1>
+<form method="post" class="panel" id="broadcast"><?= csrf_field() ?><input type="hidden" name="action" value="broadcast">
+  <h3>📣 Send an offer to customers who opted in (<?= (int) val('SELECT COUNT(*) FROM customers WHERE offers_optin = 1') ?>)</h3>
+  <p class="small">Only customers who ticked “Send me offers” get this. Use <code>{name}</code> for their name. Tip: create a coupon below first and put its code in the message.</p>
+  <div class="field"><textarea name="message" rows="3" placeholder="Hi {name}! Diwali offer: ₹100 off your next airport drop with code DIWALI100 (till 15 Nov)."></textarea></div>
+  <button class="btn btn-gold btn-sm" onclick="return confirm('Send this offer to all opted-in customers?')">Send offer</button>
+</form>
+
 <div class="admin-grid" style="grid-template-columns:1fr 1fr">
   <form method="post" class="panel"><?= csrf_field() ?><input type="hidden" name="action" value="utt">
     <h3>✈️ UTT flight customer coupon</h3>

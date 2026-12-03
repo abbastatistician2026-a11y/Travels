@@ -1,7 +1,7 @@
 /* UniGo — browser behaviour. Pages work without JS; this adds convenience. */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const BASE = (document.querySelector('link[rel=icon]')?.href || location.origin + '/favicon.svg').replace(/favicon\.svg.*$/, '');
+const BASE = (document.querySelector('meta[name=base]')?.content || location.origin + '/').replace(/\/?$/, '/');
 const CSRF = document.querySelector('meta[name=csrf]')?.content || '';
 const rupee = n => n == null || isNaN(n) ? '—' : '₹' + Math.round(n).toLocaleString('en-IN');
 
@@ -72,7 +72,11 @@ function initQuick() {
     }
     const d = await fetchFare(from, to, mode === 'airport' ? 'airport' : mode);
     const seats = mode === 'full' ? 1 : +$('#qSeats').value;
-    $('#qFare').textContent = d && d.fixed ? rupee(d.unit * seats) : t('bk.onRequest', 'On request / your offer');
+    const q = $('#qFare'); q.innerHTML = '';
+    if (d && d.fixed) {
+      if (d.list) { const sx = document.createElement('span'); sx.className = 'strike'; sx.textContent = rupee(d.list * seats); q.appendChild(sx); }
+      q.appendChild(document.createTextNode(rupee(d.unit * seats)));
+    } else q.textContent = t('bk.onRequest', 'On request / your offer');
   });
   $$('.tabs button', f).forEach(b => b.addEventListener('click', () => {
     $$('.tabs button', f).forEach(x => x.classList.toggle('active', x === b));
@@ -96,18 +100,41 @@ function initBook() {
     $$('.type-pick button', f).forEach(b => b.classList.toggle('active', b.dataset.mode === m));
     showMode(f, m); setDir(); refresh();
   }
-  function setDir() { $$('[data-show-dir]', f).forEach(el => el.classList.toggle('hidden', el.dataset.showDir !== dir())); }
+  function setDir() {
+    $$('[data-show-dir]', f).forEach(el => el.classList.toggle('hidden', el.dataset.showDir !== dir()));
+    // Airport pickup: the customer's address is where we DROP them.
+    const dropMode = mode === 'airport' && dir() === 'pickup';
+    $$('[data-addr]', f).forEach(el => el.classList.toggle('hidden', (el.dataset.addr === 'drop') !== dropMode));
+  }
 
-  // Suggest the pickup time from the flight: drop = 5h before departure, pickup = arrival time.
+  // Travel time estimate (from route km, ~45 km/h incl. stops), default 5 h.
+  let routeKm = null;
+  const travelMin = () => routeKm ? Math.round(routeKm / 45 * 60) : 300;
+  const pad = n => String(n).padStart(2, '0');
+  const flightAt = () => { const fd = $('#flight_date').value, ft = $('#flight_time').value; return fd && ft ? new Date(`${fd}T${ft}:00`) : null; };
+  const pickupAt = () => { const d = $('#date').value, t = $('#time').value; return d && t ? new Date(`${d}T${t}:00`) : null; };
+
+  // Suggest the pickup: drop → reach the airport ~2.5 h before departure; pickup → 45 min after arrival.
   function suggestPickup() {
     if (mode !== 'airport') return;
-    const fd = $('#flight_date').value, ft = $('#flight_time').value;
-    if (!fd || !ft) return;
-    const d = new Date(`${fd}T${ft}:00`);
-    if (dir() === 'drop') d.setHours(d.getHours() - 5);
-    const pad = n => String(n).padStart(2, '0');
+    const fl = flightAt(); if (!fl) return;
+    const d = new Date(fl);
+    if (dir() === 'drop') d.setMinutes(d.getMinutes() - travelMin() - 150); else d.setMinutes(d.getMinutes() + 45);
+    d.setMinutes(Math.round(d.getMinutes() / 15) * 15, 0, 0);
     $('#date').value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
     $('#time').value = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    checkTimes();
+  }
+  // Live check: pickup before departure (drop) / after arrival (pickup).
+  function checkTimes() {
+    const w = $('#timeWarn'); if (!w) return;
+    const fl = flightAt(), pk = pickupAt(); let msg = '';
+    if (mode === 'airport' && fl && pk) {
+      if (dir() === 'drop' && pk >= fl) msg = t('bf.errBefore', 'Pickup time must be before your flight departure time.');
+      else if (dir() === 'drop' && (fl - pk) / 60000 < travelMin() + 120) msg = t('bf.warnTight', 'This pickup may be too late to reach the airport 2 hours before departure. Please choose an earlier time.');
+      else if (dir() === 'pickup' && pk <= fl) msg = t('bf.errAfter', 'Pickup time must be after your flight arrival time.');
+    }
+    w.textContent = msg; w.classList.toggle('hidden', !msg);
   }
 
   function places() {
@@ -124,13 +151,19 @@ function initBook() {
     $('#sumRoute').textContent = from && to ? `${from} → ${to}` : '—';
     fare = f.dataset.rideFare ? { fixed: true, unit: +f.dataset.rideFare, duration: '' }
       : mode === 'tour' ? null : await fetchFare(from, to, mode);
+    routeKm = fare && fare.km ? +fare.km : null;
     const fixed = fare && fare.fixed;
     $('#fixedBox').classList.toggle('hidden', !fixed);
     $('#openBox').classList.toggle('hidden', !!fixed);
     $$('#fixedBox input').forEach(i => i.disabled = !fixed);
     $$('#openBox input').forEach(i => i.disabled = !!fixed);
     const per = mode === 'full' ? t('bf.perCab', 'for the cab') : t('bf.perSeat', 'per seat');
-    if (fixed) { $('#fixedFare').textContent = rupee(fare.unit); $('#fixedPer').textContent = per + (fare.duration ? ' · ' + fare.duration : ''); }
+    if (fixed) {
+      const ff = $('#fixedFare'); ff.innerHTML = '';
+      if (fare.list) { const sx = document.createElement('span'); sx.className = 'strike'; sx.textContent = rupee(fare.list); ff.appendChild(sx); }
+      ff.appendChild(document.createTextNode(rupee(fare.unit)));
+      $('#fixedPer').textContent = per + (fare.duration ? ' · ' + fare.duration : '') + (fare.list ? ' · ' + t('bf.promoNote', 'launch offer — commission waived') : '');
+    }
     $('#offerPer').textContent = '(' + per + ')';
     $('#offerField').classList.toggle('hidden', ($('input[name=price_choice]:checked', f) || {}).value !== 'offer');
     calc();
@@ -154,7 +187,9 @@ function initBook() {
       if (coupon.max) disc = Math.min(disc, coupon.max);
       disc = Math.min(disc, sub);
     }
-    $('#sumFare').textContent = `${rupee(unit)} × ${units}`;
+    const sf = $('#sumFare'); sf.innerHTML = '';
+    if (fixed && fare.list) { const sx = document.createElement('span'); sx.className = 'strike'; sx.textContent = rupee(fare.list); sf.appendChild(sx); }
+    sf.appendChild(document.createTextNode(`${rupee(unit)} × ${units}`));
     $('#sumExtra').textContent = extra ? `${rupee(extra)} × ${units}` : '₹0';
     $('#sumDisc').textContent = disc ? '−' + rupee(disc) : '₹0';
     $('#sumTotal').textContent = rupee(sub - disc);
@@ -177,6 +212,14 @@ function initBook() {
   $$('.type-pick button', f).forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
   $$('input[name=dir]', f).forEach(r => r.addEventListener('change', () => { setDir(); suggestPickup(); refresh(); }));
   ['#flight_date', '#flight_time'].forEach(s => $(s).addEventListener('change', suggestPickup));
+  ['#date', '#time'].forEach(s => $(s).addEventListener('change', checkTimes));
+  f.addEventListener('submit', e => {
+    checkTimes();
+    const w = $('#timeWarn');
+    if (mode === 'airport' && w && !w.classList.contains('hidden') && (pickupAt() >= flightAt()) === (dir() === 'drop')) {
+      e.preventDefault(); w.scrollIntoView({ block: 'center' });
+    }
+  });
   ['#from', '#to', '#town', '#airport', '#pkg', '#tourFrom'].forEach(s => $(s).addEventListener('input', refresh));
   ['#airport', '#pkg'].forEach(s => $(s).addEventListener('change', refresh));
   $$('input[name=price_choice]', f).forEach(r => r.addEventListener('change', refresh));

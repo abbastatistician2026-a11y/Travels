@@ -7,7 +7,7 @@ $v = [
     'type' => get('type', 'shared'), 'from' => get('from'), 'to' => get('to'),
     'dir' => get('dir', 'drop'), 'airport' => get('airport', 'MAA'), 'town' => get('town'),
     'pkg' => get('pkg'), 'date' => get('date', date('Y-m-d', strtotime('+1 day'))), 'time' => '06:00',
-    'seats' => (int) get('seats', '1'), 'address' => '', 'flight_no' => '', 'flight_date' => valid_date(get('flight_date')) ? get('flight_date') : '', 'flight_time' => '',
+    'seats' => (int) get('seats', '1'), 'address' => '', 'drop_address' => '', 'addr_lat' => '', 'addr_lng' => '', 'drop_lat' => '', 'drop_lng' => '', 'offers' => '', 'flight_no' => '', 'flight_date' => valid_date(get('flight_date')) ? get('flight_date') : '', 'flight_time' => '',
     'price_choice' => 'request', 'offer' => '', 'extra' => '', 'coupon' => get('coupon'), 'utt_ref' => mb_substr(get('utt_ref'), 0, 30),
     'name' => $me['name'] ?? '', 'phone' => $me ? substr($me['phone'], 2) : '', 'email' => $me['email'] ?? '', 'notes' => '',
 ];
@@ -48,10 +48,11 @@ if (is_post()) {
         if (!$airport) $errors['airport'] = 'Choose an airport';
         if (mb_strlen($v['town']) < 2) $errors['town'] = 'Enter your town / area';
         [$from, $to] = $dir === 'drop' ? [$v['town'], airport_place((string) $airport)] : [airport_place((string) $airport), $v['town']];
+        // Flight number is optional; flight date + time are needed to plan the pickup.
         $fn = strtoupper(preg_replace('/\s+/', '', $v['flight_no']));
-        if (!preg_match('/^[A-Z0-9]{2,3}\d{1,5}$/', $fn)) $errors['flight_no'] = 'Enter your flight number, e.g. 6E 1234';
-        if (!valid_date($v['flight_date'])) $errors['flight_date'] = 'Enter the flight date';
-        if (!valid_time($v['flight_time'])) $errors['flight_time'] = 'Enter the flight time';
+        if ($fn !== '' && !preg_match('/^[A-Z0-9]{2,3}\d{1,5}$/', $fn)) $errors['flight_no'] = 'Check the flight number (e.g. 6E 1234) or leave it empty';
+        if (!valid_date($v['flight_date'])) $errors['flight_date'] = $dir === 'drop' ? 'Enter the departure date' : 'Enter the arrival date';
+        if (!valid_time($v['flight_time'])) $errors['flight_time'] = $dir === 'drop' ? 'Enter the departure time' : 'Enter the arrival time';
     } elseif ($type === 'tour') {
         $to = mb_substr($v['pkg'] ?: $v['to'], 0, 120);
         if (mb_strlen($to) < 2) $errors['pkg'] = 'Choose a tour package';
@@ -65,7 +66,23 @@ if (is_post()) {
     if (!valid_time($v['time'])) $errors['time'] = 'Choose a pickup time';
     if (!$errors && strtotime($v['date'] . ' ' . $v['time']) < time() + 3600) $errors['time'] = 'Pickup must be at least 1 hour from now';
     if ($v['seats'] < 1 || $v['seats'] > 7) $errors['seats'] = 'Seats must be between 1 and 7';
-    if (mb_strlen($v['address']) < 5) $errors['address'] = 'Enter your pickup address / landmark';
+    // Airport: pickup must be BEFORE departure (drop) or AFTER arrival (pickup).
+    if ($type === 'airport' && !array_intersect_key($errors, array_flip(['time', 'date', 'flight_date', 'flight_time']))
+        && valid_date($v['date']) && valid_time($v['time']) && valid_date($v['flight_date']) && valid_time($v['flight_time'])) {
+        $pickTs = strtotime($v['date'] . ' ' . $v['time']);
+        $flightTs = strtotime($v['flight_date'] . ' ' . $v['flight_time']);
+        if ($dir === 'drop' && $pickTs >= $flightTs) $errors['time'] = 'Pickup time must be before your flight departure time.';
+        if ($dir === 'pickup' && $pickTs <= $flightTs) $errors['time'] = 'Pickup time must be after your flight arrival time.';
+    }
+    $airportPickup = $type === 'airport' && $dir === 'pickup';
+    if (mb_strlen($v['address']) < 5) $errors['address'] = $airportPickup ? 'Enter your drop address / landmark' : 'Enter your pickup address / landmark';
+    // Optional map points (only accepted inside India's bounding box).
+    $pt = function (string $la, string $ln): array {
+        $lat = is_numeric($la) ? (float) $la : null; $lng = is_numeric($ln) ? (float) $ln : null;
+        return ($lat !== null && $lng !== null && $lat > 5 && $lat < 38 && $lng > 67 && $lng < 99) ? [round($lat, 7), round($lng, 7)] : [null, null];
+    };
+    [$aLat, $aLng] = $pt($v['addr_lat'], $v['addr_lng']);
+    [$dLat, $dLng] = $pt($v['drop_lat'], $v['drop_lng']);
 
     // --- Who ---
     $phone = norm_phone($v['phone']);
@@ -76,9 +93,11 @@ if (is_post()) {
 
     // --- Price ---
     $route = route_fare($from, $to);
-    $unit = $type === 'tour' ? null : route_unit_fare($route, $type);
+    $price = $type === 'tour' ? null : route_price($route, $type);
+    $unit = $price['pay'] ?? null;
+    $listFare = $price && $price['saving'] >= 10 ? $price['list'] : null;
     $pilotFare = route_pilot_fare($route, $type);
-    if ($ride) { $unit = (int) $ride['fare_per_seat']; $pilotFare = (int) $ride['pilot_fare']; }
+    if ($ride) { $unit = (int) $ride['fare_per_seat']; $pilotFare = (int) $ride['pilot_fare']; $listFare = null; }
     $extra = max(0, min(5000, (int) $v['extra']));
     if ($unit !== null) {
         $mode = 'fixed'; $fare = $unit;
@@ -106,17 +125,23 @@ if (is_post()) {
 
     if (!$errors) {
         $c = upsert_customer($phone, mb_substr($v['name'], 0, 100), mb_substr($v['email'], 0, 150));
+        if ($v['offers'] && !$c['offers_optin']) update('customers', (int) $c['id'], ['offers_optin' => 1]);
         do { $ref = 'UG-' . rand_code(6); } while (val('SELECT 1 FROM bookings WHERE ref = ?', [$ref]));
         $id = insert('bookings', [
             'ref' => $ref, 'token' => rand_token(16), 'customer_id' => $c['id'], 'trip_type' => $type,
             'airport_code' => $airport, 'airport_dir' => $dir,
-            'flight_no' => $type === 'airport' ? $fn : null,
+            'flight_no' => $type === 'airport' && $fn !== '' ? $fn : null,
             'flight_date' => $type === 'airport' ? $v['flight_date'] : null,
             'flight_time' => $type === 'airport' ? $v['flight_time'] : null,
             'utt_ref' => $type === 'airport' && $v['utt_ref'] !== '' ? mb_substr($v['utt_ref'], 0, 30) : null,
-            'from_place' => trim($from), 'to_place' => trim($to), 'pickup_address' => mb_substr($v['address'], 0, 255),
+            'from_place' => trim($from), 'to_place' => trim($to),
+            // Airport pickup: the customer's address is the DROP point; pickup is the arrivals hall.
+            'pickup_address' => $airportPickup ? 'Arrivals, ' . airport_place((string) $airport) : mb_substr($v['address'], 0, 255),
+            'pickup_lat' => $airportPickup ? null : $aLat, 'pickup_lng' => $airportPickup ? null : $aLng,
+            'drop_address' => $airportPickup ? mb_substr($v['address'], 0, 255) : ($type === 'airport' ? '' : mb_substr($v['drop_address'], 0, 255)),
+            'drop_lat' => $airportPickup ? $aLat : ($type === 'airport' ? null : $dLat), 'drop_lng' => $airportPickup ? $aLng : ($type === 'airport' ? null : $dLng),
             'travel_date' => $v['date'], 'travel_time' => $v['time'], 'seats' => $v['seats'],
-            'fare_mode' => $mode, 'fare_per_seat' => $fare,
+            'fare_mode' => $mode, 'fare_per_seat' => $fare, 'list_fare' => $mode === 'fixed' ? $listFare : null,
             'pilot_fare' => $mode === 'fixed' ? $pilotFare : null, 'extra_per_seat' => $extra,
             'ride_id' => $ride['id'] ?? null,
             'coupon_code' => $coupon['code'] ?? null, 'notes' => mb_substr($v['notes'], 0, 500),
@@ -201,17 +226,18 @@ page_head('Book a ride', ['body' => 'page-book']);
             <input id="town" name="town" list="places" value="<?= e($v['town']) ?>" placeholder="Chidambaram" autocomplete="off"><?= err($errors, 'town') ?></div>
         </div>
         <div class="info-box">
-          <strong data-i18n="bf.flightInfo">Flight details (required)</strong>
+          <strong data-i18n="bf.flightInfo2">Flight details — date &amp; time required</strong>
           <div class="row3">
-            <div class="field"><label for="flight_no" data-i18n="bf.flightNo">Flight number</label>
+            <div class="field"><label for="flight_no" data-i18n="bf.flightNoOpt">Flight number (optional)</label>
               <input id="flight_no" name="flight_no" value="<?= e($v['flight_no']) ?>" placeholder="6E 1234" style="text-transform:uppercase"><?= err($errors, 'flight_no') ?></div>
             <div class="field"><label for="flight_date"><span data-show-dir="drop" data-i18n="bf.depDate">Departure date</span><span data-show-dir="pickup" data-i18n="bf.arrDate">Arrival date</span></label>
               <input id="flight_date" name="flight_date" type="date" value="<?= e($v['flight_date']) ?>"><?= err($errors, 'flight_date') ?></div>
             <div class="field"><label for="flight_time"><span data-show-dir="drop" data-i18n="bf.depTime">Departure time</span><span data-show-dir="pickup" data-i18n="bf.arrTime">Arrival time</span></label>
               <input id="flight_time" name="flight_time" type="time" value="<?= e($v['flight_time']) ?>"><?= err($errors, 'flight_time') ?></div>
           </div>
-          <p class="small" data-show-dir="drop" data-i18n="bf.dropTip">Tip: we suggest reaching the airport 2–3 hours before departure. We'll set the pickup time for you — change it if you like.</p>
-          <p class="small" data-show-dir="pickup" data-i18n="bf.pickTip">Your Pilot will track your flight and wait at arrivals.</p>
+          <p class="small" data-show-dir="drop" data-i18n="bf.dropTip2">Your pickup time must be before the departure time. We suggest a pickup that reaches the airport 2–3 hours before departure — we fill it in for you, change it if you like.</p>
+          <p class="small" data-show-dir="pickup" data-i18n="bf.pickTip2">Your pickup time must be after the arrival time. Your Pilot will wait at arrivals.</p>
+          <p class="small warn hidden" id="timeWarn"></p>
           <div class="field" style="margin-top:10px"><label for="utt_ref" data-i18n="bf.utt">Booked this flight with Unicorn Travel & Tourism? Enter UTT booking ref (optional)</label>
             <input id="utt_ref" name="utt_ref" value="<?= e($v['utt_ref']) ?>" placeholder="UTT-12345"></div>
         </div>
@@ -223,13 +249,21 @@ page_head('Book a ride', ['body' => 'page-book']);
         <div class="field"><label for="time" data-i18n="bf.pTime">Pickup time</label>
           <input id="time" name="time" type="time" value="<?= e($v['time']) ?>"<?= $ride && $ride['ride_time'] ? ' readonly' : '' ?>><?= err($errors, 'time') ?></div>
       </div>
+      <p class="small time-note" data-i18n="bf.timeVary">⏱ Pickup time is approximate and may vary by about ±1 hour (route, traffic and other passengers). Your Pilot will call you before pickup.</p>
       <div class="row">
         <div class="field"><label for="seats"><span data-hide="full" data-i18n="bk.seats">Seats</span><span data-show="full" data-i18n="bf.passengers">Passengers</span></label>
           <div class="stepper"><button type="button" data-step="-1" aria-label="Less">−</button><input id="seats" name="seats" type="number" min="1" max="<?= $ride ? (int) $ride['seats_left'] : 7 ?>" value="<?= (int) $v['seats'] ?>" inputmode="numeric"><button type="button" data-step="1" aria-label="More">+</button></div>
           <?= err($errors, 'seats') ?></div>
-        <div class="field"><label for="address" data-i18n="bf.address">Pickup address / landmark</label>
-          <input id="address" name="address" value="<?= e($v['address']) ?>" placeholder="Door no, street, landmark"><?= err($errors, 'address') ?></div>
+        <div class="field"><label for="address"><span data-addr="pickup" data-i18n="bf.address">Pickup address / landmark</span><span data-addr="drop" class="hidden" data-i18n="bf.dropAddrHome">Drop address / landmark (where we take you)</span></label>
+          <div class="inline-btn"><input id="address" name="address" value="<?= e($v['address']) ?>" placeholder="Door no, street, landmark"><button type="button" class="btn btn-ghost btn-sm map-btn" data-map="address" data-i18n="bf.onMap">📍 Map</button></div>
+          <input type="hidden" name="addr_lat" id="addr_lat" value="<?= e($v['addr_lat']) ?>"><input type="hidden" name="addr_lng" id="addr_lng" value="<?= e($v['addr_lng']) ?>">
+          <span class="field-msg ok map-set<?= $v['addr_lat'] !== '' ? '' : ' hidden' ?>" id="address_pin" data-i18n="bf.pinSet">✓ Location pinned on map</span>
+          <?= err($errors, 'address') ?></div>
       </div>
+      <div class="field" data-show="shared full tour"><label for="drop_address" data-i18n="bf.dropAddr">Drop address / landmark (optional)</label>
+        <div class="inline-btn"><input id="drop_address" name="drop_address" value="<?= e($v['drop_address']) ?>" placeholder="Where should we drop you?"><button type="button" class="btn btn-ghost btn-sm map-btn" data-map="drop_address" data-i18n="bf.onMap">📍 Map</button></div>
+        <input type="hidden" name="drop_lat" id="drop_address_lat" value="<?= e($v['drop_lat']) ?>"><input type="hidden" name="drop_lng" id="drop_address_lng" value="<?= e($v['drop_lng']) ?>">
+        <span class="field-msg ok map-set<?= $v['drop_lat'] !== '' ? '' : ' hidden' ?>" id="drop_address_pin" data-i18n="bf.pinSet">✓ Location pinned on map</span></div>
     </div>
 
     <!-- 2. Price -->
@@ -273,6 +307,8 @@ page_head('Book a ride', ['body' => 'page-book']);
       <label class="check"><input type="checkbox" name="agree" value="1" <?= post('agree') ? 'checked' : '' ?>>
         <span><span data-i18n="bf.agree">I agree to the</span> <a href="<?= e(url('policy.php')) ?>" target="_blank" data-i18n="nav.policy">cancellation policy</a></span></label>
       <?= err($errors, 'agree') ?>
+      <label class="check"><input type="checkbox" name="offers" value="1" <?= post('offers') ? 'checked' : '' ?>>
+        <span data-i18n="bf.offersOpt">Send me UniGo offers &amp; discounts on WhatsApp (optional)</span></label>
     </div>
     <button class="btn btn-gold btn-block btn-lg" type="submit" data-i18n="bf.submit">Send booking request</button>
   </form>
@@ -286,6 +322,7 @@ page_head('Book a ride', ['body' => 'page-book']);
       <div class="sum-row"><span data-i18n="bf.discount">Coupon discount</span><span id="sumDisc">₹0</span></div>
       <div class="sum-total"><span data-i18n="bf.total">Total</span><strong id="sumTotal">—</strong></div>
       <p class="small" data-i18n="bf.payLater">You pay only after we confirm and assign your Pilot.</p>
+      <p class="small" data-i18n="bf.timeVaryShort">Pickup time may vary by about ±1 hour.</p>
       <ul class="mini-policy">
         <li data-i18n="po.l1">48+ hrs before pickup: 100% refund</li>
         <li data-i18n="po.l2">24–48 hrs before: 50% refund</li>
@@ -296,4 +333,4 @@ page_head('Book a ride', ['body' => 'page-book']);
   </aside>
   <?= places_datalist() ?>
 </div>
-<?php page_foot();
+<?php map_modal(); page_foot();

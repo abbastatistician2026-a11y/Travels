@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/inc/bootstrap.php';
-$routes = rows('SELECT * FROM routes WHERE active = 1 AND featured = 1 ORDER BY id LIMIT 6');
+$rate = airport_rate_per_km();
+$towns = airport_towns();
 $rides = rides_published(9);
 page_head('Shared Taxi from Lalpet, Chidambaram & Kattumannarkoil');
 ?>
@@ -84,7 +85,7 @@ page_head('Shared Taxi from Lalpet, Chidambaram & Kattumannarkoil');
   <div class="container">
     <div class="section-head">
       <span class="eyebrow" data-i18n="rd.eyebrow">Available rides</span>
-      <h2 data-i18n="rd.title">Seats offered by our Pilots</h2>
+      <h2 data-i18n="rd.title2">Pilots looking for passengers</h2>
       <p data-i18n="rd.sub">Pick a ride and book your seat. Add a little extra to get confirmed faster.</p>
     </div>
     <div class="grid grid-3">
@@ -104,18 +105,22 @@ page_head('Shared Taxi from Lalpet, Chidambaram & Kattumannarkoil');
 
 <section id="routes" class="bg-cream">
   <div class="container">
-    <div class="section-head">
-      <span class="eyebrow" data-i18n="rt.eyebrow">Popular routes</span>
-      <h2 data-i18n="rt.title">Fixed fares on popular routes</h2>
-      <p data-i18n="rt.sub">Going somewhere else? Just type any place — request a price or offer your own fare.</p>
-    </div>
-    <div class="grid grid-3">
-      <?php foreach ($routes as $r): ?>
-        <a class="card route" href="<?= e(url('book.php?type=shared&from=' . rawurlencode($r['from_place']) . '&to=' . rawurlencode($r['to_place']))) ?>">
-          <div><div class="path"><span><?= e($r['from_place']) ?></span><span class="dash"></span><span><?= e($r['to_place']) ?></span></div><small><?= e($r['duration']) ?></small></div>
-          <div class="price"><strong><?= money($r['fare_per_seat']) ?></strong><span data-i18n="rt.perseat">per seat</span></div>
-        </a>
-      <?php endforeach; ?>
+    <div class="rate-card">
+      <div class="rate-left">
+        <span class="eyebrow" data-i18n="rc.eyebrow">✈ Airport drop &amp; pickup · Chennai (MAA)</span>
+        <h2><span data-i18n="rc.from">From just</span> <span class="rate-big">~₹<?= $rate !== null ? e(rtrim(rtrim(number_format($rate, 1), '0'), '.')) : '13' ?></span><span class="rate-unit" data-i18n="rc.perkm">/km per seat</span></h2>
+        <p data-i18n="rc.sub">Clear, fixed fares from your town to Chennai Airport — you see the exact price before you book.</p>
+        <?php if (promo_on()): ?><div class="promo-pill" data-i18n="rc.promo">🎉 Launch offer: our commission is waived — you pay the Pilot fare only!</div><?php endif; ?>
+        <p class="small rate-note" data-i18n="rc.min">* Approximate rate. Minimum charge may apply. Final fare is shown when you choose your town.</p>
+        <a href="<?= e(url('book.php?type=airport')) ?>" class="btn btn-gold" data-i18n="rc.cta">Check my fare →</a>
+      </div>
+      <div class="rate-right">
+        <strong data-i18n="rc.towns">Towns we serve</strong>
+        <div class="town-chips">
+          <?php foreach ($towns as $t): ?><a href="<?= e(url('book.php?type=airport&town=' . rawurlencode($t))) ?>"><?= e($t) ?></a><?php endforeach; ?>
+        </div>
+        <p class="small" data-i18n="rt.sub">Going somewhere else? Just type any place — request a price or offer your own fare.</p>
+      </div>
     </div>
   </div>
 </section>

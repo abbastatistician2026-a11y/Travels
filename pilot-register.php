@@ -1,7 +1,7 @@
 <?php
 require __DIR__ . '/inc/bootstrap.php';
 $vehicles = ['Sedan (4 seats)', 'SUV (6–7 seats)', 'Innova / MUV', 'Tempo Traveller'];
-$v = ['name' => '', 'phone' => '', 'email' => '', 'town' => '', 'vehicle' => $vehicles[0], 'vno' => '', 'dl' => '', 'exp' => ''];
+$v = ['name' => '', 'phone' => '', 'email' => '', 'town' => '', 'vehicle' => $vehicles[0], 'vno' => '', 'dl' => '', 'exp' => '', 'username' => '', 'password' => ''];
 $errors = []; $done = false;
 
 if (is_post()) {
@@ -13,7 +13,8 @@ if (is_post()) {
     if (mb_strlen($v['name']) < 2) $errors['name'] = 'Enter your name';
     if (!$phone) $errors['phone'] = 'Enter a valid mobile number';
     elseif (val('SELECT 1 FROM pilots WHERE phone = ?', [$phone])) $errors['phone'] = 'This number is already registered. Please log in.';
-    if ($v['email'] !== '' && !filter_var($v['email'], FILTER_VALIDATE_EMAIL)) $errors['email'] = 'Invalid email';
+    $v['username'] = username_clean($v['username']);
+    $errors += account_errors('pilot', 0, ['username' => $v['username'], 'email' => $v['email'], 'password' => $v['password']], true);
     if (!in_array($v['vehicle'], $vehicles, true)) $errors['vehicle'] = 'Choose a vehicle';
     if (!preg_match('/^[A-Z]{2}\d{1,2}[A-Z]{0,3}\d{1,4}$/', $vno)) $errors['vno'] = 'Enter vehicle number like TN31AB1234';
     if (strlen(preg_replace('/\W/', '', $v['dl'])) < 8) $errors['dl'] = 'Enter your driving licence number';
@@ -24,6 +25,7 @@ if (is_post()) {
             'phone' => $phone, 'name' => mb_substr($v['name'], 0, 100), 'email' => mb_substr($v['email'], 0, 150),
             'town' => mb_substr($v['town'], 0, 80), 'vehicle_type' => $v['vehicle'], 'vehicle_no' => $vno,
             'licence_no' => strtoupper(mb_substr($v['dl'], 0, 30)), 'experience' => (int) $v['exp'], 'status' => 'pending', 'created_at' => now(),
+            'username' => $v['username'] !== '' ? $v['username'] : null, 'password_hash' => password_hash($v['password'], PASSWORD_DEFAULT),
         ]);
         $rowsHtml = email_table(['Name' => $v['name'], 'Mobile' => show_phone($phone), 'Town' => $v['town'], 'Vehicle' => "{$v['vehicle']} $vno", 'Licence' => $v['dl'], 'Experience' => $v['exp'] . ' years']);
         notify_email(null, (string) cfg('owner.email'), 'owner', '[UniGo] New Pilot application — ' . $v['name'],
@@ -72,7 +74,12 @@ page_head('Become a Pilot');
           <div class="field"><label data-i18n="pr.dl">Driving licence no.</label><input name="dl" value="<?= e($v['dl']) ?>" style="text-transform:uppercase"><?= ferr($errors, 'dl') ?></div>
           <div class="field"><label data-i18n="pr.exp">Years of experience</label><input name="exp" type="number" min="1" max="50" value="<?= e($v['exp']) ?>"><?= ferr($errors, 'exp') ?></div>
         </div>
-        <div class="field"><label data-i18n="bf.email">Email (optional)</label><input name="email" type="email" value="<?= e($v['email']) ?>"><?= ferr($errors, 'email') ?></div>
+        <div class="field"><label data-i18n="rg.email">Email (for login codes &amp; receipts)</label><input name="email" type="email" value="<?= e($v['email']) ?>"><?= ferr($errors, 'email') ?></div>
+        <div class="row">
+          <div class="field"><label data-i18n="rg.username">Username (optional, must be unique)</label><input name="username" value="<?= e($v['username']) ?>" autocomplete="username"><?= ferr($errors, 'username') ?></div>
+          <div class="field"><label data-i18n="au.password">Password</label><input name="password" type="password" minlength="8" autocomplete="new-password" placeholder="8+ characters"><?= ferr($errors, 'password') ?></div>
+        </div>
+        <p class="small" style="margin:-6px 0 12px" data-i18n="pr.loginNote">After approval, log in with your mobile number, email or username and this password.</p>
         <button class="btn btn-gold btn-block" data-i18n="pr.submit">Submit application</button>
         <p class="small center" style="margin-top:14px"><span data-i18n="pr.have">Already a pilot?</span> <a class="link" href="<?= e(url('login.php?role=pilot')) ?>" data-i18n="pi.login">Pilot login</a></p>
       </form>

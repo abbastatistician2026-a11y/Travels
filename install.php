@@ -7,41 +7,14 @@
 require __DIR__ . '/inc/bootstrap.php';
 
 function run_schema(): void {
-    $sql = file_get_contents(ROOT . '/sql/schema.sql');
-    $sql = preg_replace('/^--.*$/m', '', $sql);
-    if (cfg('db.driver') === 'sqlite') {
-        $sql = str_replace(['INT AUTO_INCREMENT PRIMARY KEY', ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'],
-            ['INTEGER PRIMARY KEY AUTOINCREMENT', ''], $sql);
-        $sql = preg_replace('/CREATE INDEX (\w+)/', 'CREATE INDEX IF NOT EXISTS $1', $sql);
-    }
-    foreach (array_filter(array_map('trim', explode(';', $sql))) as $stmt) {
-        try { db()->exec($stmt); }
-        catch (PDOException $ex) {
-            // "Duplicate key name" when indexes already exist on re-run is fine.
-            if (!str_contains($ex->getMessage(), 'Duplicate key name')) throw $ex;
-        }
-    }
+    migrate_db();
+    setting_set('schema_version', SCHEMA_VERSION);
 }
 
 function seed_routes(): void {
     if ((int) val('SELECT COUNT(*) FROM routes') > 0) return;
-    // [from, to, pilot fare (what the Pilot gets), duration]. Customer fare = pilot fare + commission.
-    // Airport drop/pickup from the surrounding towns: ₹3,000 per person to the Pilot.
-    // Other fares are SAMPLES — change everything in Admin → Routes & fares.
-    $pct = (float) cfg('default_commission', 10);
-    $r = [];
-    foreach (['Lalpet', 'Chidambaram', 'Kattumannarkoil', 'Sethiathope', 'Bhuvanagiri', 'Srimushnam'] as $town) {
-        $r[] = [$town, 'Chennai Airport (MAA)', 3000, '~4.5–5.5 hrs'];
-    }
-    $r[] = ['Lalpet', 'Chennai', 800, '~5 hrs'];
-    $r[] = ['Chidambaram', 'Chennai', 760, '~5 hrs'];
-    $r[] = ['Kattumannarkoil', 'Chennai', 850, '~5.5 hrs'];
-    $r[] = ['Chidambaram', 'Puducherry', 300, '~1.5 hrs'];
-    foreach ($r as $i => [$f, $t, $pilot, $d]) {
-        insert('routes', ['from_place' => $f, 'to_place' => $t, 'pilot_fare' => $pilot, 'commission_pct' => $pct,
-            'fare_per_seat' => price_with_commission($pilot, $pct), 'full_cab_fare' => null, 'duration' => $d,
-            'featured' => in_array($i, [0, 1, 2, 6, 7, 8], true) ? 1 : 0, 'active' => 1]);
-    }
+    // Standard Chennai Airport (MAA) fares — change them any time in Admin → Routes & fares.
+    load_standard_fares();
 }
 
 $hasAdmin = false;

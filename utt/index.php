@@ -265,7 +265,7 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
 <section class="py-10">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
     <a href="<?= e(unigo_link()) ?>" target="_blank" rel="noopener" class="unigo-ad group flex flex-col md:flex-row items-center gap-6 rounded-3xl p-6 sm:p-8 shadow-card-lux">
-      <img src="<?= e(url('assets/img/unigo-mark.svg')) ?>" alt="UniGo" class="w-20 h-20 rounded-2xl shadow-lg shrink-0">
+      <img src="<?= e(url('assets/img/unigo-mark.png')) ?>" alt="UniGo" class="w-20 h-20 rounded-2xl shadow-lg shrink-0">
       <div class="flex-1 text-center md:text-left">
         <span class="text-[11px] font-black uppercase tracking-widest text-brand-amber">🚖 UniGo · by Unicorn Travel &amp; Tourism</span>
         <h3 class="text-2xl font-display font-black text-white mt-1"><?= e(st('unigo_title')) ?></h3>

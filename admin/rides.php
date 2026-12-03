@@ -10,7 +10,7 @@ if (is_post()) {
     if ($r) {
         $pilotFare = max(0, (int) post('pilot_fare'));
         $pct = post('pct') === '' ? $defPct : (float) post('pct');
-        $fare = post('fare_per_seat') !== '' ? (int) post('fare_per_seat') : price_with_commission($pilotFare, $pct);
+        $fare = post('fare_per_seat') !== '' ? (int) post('fare_per_seat') : customer_price_for($pilotFare, $pct);
         $total = max(1, min(12, (int) post('seats_total')));
         $booked = (int) $r['seats_total'] - (int) $r['seats_left'];
         $upd = [
@@ -69,8 +69,8 @@ admin_head('Pilot rides');
       <div class="field"><label>Seats</label><input type="number" name="seats_total" min="1" max="12" value="<?= (int) $r['seats_total'] ?>"></div>
       <div class="field"><label>Pilot fare / person</label><input type="number" name="pilot_fare" min="0" value="<?= (int) $r['pilot_fare'] ?>" class="rf-pilot"></div>
       <div class="field"><label>Commission %</label><input type="number" name="pct" step="0.5" value="<?= $r['fare_per_seat'] && $r['pilot_fare'] ? round(($r['fare_per_seat'] - $r['pilot_fare']) / $r['pilot_fare'] * 100, 1) : e($defPct) ?>" class="rf-pct"></div>
-      <div class="field"><label>Customer price / person</label><input type="number" name="fare_per_seat" min="0" value="<?= e($r['fare_per_seat'] ?? price_with_commission((int) $r['pilot_fare'], $defPct)) ?>" class="rf-fare"></div>
-      <div class="field"><label>Your profit / person</label><div class="rf-profit" style="padding:12px 0;font-weight:800;color:var(--green)"><?= money(($r['fare_per_seat'] ?? price_with_commission((int) $r['pilot_fare'], $defPct)) - $r['pilot_fare']) ?></div></div>
+      <div class="field"><label>Customer price / person</label><input type="number" name="fare_per_seat" min="0" value="<?= e($r['fare_per_seat'] ?? customer_price_for((int) $r['pilot_fare'], $defPct)) ?>" class="rf-fare"></div>
+      <div class="field"><label>Your profit / person</label><div class="rf-profit" style="padding:12px 0;font-weight:800;color:var(--green)"><?= money(($r['fare_per_seat'] ?? customer_price_for((int) $r['pilot_fare'], $defPct)) - $r['pilot_fare']) ?></div></div>
     </div>
     <div class="field"><label>Note to Pilot (optional)</label><input name="admin_note" value="<?= e($r['admin_note']) ?>"></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
