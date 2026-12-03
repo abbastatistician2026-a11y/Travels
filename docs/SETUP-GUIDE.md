@@ -35,6 +35,7 @@ need a few days of approval by Meta and Razorpay. You can add them later; the we
 - [Part Q — Troubleshooting](#part-q--troubleshooting)
 - [Part R — The Unicorn Travel & Tourism website (utt folder)](#part-r--the-unicorn-travel--tourism-website-utt-folder)
 - [Part S — December update: what's new & what to do next](#part-s--december-update-whats-new--what-to-do-next)
+- [Part T — Replacing the old UniGo site already online](#part-t--replacing-the-old-unigo-site-already-online)
 - [Appendix — Test UniGo on your laptop first](#appendix--test-unigo-on-your-laptop-first)
 
 ---
@@ -813,6 +814,58 @@ npx tailwindcss@3 -c tools/tailwind.config.js -i tools/tailwind.in.css -o assets
 The map uses **OpenStreetMap** (free, no key). Their rule is "light use": fine for a growing local service. If you later get very busy, or want Google's map look, switch to Google Maps (it needs a Google Cloud account with billing; it has a monthly free allowance). Ask a developer: only `assets/js/map.js` needs changing.
 
 Live tracking works through the browser: the Pilot must keep the Pilot app page **open with the screen on** while driving. The Play Store app (later) can track in the background.
+
+---
+
+## Part T — Replacing the old UniGo site already online
+
+Use this if `unigo.unicorntravelandtourism.com` already shows an older UniGo version.
+
+### T1. Find out which old version you have (1 minute)
+hPanel → Websites → *unicorntravelandtourism.com* → **Files → File Manager** → open the subdomain's folder
+(usually `public_html/unigo`). Look at the files:
+
+| You see | You have | Follow |
+|---|---|---|
+| `index.html`, `login.html`, `dashboard.html`, **no** `index.php` | the first design-only version (no database) | **T2 → T3 → T4 → T5 (first-time setup)** |
+| `index.php`, `install.php`/`admin/`, `inc/` folders | an earlier PHP version | **T2 → T3 → T6 (quick update)** |
+
+### T2. Back up the old site (2 minutes)
+1. In File Manager, open the **folder above** the subdomain folder. Right-click the subdomain folder (e.g. `unigo`) → **Compress** → ZIP → then right-click the ZIP → **Download**.
+2. If you had the PHP version: hPanel → **Databases → phpMyAdmin** → select the UniGo database → **Export** → **Go** (downloads a `.sql` backup).
+
+### T3. Put the new files in place
+1. GitHub → repository → branch **`claude/upbeat-maxwell-3u9v4o`** → **Code → Download ZIP** → unzip on your computer.
+2. In the unzipped folder you see `index.php`, `book.php`, `admin`, `assets`, `inc`, `utt`… Select **everything except the `utt` folder**
+   (UTT is your main website, Part R) — include hidden `.htaccess` (Windows: View → Hidden items; Mac: Cmd+Shift+.) → compress to `unigo-new.zip`.
+3. File Manager → open the subdomain folder (`public_html/unigo`):
+   - **Design-only version:** select all old files → **Delete** (you have the backup).
+   - **PHP version:** delete everything **except** `inc/config.php` **if** your settings file is there (if your settings file is
+     `unigo-config.php` one folder up, it's outside this folder and safe — delete everything here).
+4. **Upload** `unigo-new.zip` → right-click → **Extract** here → delete the ZIP.
+5. Check you now see `index.php`, `.htaccess`, `admin/`, `api/`, `assets/`, `inc/`, `pilot/`… and **no** `index.html`.
+
+> **Using Hostinger Git instead?** hPanel → Advanced → Git: if the repository is already connected, make sure the **branch** is
+> `claude/upbeat-maxwell-3u9v4o` (or merge it into `main` on GitHub first), then click **Deploy**. Git copies the `utt` folder too —
+> that's fine, it's blocked and does nothing inside UniGo.
+
+### T4. First-time setup (only if the old site was design-only)
+Do **Part C4** (database), **C5** (mailbox), **Part E** (settings file `unigo-config.php` one folder above the subdomain folder —
+the website itself shows the exact path if it can't find it), then **Part F** (`/install.php`, then delete it).
+In the settings file use `'otp' => ['provider' => 'email']`.
+
+### T5. After first-time setup
+Continue with **Part S2 steps 2–8** (check fares, contacts, add Pilots, test with two phones).
+
+### T6. Quick update (old PHP version)
+1. Open `https://unigo.unicorntravelandtourism.com` once — the database **upgrades itself** (new fields for maps, login, offers…).
+2. If you see “not installed”/“not configured”: your settings file was deleted or moved — put it back from the backup (T2) as described in Part E.
+3. In your settings file change `'otp' => ['provider' => 'dev']` to `'email'` if it still says `dev`.
+4. Owner panel → **Routes & fares** → click **Load / reset standard fares** (adds your 30 airport fares; your other routes stay).
+5. Delete `install.php` if it was uploaded again.
+6. Continue with **Part S2 steps 3–8**.
+
+**Tip:** if a page still looks old, press **Ctrl + F5** (phone: close and reopen the browser tab).
 
 ---
 
