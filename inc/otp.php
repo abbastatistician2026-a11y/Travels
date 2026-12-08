@@ -121,7 +121,8 @@ function account_errors(string $role, int $id, array $d, bool $passwordRequired)
 }
 
 /* ---------- Email check before booking (one-time code) ---------- */
-function email_key(string $email): string { return 'e:' . substr(hash('sha256', strtolower(trim($email))), 0, 36); }
+/** Short key (15 chars) so it also fits databases created by early versions, where otps.phone is VARCHAR(15). */
+function email_key(string $email): string { return 'e:' . substr(hash('sha256', strtolower(trim($email))), 0, 13); }
 
 /** Is this email verified for the current visitor (this session, or a logged-in customer who verified it before)? */
 function email_verified(string $email): bool {
