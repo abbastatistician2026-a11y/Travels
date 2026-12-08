@@ -48,7 +48,7 @@ function login_code_send(string $role, array $a): array {
         return [false, 'Too many codes requested. Please wait a few minutes and try again.', null];
     }
     $code = (string) random_int(100000, 999999);
-    q('DELETE FROM otps WHERE phone = ? AND role = ?', [$key, $role]);
+    q('DELETE FROM otps WHERE phone = ? AND role = ? AND expires_at < ?', [$key, $role, now()]);
     insert('otps', ['phone' => $key, 'role' => $role, 'code_hash' => password_hash($code, PASSWORD_DEFAULT),
         'attempts' => 0, 'expires_at' => date('Y-m-d H:i:s', time() + 600), 'created_at' => now()]);
 
@@ -81,14 +81,26 @@ function login_code_send(string $role, array $a): array {
     return [false, 'This account has no email address for login codes. Log in with your password, or contact UniGo to add an email.', null];
 }
 
+/**
+ * Check a code against the unexpired codes sent for this key (the latest 3), so a code
+ * from an email that arrived late still works after "Send again". Each code allows 5 tries.
+ */
+function otp_check(string $key, string $role, string $code): bool {
+    $code = preg_replace('/\D/', '', $code);
+    if (strlen($code) !== 6) return false;
+    $list = rows('SELECT * FROM otps WHERE phone = ? AND role = ? AND expires_at >= ? AND attempts < 5 ORDER BY id DESC LIMIT 3', [$key, $role, now()]);
+    foreach ($list as $o) {
+        if (password_verify($code, $o['code_hash'])) {
+            q('DELETE FROM otps WHERE phone = ? AND role = ?', [$key, $role]);
+            return true;
+        }
+    }
+    foreach ($list as $o) update('otps', (int) $o['id'], ['attempts' => (int) $o['attempts'] + 1]);
+    return false;
+}
+
 function login_code_verify(string $role, int $id, string $code): bool {
-    $key = $role[0] . ':' . $id;
-    $o = row('SELECT * FROM otps WHERE phone = ? AND role = ? ORDER BY id DESC LIMIT 1', [$key, $role]);
-    if (!$o || $o['expires_at'] < now() || (int) $o['attempts'] >= 5) return false;
-    update('otps', (int) $o['id'], ['attempts' => (int) $o['attempts'] + 1]);
-    if (!password_verify($code, $o['code_hash'])) return false;
-    q('DELETE FROM otps WHERE id = ?', [$o['id']]);
-    return true;
+    return otp_check($role[0] . ':' . $id, $role, $code);
 }
 
 /** Validate account fields shared by register / account / admin forms. Returns errors. */
@@ -129,7 +141,7 @@ function email_code_send(string $email): array {
         return [false, 'Too many codes requested. Please wait a few minutes and try again.', null];
     }
     $code = (string) random_int(100000, 999999);
-    q('DELETE FROM otps WHERE phone = ? AND role = ?', [$key, 'email']);
+    q('DELETE FROM otps WHERE phone = ? AND role = ? AND expires_at < ?', [$key, 'email', now()]);
     insert('otps', ['phone' => $key, 'role' => 'email', 'code_hash' => password_hash($code, PASSWORD_DEFAULT),
         'attempts' => 0, 'expires_at' => date('Y-m-d H:i:s', time() + 600), 'created_at' => now()]);
     if (is_local() && cfg('otp.provider', 'email') === 'dev') return [true, 'TEST MODE — your code is shown below.', $code];
@@ -145,11 +157,8 @@ function email_code_send(string $email): array {
 
 function email_code_verify(string $email, string $code): bool {
     $email = strtolower(trim($email));
-    $o = row('SELECT * FROM otps WHERE phone = ? AND role = ? ORDER BY id DESC LIMIT 1', [email_key($email), 'email']);
-    if (!$o || $o['expires_at'] < now() || (int) $o['attempts'] >= 5) return false;
-    update('otps', (int) $o['id'], ['attempts' => (int) $o['attempts'] + 1]);
-    if (!preg_match('/^\d{6}$/', $code) || !password_verify($code, $o['code_hash'])) return false;
-    q('DELETE FROM otps WHERE id = ?', [$o['id']]);
+    if ($email !== '' && hash_equals((string) ($_SESSION['email_ok'] ?? ''), $email)) return true; // already verified (double tap)
+    if (!otp_check(email_key($email), 'email', $code)) return false;
     $_SESSION['email_ok'] = $email;
     if ($me = current_customer()) {
         if (strtolower($me['email']) === $email || $me['email'] === '') update('customers', (int) $me['id'], ['verified_email' => $email] + ($me['email'] === '' ? ['email' => $email] : []));

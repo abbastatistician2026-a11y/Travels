@@ -351,7 +351,7 @@ page_head('Book a ride', ['body' => 'page-book']);
       <div class="field email-check<?= $emOk ? ' is-ok' : '' ?>" id="emailCheck"><label for="email" data-i18n="bf.email3">Email (we send your e-ticket here)</label>
         <div class="inline-btn"><input id="email" name="email" type="email" value="<?= e($v['email']) ?>" autocomplete="email" required placeholder="you@example.com">
           <button type="button" class="btn btn-ghost btn-sm" id="emailSend" data-i18n="ev.send">Send code</button><span class="ev-ok" data-i18n="ev.ok">✓ Verified</span></div>
-        <div class="inline-btn ev-code hidden" id="emailCodeRow"><input id="email_code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6-digit code" data-i18n-ph="ev.ph">
+        <div class="inline-btn ev-code hidden" id="emailCodeRow"><input id="email_code" inputmode="numeric" maxlength="12" autocomplete="one-time-code" placeholder="6-digit code" data-i18n-ph="ev.ph">
           <button type="button" class="btn btn-navy btn-sm" id="emailVerify" data-i18n="ev.verify">Verify</button></div>
         <p class="field-msg" id="emailMsg" aria-live="polite"><?= $emOk ? '' : '<span data-i18n="ev.why">We email you a 6-digit code to check your email before booking.</span>' ?></p>
         <?= err($errors, 'email') ?></div>

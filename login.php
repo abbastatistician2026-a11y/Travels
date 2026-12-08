@@ -50,6 +50,8 @@ if (is_post()) {
         }
         $mode = 'code';
     }
+    // A second tap on "Verify" after the first one already logged in: just continue.
+    if ($a === 'verify' && !$pending && user($role)) redirect(url($role === 'pilot' ? 'pilot/' : 'my-bookings.php'));
     if ($a === 'verify' && $pending) {
         $mode = 'code';
         if (login_code_verify($pending['role'], $pending['id'], preg_replace('/\D/', '', post('code')))) {
@@ -107,10 +109,10 @@ page_head('Log in', ['noindex' => true]);
 
       <?php else: ?>
         <div class="alert alert-ok"><?= e($pending['msg']) ?><?php if ($pending['dev']): ?> <strong><?= e($pending['dev']) ?></strong><?php endif; ?></div>
-        <form method="post">
+        <form method="post" onsubmit="this.querySelector('button').disabled=true">
           <?= csrf_field() ?><input type="hidden" name="action" value="verify">
           <label class="small" for="code" data-i18n="au.enterCode">Enter the 6-digit code</label>
-          <input class="otp-single" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="\d{6}" placeholder="••••••" required autofocus>
+          <input class="otp-single" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" pattern="[\d\s-]{6,12}" placeholder="••••••" required autofocus>
           <button class="btn btn-gold btn-block" data-i18n="au.verify">Verify & continue</button>
         </form>
         <form method="post" style="margin-top:12px"><?= csrf_field() ?><button class="link small" name="action" value="restart" data-i18n="au.restart">Use a different account / send again</button></form>

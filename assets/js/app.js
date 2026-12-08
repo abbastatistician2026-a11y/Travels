@@ -361,14 +361,20 @@ function initBook() {
     } catch { evSay(t('ev.net', 'Network problem. Please try again.'), false); }
     setTimeout(() => { b.disabled = false; }, 20000);
   });
+  let evBusy = '';
   const evVerify = async () => {
     const code = $('#email_code').value.replace(/\D/g, '');
+    // Ignore a second check of the same code (auto-check on the 6th digit + Verify/Enter) and checks after success.
+    if (ev.classList.contains('is-ok') || evBusy === code) return;
     if (code.length !== 6) { evSay(t('ev.six', 'Enter the 6-digit code from the email.'), false); return; }
+    evBusy = code; evSay(t('ev.checking', 'Checking…'));
     try {
       const d = await evPost({ action: 'verify', code });
+      if (ev.classList.contains('is-ok')) return;
       evSay(d.ok ? '' : d.msg, d.ok);
       if (d.ok) { emOkFor = emIn.value.trim().toLowerCase(); ev.classList.add('is-ok'); $('#emailCodeRow').classList.add('hidden'); }
     } catch { evSay(t('ev.net', 'Network problem. Please try again.'), false); }
+    finally { evBusy = ''; }
   };
   $('#emailVerify')?.addEventListener('click', evVerify);
   $('#email_code')?.addEventListener('input', e => { if (e.target.value.replace(/\D/g, '').length === 6) evVerify(); });
