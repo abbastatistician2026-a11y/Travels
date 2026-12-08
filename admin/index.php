@@ -21,6 +21,7 @@ $k = [
     'verify' => (int) val("SELECT COUNT(*) FROM bookings WHERE status = 'payment_review'"),
     'assign' => (int) val("SELECT COUNT(*) FROM bookings WHERE status = 'confirmed' AND pilot_id IS NULL"),
     'rides' => (int) val("SELECT COUNT(*) FROM rides WHERE status = 'pending'"),
+    'online' => (int) val("SELECT COUNT(*) FROM pilots WHERE online = 1 AND status = 'approved'"),
     'today' => (int) val("SELECT COUNT(*) FROM bookings WHERE status IN ('paid','matched') AND travel_date = ?", [date('Y-m-d')]),
     'profit' => (int) val("SELECT COALESCE(SUM(total_amount - pilot_fare * CASE WHEN trip_type = 'full' THEN 1 ELSE seats END), 0) FROM bookings WHERE status IN ('paid','completed') AND pilot_fare IS NOT NULL AND paid_at >= ?", [date('Y-m-01 00:00:00')]),
 ];
@@ -32,6 +33,7 @@ admin_head('Bookings');
   <a class="kpi<?= $k['assign'] ? ' kpi-hot' : '' ?>" href="?status=confirmed"><span>🧑‍✈️ Need a Pilot</span><strong><?= $k['assign'] ?></strong></a>
   <a class="kpi" href="<?= e(url('admin/rides.php?status=pending')) ?>"><span>🛣 Pilot rides to approve</span><strong><?= $k['rides'] ?></strong></a>
   <a class="kpi" href="?status=payment_review"><span>💳 UPI payments to verify</span><strong><?= $k['verify'] ?></strong></a>
+  <a class="kpi" href="<?= e(url('admin/pilots.php?status=online')) ?>"><span>🟢 Pilots online now</span><strong><?= $k['online'] ?></strong></a>
   <div class="kpi"><span>🚖 Trips today</span><strong><?= $k['today'] ?></strong></div>
   <div class="kpi"><span>💰 Profit this month (paid)</span><strong><?= money($k['profit']) ?></strong></div>
 </div>

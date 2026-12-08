@@ -136,3 +136,42 @@ function json_out($data, int $code = 200): never {
     echo json_encode($data);
     exit;
 }
+
+/* ---------------- Photo uploads (Pilot photo, car photo, car-type photos) ---------------- */
+/**
+ * Save an uploaded photo safely: only real JPEG/PNG/WebP images up to 6 MB; the picture is re-drawn
+ * (resized to max 1200 px, EXIF/hidden data removed) and saved as JPEG under uploads/<dir>/ with a random name.
+ * @return array [relative path|null, error|null]  — [null, null] when no file was chosen.
+ */
+function save_photo(string $field, string $dir): array {
+    $f = $_FILES[$field] ?? null;
+    if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) return [null, null];
+    if ($f['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($f['tmp_name'])) return [null, 'Upload failed. Please try again.'];
+    if ($f['size'] > 6 * 1024 * 1024) return [null, 'Photo is too big (max 6 MB).'];
+    $info = @getimagesize($f['tmp_name']);
+    if (!$info || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true)) return [null, 'Please choose a JPG, PNG or WebP photo.'];
+    if (!function_exists('imagecreatetruecolor')) return [null, 'Photo upload needs the PHP GD extension.'];
+    $src = match ($info[2]) { IMAGETYPE_JPEG => @imagecreatefromjpeg($f['tmp_name']), IMAGETYPE_PNG => @imagecreatefrompng($f['tmp_name']), default => @imagecreatefromwebp($f['tmp_name']) };
+    if (!$src) return [null, 'This photo could not be read.'];
+    [$w, $h] = [imagesx($src), imagesy($src)];
+    $k = min(1, 1200 / max($w, $h));
+    $nw = max(1, (int) round($w * $k)); $nh = max(1, (int) round($h * $k));
+    $dst = imagecreatetruecolor($nw, $nh);
+    imagefill($dst, 0, 0, imagecolorallocate($dst, 255, 255, 255));
+    imagecopyresampled($dst, $src, 0, 0, 0, 0, $nw, $nh, $w, $h);
+    $dir = preg_replace('/[^a-z0-9_-]/', '', $dir);
+    $abs = dirname(__DIR__) . "/uploads/$dir";
+    if (!is_dir($abs) && !@mkdir($abs, 0755, true)) return [null, 'Could not create the uploads folder.'];
+    $guard = dirname(__DIR__) . '/uploads/.htaccess';   // never run scripts from uploads/
+    if (!is_file($guard)) @file_put_contents($guard, "Options -Indexes\n<FilesMatch \"\\.(php|phtml|phar|pl|py|cgi|sh|html?|svg|js)$\">\nRequire all denied\n</FilesMatch>\n");
+    $name = bin2hex(random_bytes(10)) . '.jpg';
+    if (!imagejpeg($dst, "$abs/$name", 82)) return [null, 'Could not save the photo.'];
+    imagedestroy($src); imagedestroy($dst);
+    return ["uploads/$dir/$name", null];
+}
+/** Delete a previously saved photo (only files inside uploads/). */
+function delete_photo(?string $rel): void {
+    if (!$rel || !preg_match('#^uploads/[a-z0-9_-]+/[a-f0-9]{20}\.jpg$#', $rel)) return;
+    @unlink(dirname(__DIR__) . '/' . $rel);
+}
+function photo_url(?string $rel): string { return $rel ? url($rel) : ''; }

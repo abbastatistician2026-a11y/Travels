@@ -71,6 +71,20 @@ page_head('Shared Taxi, Airport Cabs & Tours — All over Tamil Nadu & Pondy');
   </div>
 </section>
 
+<section class="trust" aria-label="Why UniGo">
+  <div class="container trust-row">
+    <div><i>🛡️</i><b data-i18n="tr1.t">Verified Pilots</b><small data-i18n="tr1.d">Licence &amp; papers checked</small></div>
+    <div><i>🔒</i><b data-i18n="tr2.t"><?= pay_mode() === 'both' ? 'Pay online or cash' : 'Secure payment' ?></b><small data-i18n="tr2.d">UPI · card · no hidden charges</small></div>
+    <div><i>🎫</i><b data-i18n="tr3.t">Instant e-ticket</b><small data-i18n="tr3.d">On WhatsApp &amp; email</small></div>
+    <div><i>📍</i><b data-i18n="tr4.t">Live tracking</b><small data-i18n="tr4.d">Share with family</small></div>
+    <div><i>↩️</i><b data-i18n="tr5.t">Easy cancellation</b><small data-i18n="tr5.d">Full refund 48 hrs before</small></div>
+  </div>
+</section>
+<?php if ($ao = adv_offer()): ?>
+<div class="container"><div class="offer-card"><span class="offer-tag" data-i18n="of.tag">OFFER</span>
+  <div><b><span data-i18n="of.adv">Pay online in advance and save</span> <?= e(adv_offer_text()) ?></b><small data-i18n="of.advD">Compared with paying cash to the Pilot. Choose “Pay online in advance” while booking.</small></div>
+  <a class="btn btn-gold btn-sm" href="<?= e(url('book.php')) ?>" data-i18n="btn.book">Book now</a></div></div>
+<?php endif; ?>
 <?= ads_ticker() ?>
 <?php if ($ad = utt_ad('strip')): ?><div class="container ad-strip-wrap"><?= $ad ?></div><?php endif; ?>
 
@@ -101,7 +115,7 @@ page_head('Shared Taxi, Airport Cabs & Tours — All over Tamil Nadu & Pondy');
     <div class="grid grid-3">
       <?php foreach ($rides as $r): ?>
         <a class="card route ride-card" href="<?= e(url('book.php?ride=' . (int) $r['id'])) ?>">
-          <div><div class="path"><span><?= e($r['from_place']) ?></span><span class="dash"></span><span><?= e($r['to_place']) ?></span></div>
+          <div><?php if ($r['car_photo']): ?><img class="ride-car" src="<?= e(photo_url($r['car_photo'])) ?>" alt="" loading="lazy"><?php endif; ?><div class="path"><span><?= e($r['from_place']) ?></span><span class="dash"></span><span><?= e($r['to_place']) ?></span></div>
             <div class="when">📅 <?= e(date('D, d M', strtotime($r['ride_date']))) ?><?= $r['ride_time'] ? ' · ' . e(date('g:i A', strtotime($r['ride_time']))) : '' ?></div>
             <small>🧑‍✈️ <?= e($r['pilot_name']) ?> · <?= e($r['vehicle_type']) ?></small>
             <div class="seats"><?= (int) $r['seats_left'] ?> <span data-i18n="rd.left">seats left</span></div></div>

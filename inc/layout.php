@@ -80,6 +80,9 @@ function utt_ad(string $variant = 'wide'): string {
 }
 
 function page_foot(): void {
+    $u = user();
+    $land = val("SELECT value FROM contacts WHERE kind = 'phone' AND active = 1 ORDER BY sort, id LIMIT 1") ?: '04144454653';
+    $tel = '+91' . substr(preg_replace('/\D/', '', (string) $land), -10);
     ?>
 <footer class="footer">
   <div class="container">
@@ -120,6 +123,14 @@ function page_foot(): void {
     </div>
   </div>
 </footer>
+<?php $cur = basename($_SERVER['SCRIPT_NAME'] ?? ''); $mine = $u && $u['role'] === 'pilot' ? url('pilot/') : url('my-bookings.php'); ?>
+<nav class="tabbar" aria-label="App menu">
+  <a href="<?= e(url('')) ?>" class="<?= $cur === 'index.php' && !str_contains($_SERVER['SCRIPT_NAME'] ?? '', '/pilot/') ? 'on' : '' ?>"><i>🏠</i><span data-i18n="tb.home">Home</span></a>
+  <a href="<?= e(url('book.php')) ?>" class="<?= $cur === 'book.php' ? 'on' : '' ?>"><i>🎫</i><span data-i18n="tb.book">Book</span></a>
+  <a href="<?= e($mine) ?>" class="<?= in_array($cur, ['my-bookings.php', 'booking.php'], true) ? 'on' : '' ?>"><i>🧾</i><span data-i18n="tb.trips">My trips</span></a>
+  <a href="<?= e(url('help.php')) ?>" class="<?= $cur === 'help.php' ? 'on' : '' ?>"><i>💬</i><span data-i18n="tb.help">Help</span></a>
+  <a href="tel:<?= e($tel) ?>"><i>📞</i><span data-i18n="tb.call">Call</span></a>
+</nav>
 <a class="wa" href="<?= e(wa_link(whatsapp_number(), 'Hi UniGo! I need help with a booking.')) ?>" target="_blank" rel="noopener" aria-label="WhatsApp">
   <svg viewBox="0 0 32 32"><path d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3zm0 23.7c-2 0-4-.6-5.7-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.7 10.7 0 1 1 16 26.7zm5.9-8c-.3-.2-1.9-1-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7 0a8.8 8.8 0 0 1-4.4-3.8c-.3-.6.3-.5 1-1.7.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.9.4 3.7 3.7 0 0 0-1.1 2.7 6.4 6.4 0 0 0 1.3 3.4 14.6 14.6 0 0 0 5.6 5c2.1.9 2.9 1 4 .8a3.4 3.4 0 0 0 2.2-1.6 2.8 2.8 0 0 0 .2-1.6c0-.1-.3-.2-.6-.4z"/></svg>
 </a>

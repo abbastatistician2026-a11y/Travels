@@ -104,7 +104,9 @@ function ticket_pdf(array $b): string {
     }
     $y += 6;
     $pdf->text(40, $y, 'PAYMENT', 11, true, '#A27718'); $y += 18;
-    $row('Amount paid', money($b['total_amount']) . ($b['payment_method'] ? '  (' . strtoupper($b['payment_method']) . ($b['payment_ref'] ? ' ' . $b['payment_ref'] : '') . ')' : ''));
+    if (is_cash($b)) $row('Pay in cash to Pilot', money($b['total_amount']));
+    else $row('Amount paid', money($b['total_amount']) . ($b['payment_method'] ? '  (' . strtoupper($b['payment_method']) . ($b['payment_ref'] ? ' ' . $b['payment_ref'] : '') . ')' : '')
+        . ((int) $b['adv_discount'] ? '  - advance offer saved ' . money($b['adv_discount']) : ''));
 
     // Rules box
     $y += 10;

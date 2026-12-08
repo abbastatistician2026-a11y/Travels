@@ -41,6 +41,18 @@ if (is_post()) {
         redirect($self);
     }
 
+    if ($action === 'paychoice' && pay_mode() === 'both' && in_array($b['status'], ['requested', 'confirmed', 'matched'], true)) {
+        $pc = post('pay_choice') === 'cash' ? 'cash' : 'advance';
+        if ($pc !== $b['pay_choice']) {
+            update('bookings', (int) $b['id'], ['pay_choice' => $pc]);
+            $b = booking_recalc((int) $b['id']);
+            booking_log((int) $b['id'], $b['status'], 'Customer chose: ' . PAY_CHOICES[$pc], 'customer');
+            if ($pc === 'cash' && $b['status'] === 'matched') $b = confirm_cash($b, 'customer');
+        }
+        flash($pc === 'cash' ? 'OK — you will pay cash to your Pilot.' : 'OK — you will pay online in advance.', 'ok', $pc === 'cash' ? 'pay.toCash' : 'pay.toAdv');
+        redirect($self);
+    }
+
     if ($action === 'cancel' && can_cancel($b)) {
         if (!post('confirm')) { flash('Tick the box to confirm cancellation.', 'err'); redirect($self . '#cancel'); }
         booking_cancel($b, 'customer', post('reason') ?: 'Cancelled by customer');
@@ -99,7 +111,7 @@ page_head('Booking ' . $b['ref'], ['noindex' => true]);
   <?php if ($b['status'] !== 'cancelled'): ?>
   <ol class="progress">
     <?php foreach ($steps as $s => $key): $i = array_search($s, $order, true); ?>
-      <li class="<?= $curIdx !== false && ($i < $curIdx || $b['status'] === 'completed') ? 'done' : ($i === $curIdx ? 'now' : '') ?>"><span data-i18n="<?= $key ?>"><?= e(['Booked', 'Confirmed', 'Pilot matched', 'Paid', 'Completed'][$i]) ?></span></li>
+      <li class="<?= $curIdx !== false && ($i < $curIdx || $b['status'] === 'completed') ? 'done' : ($i === $curIdx ? 'now' : '') ?>"><?php $cashStep = $i === 3 && is_cash($b); ?><span data-i18n="<?= $cashStep ? 'pay.step' : $key ?>"><?= e($cashStep ? 'Pay on trip' : ['Booked', 'Confirmed', 'Pilot matched', 'Paid', 'Completed'][$i]) ?></span></li>
     <?php endforeach; ?>
   </ol>
   <?php endif; ?>
@@ -125,6 +137,7 @@ page_head('Booking ' . $b['ref'], ['noindex' => true]);
     case 'paid': ?>
       <h3 data-i18n="bv.paidT">Travel confirmed 🚖</h3>
       <p data-i18n="bv.paidD">Your Pilot will call you before pickup. Happy journey!</p>
+      <?php if (is_cash($b) && $b['total_amount'] !== null): ?><p class="cash-due">💵 <span data-i18n="pay.cashDue">Pay in cash to your Pilot:</span> <strong><?= money($b['total_amount']) ?></strong></p><?php endif; ?>
       <div class="btn-row">
         <a class="btn btn-gold" href="<?= e(ticket_link($b)) ?>" data-i18n="bv.ticket">⬇ Download e-ticket (PDF)</a>
         <a class="btn btn-ghost" href="https://wa.me/?text=<?= rawurlencode('Track my UniGo taxi live: ' . track_link($b)) ?>" target="_blank" rel="noopener" data-i18n="bv.shareFamily">📤 Share live tracking with family</a>
@@ -165,11 +178,14 @@ page_head('Booking ' . $b['ref'], ['noindex' => true]);
 
   <?php if ($p && in_array($b['status'], ['matched', 'payment_review', 'paid'], true)): ?>
     <div class="pilot-card">
-      <div class="avatar">🧑‍✈️</div>
+      <?php if (!empty($p['photo'])): ?><img class="avatar avatar-img" src="<?= e(photo_url($p['photo'])) ?>" alt="Your Pilot" loading="lazy"><?php else: ?><div class="avatar">🧑‍✈️</div><?php endif; ?>
       <div><strong><?= e($p['name']) ?></strong><div class="small"><?= e($p['vehicle_type']) ?> · <?= e($p['vehicle_no']) ?></div>
         <?php $avg = val('SELECT AVG(pilot_rating) FROM feedback WHERE pilot_id = ?', [$p['id']]); if ($avg): ?><div class="small">⭐ <?= number_format((float) $avg, 1) ?></div><?php endif; ?></div>
       <a class="btn btn-ghost btn-sm" href="tel:+<?= e($p['phone']) ?>" data-i18n="bv.call">📞 Call</a>
     </div>
+    <?php if ($carImg = $p['car_photo'] ?: setting('car_photo_' . (str_contains(strtolower($p['vehicle_type']), 'suv') ? 'suv' : 'sedan'))): ?>
+      <figure class="car-photo"><img src="<?= e(photo_url($carImg)) ?>" alt="Your car" loading="lazy"><figcaption><?= e(trim($p['vehicle_model'] . ' ' . $p['vehicle_color'])) ?> <strong><?= e($p['vehicle_no']) ?></strong><?= $p['car_photo'] ? '' : ' <span class="small">(sample photo)</span>' ?></figcaption></figure>
+    <?php endif; ?>
   <?php endif; ?>
 
   <?php if ($b['status'] === 'matched' && $b['total_amount'] === null): ?>
@@ -224,7 +240,13 @@ page_head('Booking ' . $b['ref'], ['noindex' => true]);
           <?php if ($b['list_fare'] && $b['list_fare'] > $b['fare_per_seat']): ?><span class="save-tag"><span data-i18n="bv.youSave">You save</span> <?= money(($b['list_fare'] - $b['fare_per_seat']) * units($b)) ?></span><?php endif; ?></dd>
         <?php if ($b['extra_per_seat']): ?><dt data-i18n="bf.extraLine">Your extra</dt><dd>+<?= money($b['extra_per_seat']) ?> <?= e(unit_label($b)) ?></dd><?php endif; ?>
         <?php if ($b['discount']): ?><dt data-i18n="bf.discount">Coupon discount</dt><dd>−<?= money($b['discount']) ?> (<?= e($b['coupon_code']) ?>)</dd><?php endif; ?>
+        <?php if ((int) $b['adv_discount']): ?><dt data-i18n="pay.advLine">Advance payment offer</dt><dd>−<?= money($b['adv_discount']) ?></dd><?php endif; ?>
         <?php if ($b['offer_discount']): ?><dt data-i18n="bv.offer">Special offer</dt><dd>−<?= money($b['offer_discount']) ?><?= $b['offer_note'] ? ' (' . e($b['offer_note']) . ')' : '' ?></dd><?php endif; ?>
+        <dt data-i18n="pay.how">Payment</dt><dd><?= is_cash($b) ? '💵 <span data-i18n="pay.cash2">Cash to Pilot</span>' : '💳 <span data-i18n="pay.online2">Online (UPI / card)</span>' ?>
+          <?php if (pay_mode() === 'both' && in_array($b['status'], ['requested', 'confirmed', 'matched'], true)): ?>
+            <form method="post" class="inline-form"><?= csrf_field() ?><input type="hidden" name="action" value="paychoice"><input type="hidden" name="pay_choice" value="<?= is_cash($b) ? 'advance' : 'cash' ?>">
+              <button class="link small"><?= is_cash($b) ? '<span>Pay online instead' . (adv_offer() ? ' &amp; save ' . e(adv_offer_text()) : '') . '</span>' : '<span data-i18n="pay.switchCash">Pay cash to Pilot instead</span>' ?></button></form>
+          <?php endif; ?></dd>
         <dt data-i18n="bf.total">Total</dt><dd><strong class="big-money"><?= $b['fare_mode'] === 'estimate' && in_array($b['status'], ['requested'], true) ? '~' : '' ?><?= money($b['total_amount']) ?></strong>
           <?php if ($b['fare_mode'] === 'estimate' && $b['status'] === 'requested'): ?><br><span class="small" data-i18n="bv.estimate">Estimated fare — may vary. We confirm the final fare when we call you.</span><?php endif; ?></dd>
       <?php else: ?>

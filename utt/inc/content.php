@@ -125,15 +125,16 @@ function enquiry_create(array $d): array {
         + ['Name' => $d['name'], 'Phone / WhatsApp' => show_phone($d['phone']), 'Email' => $d['email'] ?: '—', 'Message' => $d['message'] ?: '—'];
     $admin = url('admin/enquiry.php?id=' . $id);
     $html = email_layout('New enquiry ' . $ref, email_table($rows)
-        . '<p style="margin-top:16px"><a href="' . e(wa_link($d['phone'], "Hello {$d['name']}, this is Unicorn Travel & Tourism about your enquiry $ref.")) . '" style="background:#25D366;color:#fff;padding:10px 16px;border-radius:999px;text-decoration:none;font-weight:bold">WhatsApp customer</a> '
-        . '<a href="' . e($admin) . '" style="background:#f77f00;color:#fff;padding:10px 16px;border-radius:999px;text-decoration:none;font-weight:bold;margin-left:6px">Open in admin</a></p>');
+        . '<p style="margin-top:16px"><a href="' . e(wa_link($d['phone'], "Hello {$d['name']}, this is Unicorn Travel & Tourism about your enquiry $ref.\nவணக்கம் {$d['name']}, உங்கள் விசாரணை $ref பற்றி Unicorn Travel & Tourism-லிருந்து பேசுகிறோம்.")) . '" style="background:#25D366;color:#fff;padding:10px 16px;border-radius:999px;text-decoration:none;font-weight:bold">WhatsApp customer</a> '
+        . '<a href="' . e($admin) . '" style="background:#D4A23A;color:#0A1128;padding:10px 16px;border-radius:999px;text-decoration:none;font-weight:bold;margin-left:6px">Open in admin</a></p>');
     [$ok] = send_email(enquiry_inbox($d['service']), "[Website] {$d['title']} — {$d['name']} ($ref)", $html);
     update('utt_enquiries', $id, ['email_status' => $ok ? 'sent' : 'failed']);
 
     if ($d['email'] !== '') {
-        send_email($d['email'], "We received your enquiry ($ref) — Unicorn Travel & Tourism", email_layout('Thank you, ' . $d['name'] . '!',
-            '<p>We have received your enquiry <b>' . e($ref) . '</b> for <b>' . e($d['title']) . '</b>. Our travel team will call or WhatsApp you shortly with options and fares.</p>'
-            . email_table($rows) . '<p>Questions? Reply to this email or WhatsApp us on ' . e(show_phone(whatsapp_number())) . '.</p>'));
+        send_email($d['email'], "We received your enquiry / உங்கள் விசாரணை கிடைத்தது ($ref) — Unicorn Travel & Tourism", email_layout('Thank you, ' . $d['name'] . '! / நன்றி!',
+            '<p>We have received your enquiry <b>' . e($ref) . '</b> for <b>' . e($d['title']) . '</b>. Our travel team will call or WhatsApp you soon with options and prices.</p>'
+            . '<p>உங்கள் விசாரணை <b>' . e($ref) . '</b> (' . e($d['title']) . ') கிடைத்தது. எங்கள் குழு சீக்கிரம் போன் அல்லது WhatsApp-ல் விலை மற்றும் விவரங்களுடன் தொடர்பு கொள்ளும்.</p>'
+            . email_table($rows) . '<p>Questions? Reply to this email or WhatsApp us on ' . e(show_phone(whatsapp_number())) . '.<br>சந்தேகமா? இந்த இமெயிலுக்கு பதில் அனுப்புங்கள் அல்லது WhatsApp செய்யுங்கள்.</p>'));
     }
     return $enq;
 }

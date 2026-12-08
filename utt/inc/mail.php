@@ -7,8 +7,8 @@ function wa_link(string $phone, string $text = ''): string {
 
 function email_layout(string $title, string $inner): string {
     return '<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;border:1px solid #eee;border-radius:12px;overflow:hidden">'
-        . '<div style="background:#0c286d;color:#fff;padding:16px 20px;font-size:18px;font-weight:bold;letter-spacing:.5px">UNICORN <span style="color:#fcbf49">TRAVEL &amp; TOURISM</span></div>'
-        . '<div style="padding:20px;color:#111"><h2 style="margin:0 0 12px;color:#0c286d;font-size:18px">' . e($title) . '</h2>' . $inner . '</div>'
+        . '<div style="background:#0A1128;color:#F6D47A;padding:16px 20px;font-size:18px;font-weight:bold;letter-spacing:.5px">UNICORN <span style="color:#fcbf49">TRAVEL &amp; TOURISM</span></div>'
+        . '<div style="padding:20px;color:#111"><h2 style="margin:0 0 12px;color:#14213D;font-size:18px">' . e($title) . '</h2>' . $inner . '</div>'
         . '<div style="background:#FBF8F1;padding:12px 20px;font-size:12px;color:#6B7280">Unicorn Travel &amp; Tourism · Lalpet, Tamil Nadu</div></div>';
 }
 

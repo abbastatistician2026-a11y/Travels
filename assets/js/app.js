@@ -304,7 +304,16 @@ function initBook() {
     sf.appendChild(document.createTextNode(` × ${units}`));
     $('#sumExtra').textContent = extra ? `${rupee(extra)} × ${units}` : '₹0';
     $('#sumDisc').textContent = disc ? '−' + rupee(disc) : '₹0';
-    const total = (priced && fare.estimate ? '~' : '') + rupee(sub - disc);
+    let adv = 0;
+    if (f.dataset.advVal && radio('pay_choice') === 'advance') {
+      const base = sub - disc, v = +f.dataset.advVal, mx = +f.dataset.advMax || 0;
+      adv = f.dataset.advType === 'pct' ? Math.floor(base * Math.min(50, v) / 100) : v;
+      if (mx) adv = Math.min(adv, mx);
+      adv = Math.max(0, Math.min(adv, base));
+    }
+    $('#advRow')?.classList.toggle('hidden', !adv);
+    if ($('#sumAdv')) $('#sumAdv').textContent = '−' + rupee(adv);
+    const total = (priced && fare.estimate ? '~' : '') + rupee(sub - disc - adv);
     $('#sumTotal').textContent = total; bar.textContent = total;
   }
 
@@ -325,9 +334,51 @@ function initBook() {
   $$('.type-pick button', f).forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; setMode(); }));
   $$('input[name=share_kind]', f).forEach(r => r.addEventListener('change', () => { setMode(); suggestPickup(); }));
   $$('input[name=vehicle], input[name=ret]', f).forEach(r => r.addEventListener('change', refresh));
+  $$('input[name=pay_choice]', f).forEach(r => r.addEventListener('change', calc));
   ['#flight_date', '#flight_time'].forEach(s => $(s)?.addEventListener('change', suggestPickup));
   ['#date', '#time'].forEach(s => $(s).addEventListener('change', checkTimes));
+  /* Email check: a 6-digit code is emailed; booking is allowed only after it is verified. */
+  const ev = $('#emailCheck'), emIn = $('#email'), emMsg = $('#emailMsg');
+  let emOkFor = ev?.classList.contains('is-ok') ? emIn.value.trim().toLowerCase() : '';
+  const evSay = (t, ok) => { emMsg.textContent = t; emMsg.className = 'field-msg ' + (ok === true ? 'ok' : ok === false ? 'bad' : ''); };
+  const evPost = async data => {
+    const r = await fetch(`${BASE}api/email-code.php`, { method: 'POST', body: new URLSearchParams({ ...data, email: emIn.value.trim(), csrf: CSRF }) });
+    return r.json();
+  };
+  emIn?.addEventListener('input', () => {
+    const ok = emOkFor !== '' && emIn.value.trim().toLowerCase() === emOkFor;
+    ev.classList.toggle('is-ok', ok);
+    if (!ok) $('#emailCodeRow').classList.add('hidden');
+  });
+  $('#emailSend')?.addEventListener('click', async () => {
+    if (!emIn.checkValidity() || !emIn.value.trim()) { evSay(t('ev.bad', 'Enter a valid email address first.'), false); emIn.focus(); return; }
+    const b = $('#emailSend'); b.disabled = true;
+    try {
+      const d = await evPost({ action: 'send' });
+      if (d.verified) { emOkFor = emIn.value.trim().toLowerCase(); ev.classList.add('is-ok'); evSay('', true); return; }
+      evSay(d.msg + (d.dev ? ' ' + d.dev : ''), d.ok);
+      if (d.ok) { $('#emailCodeRow').classList.remove('hidden'); $('#email_code').focus(); b.textContent = t('ev.again', 'Send again'); }
+    } catch { evSay(t('ev.net', 'Network problem. Please try again.'), false); }
+    setTimeout(() => { b.disabled = false; }, 20000);
+  });
+  const evVerify = async () => {
+    const code = $('#email_code').value.replace(/\D/g, '');
+    if (code.length !== 6) { evSay(t('ev.six', 'Enter the 6-digit code from the email.'), false); return; }
+    try {
+      const d = await evPost({ action: 'verify', code });
+      evSay(d.ok ? '' : d.msg, d.ok);
+      if (d.ok) { emOkFor = emIn.value.trim().toLowerCase(); ev.classList.add('is-ok'); $('#emailCodeRow').classList.add('hidden'); }
+    } catch { evSay(t('ev.net', 'Network problem. Please try again.'), false); }
+  };
+  $('#emailVerify')?.addEventListener('click', evVerify);
+  $('#email_code')?.addEventListener('input', e => { if (e.target.value.replace(/\D/g, '').length === 6) evVerify(); });
+  $('#email_code')?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); evVerify(); } });
+
   f.addEventListener('submit', e => {
+    if (ev && !ev.classList.contains('is-ok')) {
+      e.preventDefault(); evSay(t('ev.need', 'Please verify your email first — tap “Send code”.'), false);
+      ev.scrollIntoView({ block: 'center' }); return;
+    }
     checkTimes();
     const w = $('#timeWarn');
     if (mode === 'airport' && w && !w.classList.contains('hidden') && (pickupAt() >= flightAt()) === (dir() === 'drop')) {

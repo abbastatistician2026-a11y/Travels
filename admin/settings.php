@@ -20,6 +20,21 @@ const AD_SETTINGS = [
 if (is_post()) {
     csrf_check();
     $a = post('action');
+    if ($a === 'payments') {
+        setting_set('pay_mode', post('pay_mode') === 'both' ? 'both' : 'online');
+        setting_set('adv_offer_type', post('adv_offer_type') === 'amt' ? 'amt' : 'pct');
+        setting_set('adv_offer_value', (string) max(0, min(5000, (int) post('adv_offer_value'))));
+        setting_set('adv_offer_max', (string) max(0, min(10000, (int) post('adv_offer_max'))));
+        $errs = [];
+        foreach (['sedan', 'suv'] as $vt) {
+            if (post("del_car_$vt")) { delete_photo(setting("car_photo_$vt")); setting_set("car_photo_$vt", ''); }
+            [$path, $err] = save_photo("car_photo_$vt", 'cars');
+            if ($err) $errs[] = ucfirst($vt) . ": $err";
+            if ($path) { delete_photo(setting("car_photo_$vt")); setting_set("car_photo_$vt", $path); }
+        }
+        flash($errs ? implode(' ', $errs) : 'Payment settings saved.', $errs ? 'err' : 'ok');
+        redirect(url('admin/settings.php#payments'));
+    }
     if ($a === 'texts') {
         foreach (TEXT_SETTINGS as $k => $_) {
             setting_set($k . '_en', mb_substr(post($k . '_en'), 0, 500));
@@ -63,6 +78,32 @@ admin_head('Website');
 ?>
 <h1>Website settings</h1>
 <p class="small" style="margin-bottom:16px">Change what customers see — no coding needed. Changes are live immediately. <a href="<?= e(url('')) ?>" target="_blank">Open the website ↗</a></p>
+
+<!-- Payments -->
+<form method="post" enctype="multipart/form-data" class="panel" id="payments"><?= csrf_field() ?><input type="hidden" name="action" value="payments">
+  <h3>💳 Payments &amp; car photos</h3>
+  <div class="field"><label>How can customers pay?</label>
+    <div class="seg" style="max-width:560px">
+      <label><input type="radio" name="pay_mode" value="both" <?= pay_mode() === 'both' ? 'checked' : '' ?>><span>Cash to Pilot <b>or</b> online in advance</span></label>
+      <label><input type="radio" name="pay_mode" value="online" <?= pay_mode() === 'online' ? 'checked' : '' ?>><span>Online payment only</span></label>
+    </div></div>
+  <p class="small">Cash trips are confirmed as soon as you assign a Pilot (and the fare is known); the Pilot collects the money. Online trips are confirmed after payment.</p>
+  <div class="row3" style="margin-top:10px">
+    <div class="field"><label>Advance-payment offer (vs cash)</label>
+      <select name="adv_offer_type"><option value="pct" <?= setting('adv_offer_type', 'pct') === 'pct' ? 'selected' : '' ?>>% off</option><option value="amt" <?= setting('adv_offer_type') === 'amt' ? 'selected' : '' ?>>₹ off</option></select></div>
+    <div class="field"><label>Offer value (0 = no offer)</label><input name="adv_offer_value" type="number" min="0" max="5000" value="<?= e(setting('adv_offer_value', '0')) ?>"></div>
+    <div class="field"><label>Maximum ₹ off (for %; 0 = no limit)</label><input name="adv_offer_max" type="number" min="0" value="<?= e(setting('adv_offer_max', '0')) ?>"></div>
+  </div>
+  <p class="small">Only used when cash is allowed. Example: 5% off, max ₹150 — customers who pay online in advance save up to ₹150.</p>
+  <div class="row" style="margin-top:12px">
+    <?php foreach (['sedan' => 'Sedan photo (shown when customers choose Sedan)', 'suv' => 'SUV photo (shown when customers choose SUV)'] as $vt => $lbl): $cp = setting("car_photo_$vt"); ?>
+      <div class="field"><label><?= e($lbl) ?> — optional</label>
+        <?php if ($cp): ?><img src="<?= e(photo_url($cp)) ?>" alt="" class="thumb-prev"><label class="check"><input type="checkbox" name="del_car_<?= $vt ?>" value="1"><span>Remove photo</span></label><?php endif; ?>
+        <input type="file" name="car_photo_<?= $vt ?>" accept="image/jpeg,image/png,image/webp"></div>
+    <?php endforeach; ?>
+  </div>
+  <button class="btn btn-gold">Save payment settings</button>
+</form>
 
 <!-- Contacts -->
 <div class="panel" id="contacts">

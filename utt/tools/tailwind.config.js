@@ -6,13 +6,13 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        brand: { navy: '#061329', royal: '#0c286d', royalLight: '#163b96', cyan: '#00a8ff', cyanSoft: '#e0f4ff', sunset: '#f77f00',
-          amber: '#fcbf49', amberLight: '#fff8ea', surfaceDark: '#0a1d3d', cardDark: '#081733', deepDark: '#030a17' },
+        brand: { navy: '#0A1128', royal: '#14213D', royalLight: '#23305a', cyan: '#B8892A', cyanSoft: '#FBF3DE', sunset: '#A8761A',
+          amber: '#F6D47A', amberLight: '#FBF8F1', surfaceDark: '#111B33', cardDark: '#0D162C', deepDark: '#070C1C' },
       },
       fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'], display: ['"Outfit"', 'sans-serif'] },
       boxShadow: {
-        'glow-cyan': '0 0 25px -4px rgba(0,168,255,.4)', 'glow-sunset': '0 0 25px -4px rgba(247,127,0,.4)',
-        'glow-whatsapp': '0 10px 30px -5px rgba(37,211,102,.5)', 'card-lux': '0 20px 40px -15px rgba(12,40,109,.08)',
+        'glow-cyan': '0 0 25px -4px rgba(212,162,58,.4)', 'glow-sunset': '0 8px 22px -6px rgba(212,162,58,.55)',
+        'glow-whatsapp': '0 10px 30px -5px rgba(37,211,102,.5)', 'card-lux': '0 20px 40px -15px rgba(20,33,61,.12)',
         'phone-bevel': '0 30px 60px -15px rgba(3,10,23,.45)',
       },
     },

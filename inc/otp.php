@@ -71,8 +71,9 @@ function login_code_send(string $role, array $a): array {
     }
     // 2) Email (free).
     if ($a['email'] !== '') {
-        [$ok, $err] = send_email($a['email'], 'Your UniGo login code: ' . $code, email_layout('Your login code',
-            '<p style="font-size:30px;letter-spacing:6px"><b>' . $code . '</b></p><p>Valid for 10 minutes. Never share this code with anyone — UniGo staff will never ask for it.</p>'));
+        [$ok, $err] = send_email($a['email'], 'Your UniGo login code / உள்நுழைவு கோடு: ' . $code, email_layout('Your login code / உள்நுழைவு கோடு',
+            '<p style="font-size:30px;letter-spacing:6px"><b>' . $code . '</b></p><p>Valid for 10 minutes. Never share this code with anyone — UniGo staff will never ask for it.</p>'
+            . '<p>இந்த கோடு 10 நிமிடம் மட்டும் வேலை செய்யும். யாரிடமும் சொல்லாதீர்கள் — UniGo ஊழியர்கள் இதை ஒருபோதும் கேட்க மாட்டார்கள்.</p>'));
         if ($ok) return [true, 'Code sent to your email ' . mask_email($a['email']) . '. Check Inbox and Spam.', null];
         error_log('UniGo email code failed: ' . $err);
         return [false, 'Could not send the email right now. Please try again shortly.', null];
@@ -105,4 +106,53 @@ function account_errors(string $role, int $id, array $d, bool $passwordRequired)
         if (strlen($d['password'] ?? '') < 8) $e['password'] = 'Password must be at least 8 characters.';
     }
     return $e;
+}
+
+/* ---------- Email check before booking (one-time code) ---------- */
+function email_key(string $email): string { return 'e:' . substr(hash('sha256', strtolower(trim($email))), 0, 36); }
+
+/** Is this email verified for the current visitor (this session, or a logged-in customer who verified it before)? */
+function email_verified(string $email): bool {
+    $e = strtolower(trim($email));
+    if ($e === '') return false;
+    if (hash_equals((string) ($_SESSION['email_ok'] ?? ''), $e)) return true;
+    $me = current_customer();
+    return $me && strtolower((string) $me['verified_email']) === $e;
+}
+
+/** Send a 6-digit code to an email. @return array [ok, message, devCode] */
+function email_code_send(string $email): array {
+    $email = strtolower(trim($email));
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 150) return [false, 'Enter a valid email address.', null];
+    $key = email_key($email);
+    if (rate_limited("ecode:$key", 3, 900) || rate_limited('ecode-ip:' . client_ip(), 8, 3600)) {
+        return [false, 'Too many codes requested. Please wait a few minutes and try again.', null];
+    }
+    $code = (string) random_int(100000, 999999);
+    q('DELETE FROM otps WHERE phone = ? AND role = ?', [$key, 'email']);
+    insert('otps', ['phone' => $key, 'role' => 'email', 'code_hash' => password_hash($code, PASSWORD_DEFAULT),
+        'attempts' => 0, 'expires_at' => date('Y-m-d H:i:s', time() + 600), 'created_at' => now()]);
+    if (is_local() && cfg('otp.provider', 'email') === 'dev') return [true, 'TEST MODE — your code is shown below.', $code];
+    [$ok, $err] = send_email($email, 'UniGo email code / இமெயில் கோடு: ' . $code, email_layout('Check your email / இமெயில் சரிபார்ப்பு',
+        '<p>Enter this code on the UniGo booking page to confirm your email:</p><p style="font-size:30px;letter-spacing:6px"><b>' . $code . '</b></p>'
+        . '<p>Valid for 10 minutes. Never share this code with anyone.</p>'
+        . '<p>UniGo புக்கிங் பக்கத்தில் இந்த கோடை போடுங்கள். 10 நிமிடம் மட்டும் வேலை செய்யும். யாரிடமும் சொல்லாதீர்கள்.</p>'
+        . '<p class="small">Did not ask for this? Just ignore this email. / நீங்கள் கேட்கவில்லை என்றால் இதை விட்டுவிடுங்கள்.</p>'));
+    if ($ok) return [true, 'Code sent to ' . mask_email($email) . '. Check Inbox and Spam.', null];
+    error_log('UniGo email check failed: ' . $err);
+    return [false, 'Could not send the email right now. Please check the address or try again shortly.', null];
+}
+
+function email_code_verify(string $email, string $code): bool {
+    $email = strtolower(trim($email));
+    $o = row('SELECT * FROM otps WHERE phone = ? AND role = ? ORDER BY id DESC LIMIT 1', [email_key($email), 'email']);
+    if (!$o || $o['expires_at'] < now() || (int) $o['attempts'] >= 5) return false;
+    update('otps', (int) $o['id'], ['attempts' => (int) $o['attempts'] + 1]);
+    if (!preg_match('/^\d{6}$/', $code) || !password_verify($code, $o['code_hash'])) return false;
+    q('DELETE FROM otps WHERE id = ?', [$o['id']]);
+    $_SESSION['email_ok'] = $email;
+    if ($me = current_customer()) {
+        if (strtolower($me['email']) === $email || $me['email'] === '') update('customers', (int) $me['id'], ['verified_email' => $email] + ($me['email'] === '' ? ['email' => $email] : []));
+    }
+    return true;
 }

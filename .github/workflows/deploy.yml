@@ -38,6 +38,7 @@ jobs:
             utt/**
             docs/**
             tools/**
+            uploads/**
             storage/*.sqlite
             storage/*.log
             inc/config.php

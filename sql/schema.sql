@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS customers (
   username VARCHAR(40) NULL,
   password_hash VARCHAR(255) NULL,
   offers_optin TINYINT NOT NULL DEFAULT 0,
+  verified_email VARCHAR(150) NULL,
   created_at DATETIME NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE UNIQUE INDEX idx_customers_username ON customers (username);
@@ -40,6 +41,9 @@ CREATE TABLE IF NOT EXISTS pilots (
   last_lat DECIMAL(10,7) NULL,
   last_lng DECIMAL(10,7) NULL,
   last_loc_at DATETIME NULL,
+  online_at DATETIME NULL,
+  photo VARCHAR(120) NULL,
+  car_photo VARCHAR(120) NULL,
   created_at DATETIME NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE UNIQUE INDEX idx_pilots_username ON pilots (username);
@@ -142,6 +146,8 @@ CREATE TABLE IF NOT EXISTS bookings (
   coupon_code VARCHAR(30) NULL,
   discount INT NOT NULL DEFAULT 0,
   offer_discount INT NOT NULL DEFAULT 0,
+  pay_choice VARCHAR(8) NOT NULL DEFAULT 'online',
+  adv_discount INT NOT NULL DEFAULT 0,
   offer_note VARCHAR(150) NOT NULL DEFAULT '',
   total_amount INT NULL,
   status VARCHAR(16) NOT NULL DEFAULT 'requested',

@@ -47,7 +47,8 @@ if (is_post()) {
         else {
             $b = booking_set_status($b, 'matched', ['pilot_id' => $pl['id']], 'Matched with Pilot ' . $pl['name'], 'owner');
             notify_matched($b);
-            flash('Pilot assigned. Pilot, customer and you have been notified.' . ($b['total_amount'] === null ? ' No fare yet — set it in “Edit details” and the customer can then pay.' : ''));
+            if (is_cash($b) && $b['total_amount'] !== null) { $b = confirm_cash($b); flash('Pilot assigned. Cash trip confirmed — customer and Pilot notified.'); }
+            else flash('Pilot assigned. Pilot, customer and you have been notified.' . ($b['total_amount'] === null ? ' No fare yet — set it in “Edit details”' . (is_cash($b) ? ' and the cash trip is confirmed.' : ' and the customer can then pay.') : ''));
         }
     }
 
@@ -59,7 +60,9 @@ if (is_post()) {
 
     if ($a === 'reject_payment' && $b['status'] === 'payment_review') {
         $b = booking_set_status($b, 'matched', ['payment_ref' => null, 'payment_method' => null], 'UPI payment not found: ' . post('note'), 'owner');
-        notify_customer($b, "We could not find your UPI payment for {$b['ref']}. Please check the transaction ID and try again, or call us. " . booking_link($b), 'Payment not received');
+        notify_customer($b, bi("We could not find your UPI payment for {$b['ref']}. Please check the transaction ID and try again, or call us.",
+            "{$b['ref']}-க்கான உங்கள் UPI பணம் எங்களுக்கு வரவில்லை. டிரான்ஸாக்ஷன் ID-ஐ சரிபார்த்து மீண்டும் அனுப்புங்கள், அல்லது எங்களை அழையுங்கள்.") . "\n" . booking_link($b),
+            'Payment not received / பணம் வரவில்லை');
         flash('Customer asked to pay again.');
     }
 
@@ -77,7 +80,8 @@ if (is_post()) {
     if ($a === 'refund_done' && $b['refund_status'] === 'pending') {
         update('bookings', $id, ['refund_status' => 'refunded']);
         booking_log($id, 'cancelled', 'Refund marked done ' . post('ref'), 'owner');
-        notify_customer($b, "Your refund of " . money($b['refund_amount']) . " for {$b['ref']} has been processed. Ref: " . post('ref'), 'Refund processed');
+        notify_customer($b, bi('Your refund of ' . money($b['refund_amount']) . " for {$b['ref']} has been sent. Ref: " . post('ref'),
+            "{$b['ref']}-க்கான " . money($b['refund_amount']) . ' பணம் திரும்ப அனுப்பப்பட்டது. Ref: ' . post('ref')), 'Refund sent / பணம் திரும்ப அனுப்பப்பட்டது');
         flash('Refund marked as done. Customer notified.');
     }
 
@@ -89,8 +93,10 @@ if (is_post()) {
         update('bookings', $id, ['offer_discount' => min($amt, max(0, $sub)), 'offer_note' => mb_substr(post('offer_note'), 0, 150)]);
         $b = booking_recalc($id);
         booking_log($id, $b['status'], $amt ? 'Offer applied: −₹' . $b['offer_discount'] . ' ' . post('offer_note') : 'Offer removed', 'owner');
-        if ($amt) notify_customer($b, "Good news! We applied a special offer of " . money($b['offer_discount']) . " to your UniGo booking {$b['ref']}"
-            . (post('offer_note') !== '' ? ' (' . post('offer_note') . ')' : '') . '. ' . ($b['total_amount'] !== null ? 'New total: ' . money($b['total_amount']) . '. ' : '') . booking_link($b), 'Offer applied');
+        if ($amt) notify_customer($b, bi('Good news! We gave you a special offer of ' . money($b['offer_discount']) . " on your UniGo booking {$b['ref']}"
+            . (post('offer_note') !== '' ? ' (' . post('offer_note') . ')' : '') . '.' . ($b['total_amount'] !== null ? ' New total: ' . money($b['total_amount']) . '.' : ''),
+            "நல்ல செய்தி! உங்கள் UniGo புக்கிங் {$b['ref']}-க்கு " . money($b['offer_discount']) . ' சிறப்பு தள்ளுபடி கொடுத்துள்ளோம்.' . ($b['total_amount'] !== null ? ' புதிய தொகை: ' . money($b['total_amount']) . '.' : ''))
+            . "\n" . booking_link($b), 'Offer applied / தள்ளுபடி');
         flash($amt ? 'Offer applied and the customer was told.' : 'Offer removed.');
     }
 
@@ -109,7 +115,10 @@ if (is_post()) {
         $nb = booking_recalc($id);
         booking_log($id, $b['status'], 'Details edited', 'owner');
         if ($b['status'] === 'matched' && $b['total_amount'] === null && $nb['total_amount'] !== null) {
-            notify_customer($nb, "Your fare for UniGo booking {$nb['ref']} is " . money($nb['total_amount']) . '. Please pay to confirm your travel: ' . booking_link($nb), 'Fare ready — please pay');
+            if (is_cash($nb)) confirm_cash($nb);
+            else notify_customer($nb, bi("Your fare for UniGo booking {$nb['ref']} is " . money($nb['total_amount']) . '. Please pay online to confirm your trip:',
+                "உங்கள் UniGo புக்கிங் {$nb['ref']}-க்கு கட்டணம் " . money($nb['total_amount']) . '. பயணத்தை உறுதி செய்ய ஆன்லைனில் கட்டுங்கள்:') . "\n" . booking_link($nb),
+                'Fare ready — please pay / கட்டணம் ரெடி');
         }
         flash('Booking updated.');
     }

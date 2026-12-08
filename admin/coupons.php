@@ -9,7 +9,8 @@ if (is_post()) {
         if (!$phone || post('utt_ref') === '') { flash('Enter the customer mobile and UTT booking ref.', 'err'); }
         else {
             $c = issue_utt_coupon($phone, mb_substr(post('utt_ref'), 0, 30));
-            notify_whatsapp(null, $phone, 'customer', "Thank you for booking your flight with Unicorn Travel & Tourism! Here is your UniGo airport taxi coupon: {$c['code']} — " . coupon_describe($c) . '. Book: ' . url('book.php?type=airport&coupon=' . $c['code']));
+            notify_whatsapp(null, $phone, 'customer', bi("Thank you for booking your flight with Unicorn Travel & Tourism! Here is your UniGo airport taxi coupon: {$c['code']} — " . coupon_describe($c) . '.',
+                "Unicorn Travel & Tourism-ல் விமான டிக்கெட் புக் செய்ததற்கு நன்றி! உங்கள் UniGo ஏர்போர்ட் டாக்ஸி கூப்பன்: {$c['code']} — " . coupon_describe($c) . '.') . "\nBook / புக் செய்ய: " . url('book.php?type=airport&coupon=' . $c['code']));
             flash("UTT coupon {$c['code']} created and sent to the customer.");
         }
     }
@@ -52,7 +53,7 @@ admin_head('Coupons');
 <form method="post" class="panel" id="broadcast"><?= csrf_field() ?><input type="hidden" name="action" value="broadcast">
   <h3>📣 Send an offer to customers who opted in (<?= (int) val('SELECT COUNT(*) FROM customers WHERE offers_optin = 1') ?>)</h3>
   <p class="small">Only customers who ticked “Send me offers” get this. Use <code>{name}</code> for their name. Tip: create a coupon below first and put its code in the message.</p>
-  <div class="field"><textarea name="message" rows="3" placeholder="Hi {name}! Diwali offer: ₹100 off your next airport drop with code DIWALI100 (till 15 Nov)."></textarea></div>
+  <div class="field"><textarea name="message" rows="3" placeholder="Hi {name}! Diwali offer: ₹100 off your next airport drop with code DIWALI100. / வணக்கம் {name}! தீபாவளி சலுகை: DIWALI100 கோடு மூலம் ₹100 தள்ளுபடி."></textarea></div>
   <button class="btn btn-gold btn-sm" onclick="return confirm('Send this offer to all opted-in customers?')">Send offer</button>
 </form>
 

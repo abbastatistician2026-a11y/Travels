@@ -4,7 +4,7 @@
  * After you upload a new version, the first page visit adds any new tables/columns
  * from sql/schema.sql (existing data is never removed). No need to run install.php again.
  */
-const SCHEMA_VERSION = '7';
+const SCHEMA_VERSION = '9';
 
 /** schema.sql as statements for the current database (MySQL or SQLite). */
 function schema_statements(): array {

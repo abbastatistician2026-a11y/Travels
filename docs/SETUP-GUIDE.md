@@ -1009,6 +1009,42 @@ touched. The database is not touched (it upgrades itself on the next visit). Upl
 - Admin dashboard shows **📞 To call**, **🧑‍✈️ Need a Pilot**, **🛣 Pilot rides to approve** and **💳 Payments to verify** at the top;
   bookings that a Pilot declined have a red *Pilot declined* tag.
 
+## Part X — Update 5: cash or online payment, photos, email check, new look
+
+**After this update goes live**, open the website once. The database upgrades itself (new columns for payment choice, photos and verified emails).
+
+### 1. Choose how customers pay
+Admin → **Site settings → 💳 Payments & car photos**:
+- **Cash to Pilot or online in advance**: the customer chooses when booking. A cash trip is confirmed as soon as you assign a Pilot and the fare is known. The Pilot collects the money and the e-ticket says "Pay in cash to Pilot".
+- **Online payment only**: as before. The trip is confirmed after payment.
+- **Advance-payment offer**: for example "5 % off, max ₹150". Customers who pay online in advance get this discount compared with cash. Set 0 for no offer. The home page shows an offer card automatically while an offer is set.
+- Customers can switch between cash and online on their booking page until the trip is paid.
+
+### 2. Photos (all optional)
+- **Car-type photos**: same settings panel. Upload one Sedan photo and one SUV photo. Customers see them when choosing a car. These are marked "sample photo".
+- **Pilot photo and car photo**: Admin → Pilots → Edit. Customers see them on the booking page and the live-tracking page once the Pilot is assigned.
+- Photos are resized and saved safely in the `uploads/` folder. That folder is never overwritten by GitHub deploys. Back it up with your files.
+
+### 3. See which Pilots are online
+Admin → **Pilots → 🟢 Online now**. The *Live status* column shows: 📡 sharing location on a trip, 🟢 online since …, or ⚪ offline (last seen …). The dashboard also shows how many Pilots are online now.
+
+### 4. Email check before booking
+Before sending a booking, the customer taps **Send code**, gets a 6-digit code by email and enters it. Booking is blocked until the email is verified. A logged-in customer who has verified once is not asked again.
+- This uses the same email sending as login codes (Part on email / SMTP). **Make sure your email settings work.** Otherwise nobody can book. Test it yourself once after deploying.
+- Limits against misuse: 3 codes per email every 15 minutes, 5 wrong tries per code, and the code expires after 10 minutes.
+
+### 5. Messages in English + Tamil
+All customer and Pilot emails and WhatsApp messages now have simple English first, then simple Tamil. Alerts sent to you (the owner) stay in English.
+
+### 6. New Terms & Conditions
+The Terms page was rewritten the way cab and bus booking apps do it: booking, fares (toll / parking / permit extra), payment, cancellation and refunds, waiting time, passenger rules, luggage, Pilots, liability, offers, privacy, complaints.
+**Please read it once and change anything that does not match how you work.** The policy choices to check are: 60-minute late arrival gives a full refund, 30-minute no-show (15 on share trips), 10-minute wait on share trips, and courts of Tamil Nadu. To edit it, change `terms.php`.
+
+### 7. Look and feel
+- UniGo on mobile now has an app-style bottom bar (Home, Book, My trips, Help, Call) and a "why book with us" strip on the home page.
+- The running-ads line is no longer covered by the Unicorn Travel ad card.
+- The Unicorn Travel & Tourism website now uses the same navy and gold colours as UniGo.
+
 ## Appendix — Test UniGo on your laptop first
 
 You can try the whole website on your own laptop **before** putting it on Hostinger. Nobody else can see it, nothing

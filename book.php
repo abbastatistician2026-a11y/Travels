@@ -10,7 +10,7 @@ $v = [
     'seats' => (int) get('seats', '1'), 'address' => '', 'drop_address' => '', 'addr_lat' => '', 'addr_lng' => '', 'drop_lat' => '', 'drop_lng' => '', 'offers' => '', 'flight_no' => '', 'flight_date' => valid_date(get('flight_date')) ? get('flight_date') : '', 'flight_time' => '',
     'vehicle' => get('vehicle') === 'suv' ? 'suv' : 'sedan', 'ret' => get('ret') === '1' ? '1' : '',
     'from_lat' => get('flat'), 'from_lng' => get('flng'), 'to_lat' => get('tlat'), 'to_lng' => get('tlng'),
-    'price_choice' => 'request', 'offer' => '', 'extra' => '', 'coupon' => get('coupon'), 'utt_ref' => mb_substr(get('utt_ref'), 0, 30),
+    'price_choice' => 'request', 'pay_choice' => pay_mode() === 'both' ? 'advance' : 'online', 'offer' => '', 'extra' => '', 'coupon' => get('coupon'), 'utt_ref' => mb_substr(get('utt_ref'), 0, 30),
     'name' => $me['name'] ?? '', 'phone' => $me ? substr($me['phone'], 2) : '', 'email' => $me['email'] ?? '', 'notes' => '',
 ];
 if (!array_key_exists($v['type'], TRIP_TYPES)) $v['type'] = 'shared';
@@ -101,7 +101,9 @@ if (is_post()) {
     $phone = norm_phone($v['phone']);
     if (mb_strlen($v['name']) < 2) $errors['name'] = 'Enter your name';
     if (!$phone) $errors['phone'] = 'Enter a valid 10-digit mobile number';
-    if ($v['email'] !== '' && !filter_var($v['email'], FILTER_VALIDATE_EMAIL)) $errors['email'] = 'Enter a valid email or leave it empty';
+    $v['email'] = strtolower(trim($v['email']));
+    if (!filter_var($v['email'], FILTER_VALIDATE_EMAIL)) $errors['email'] = 'Enter your email — we send your e-ticket there';
+    elseif (!email_verified($v['email'])) $errors['email'] = 'Please verify your email: tap “Send code” and enter the 6-digit code we email you';
     if (!post('agree')) $errors['agree'] = 'Please accept the Terms & Conditions, passenger rules and cancellation policy';
 
     // --- Price: fixed route / package price, else map-distance estimate, else "Enquire for price" ---
@@ -119,6 +121,8 @@ if (is_post()) {
     } else {
         $mode = 'request'; $fare = null;
     }
+
+    $payChoice = pay_mode() === 'both' ? ($v['pay_choice'] === 'cash' ? 'cash' : 'advance') : 'online';
 
     $coupon = null;
     if ($v['coupon'] !== '' && $phone) {
@@ -138,6 +142,7 @@ if (is_post()) {
     if (!$errors) {
         $c = upsert_customer($phone, mb_substr($v['name'], 0, 100), mb_substr($v['email'], 0, 150));
         if ($v['offers'] && !$c['offers_optin']) update('customers', (int) $c['id'], ['offers_optin' => 1]);
+        if (strtolower($c['email']) === $v['email'] && $c['verified_email'] !== $v['email']) update('customers', (int) $c['id'], ['verified_email' => $v['email']]);
         do { $ref = 'UG-' . rand_code(6); } while (val('SELECT 1 FROM bookings WHERE ref = ?', [$ref]));
         $id = insert('bookings', [
             'ref' => $ref, 'token' => rand_token(16), 'customer_id' => $c['id'], 'trip_type' => $type,
@@ -157,7 +162,7 @@ if (is_post()) {
             'vehicle' => $type === 'full' ? $veh : null, 'round_trip' => $ret ? 1 : 0,
             'pilot_fare' => in_array($mode, ['fixed', 'estimate'], true) ? $pilotFare : null, 'extra_per_seat' => $extra,
             'ride_id' => $ride['id'] ?? null,
-            'coupon_code' => $coupon['code'] ?? null, 'notes' => mb_substr($v['notes'], 0, 500),
+            'coupon_code' => $coupon['code'] ?? null, 'notes' => mb_substr($v['notes'], 0, 500), 'pay_choice' => $payChoice,
             'status' => 'requested', 'created_at' => now(), 'updated_at' => now(),
         ]);
         if ($coupon) coupon_use($coupon['code'], -1);
@@ -183,7 +188,8 @@ page_head('Book a ride', ['body' => 'page-book']);
 </section>
 
 <div class="container book-layout">
-  <form method="post" id="bookForm" class="book-main" novalidate<?= $ride ? ' data-ride-fare="' . (int) $ride['fare_per_seat'] . '"' : '' ?>>
+  <?php $ao = adv_offer(); ?>
+  <form method="post" id="bookForm" class="book-main" novalidate<?= $ride ? ' data-ride-fare="' . (int) $ride['fare_per_seat'] . '"' : '' ?><?= $ao ? ' data-adv-type="' . e($ao['type']) . '" data-adv-val="' . (int) $ao['value'] . '" data-adv-max="' . (int) $ao['max'] . '"' : '' ?>>
     <?= csrf_field() ?>
     <?php if ($ride): ?><input type="hidden" name="ride" value="<?= (int) $ride['id'] ?>"><?php endif; ?>
     <input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
@@ -219,9 +225,12 @@ page_head('Book a ride', ['body' => 'page-book']);
         </div>
       </div>
       <div data-show="full">
-        <div class="seg">
-          <label><input type="radio" name="vehicle" value="sedan" <?= $v['vehicle'] !== 'suv' ? 'checked' : '' ?>><span>🚘 <span data-i18n="bk.sedan">Sedan · 4 seats</span></span></label>
-          <label><input type="radio" name="vehicle" value="suv" <?= $v['vehicle'] === 'suv' ? 'checked' : '' ?>><span>🚙 <span data-i18n="bk.suv">SUV · 6–7 seats</span></span></label>
+        <div class="car-pick">
+          <?php foreach (['sedan' => ['🚘', 'bk.sedan', 'Sedan · 4 seats', 'Dzire, Etios or similar'], 'suv' => ['🚙', 'bk.suv', 'SUV · 6–7 seats', 'Innova, Ertiga or similar']] as $vk => [$ico, $ik, $lbl, $eg]): $cimg = setting("car_photo_$vk"); ?>
+          <label><input type="radio" name="vehicle" value="<?= $vk ?>" <?= ($v['vehicle'] === 'suv') === ($vk === 'suv') ? 'checked' : '' ?>><span>
+            <?php if ($cimg): ?><img src="<?= e(photo_url($cimg)) ?>" alt="" loading="lazy"><?php else: ?><i class="car-ico"><?= $ico ?></i><?php endif; ?>
+            <b data-i18n="<?= $ik ?>"><?= e($lbl) ?></b><small><?= e($eg) ?></small></span></label>
+          <?php endforeach; ?>
         </div>
         <div class="seg">
           <label><input type="radio" name="ret" value="" <?= $v['ret'] !== '1' ? 'checked' : '' ?>><span data-i18n="bk.oneWay">One way</span></label>
@@ -312,6 +321,16 @@ page_head('Book a ride', ['body' => 'page-book']);
         <div class="field<?= $v['price_choice'] === 'offer' ? '' : ' hidden' ?>" id="offerField"><label for="offer"><span data-i18n="bf.offerAmt">Your offer</span> <span class="small" id="offerPer"></span></label>
           <div class="money-input"><span>₹</span><input id="offer" name="offer" type="number" min="100" step="10" value="<?= e($v['offer']) ?>" placeholder="900"></div><?= err($errors, 'offer') ?></div>
       </div>
+      <?php if (pay_mode() === 'both'): ?>
+      <div class="pay-pick" role="radiogroup" aria-label="How will you pay?">
+        <label><input type="radio" name="pay_choice" value="advance" <?= $v['pay_choice'] !== 'cash' ? 'checked' : '' ?>><span><b data-i18n="pay.adv">💳 Pay online in advance</b>
+          <small><span data-i18n="pay.advD">UPI / card, after your Pilot is assigned</span><?php if ($ao): ?> · <em class="save"><span data-i18n="pay.save">Save</span> <?= e(adv_offer_text()) ?></em><?php endif; ?></small></span></label>
+        <label><input type="radio" name="pay_choice" value="cash" <?= $v['pay_choice'] === 'cash' ? 'checked' : '' ?>><span><b data-i18n="pay.cash">💵 Pay cash to Pilot</b>
+          <small data-i18n="pay.cashD">Pay in the car during the trip</small></span></label>
+      </div>
+      <?php else: ?>
+      <p class="small pay-note" data-i18n="pay.onlineOnly">💳 Secure online payment (UPI / card) after your Pilot is assigned — nothing to pay now.</p>
+      <?php endif; ?>
       <details class="more" id="extraBox"<?= (int) $v['extra'] > 0 ? ' open' : '' ?>>
         <summary data-i18n="bf.fasterQ">⚡ Want it confirmed faster? Add a little extra</summary>
         <p class="small" data-i18n="bf.fasterD">Pilots pick higher fares first. The extra is added per seat (per cab for a full cab).</p>
@@ -328,7 +347,14 @@ page_head('Book a ride', ['body' => 'page-book']);
         <div class="field"><label for="phone" data-i18n="au.mobile">Mobile number</label>
           <div class="phone-input"><span>+91</span><input id="phone" name="phone" type="tel" inputmode="numeric" maxlength="11" value="<?= e($v['phone']) ?>" placeholder="98765 43210" autocomplete="tel-national"></div><?= err($errors, 'phone') ?></div>
       </div>
-      <div class="field"><label for="email" data-i18n="bf.email2">Email (optional — for your e-ticket)</label><input id="email" name="email" type="email" value="<?= e($v['email']) ?>" autocomplete="email"><?= err($errors, 'email') ?></div>
+      <?php $emOk = $v['email'] !== '' && email_verified($v['email']); ?>
+      <div class="field email-check<?= $emOk ? ' is-ok' : '' ?>" id="emailCheck"><label for="email" data-i18n="bf.email3">Email (we send your e-ticket here)</label>
+        <div class="inline-btn"><input id="email" name="email" type="email" value="<?= e($v['email']) ?>" autocomplete="email" required placeholder="you@example.com">
+          <button type="button" class="btn btn-ghost btn-sm" id="emailSend" data-i18n="ev.send">Send code</button><span class="ev-ok" data-i18n="ev.ok">✓ Verified</span></div>
+        <div class="inline-btn ev-code hidden" id="emailCodeRow"><input id="email_code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6-digit code" data-i18n-ph="ev.ph">
+          <button type="button" class="btn btn-navy btn-sm" id="emailVerify" data-i18n="ev.verify">Verify</button></div>
+        <p class="field-msg" id="emailMsg" aria-live="polite"><?= $emOk ? '' : '<span data-i18n="ev.why">We email you a 6-digit code to check your email before booking.</span>' ?></p>
+        <?= err($errors, 'email') ?></div>
       <details class="more"<?= ($v['coupon'] !== '' || $v['notes'] !== '' || !empty($errors['coupon'])) ? ' open' : '' ?>>
         <summary data-i18n="bf.moreOpt">+ Coupon code, notes, offers</summary>
         <div class="row">
@@ -358,6 +384,7 @@ page_head('Book a ride', ['body' => 'page-book']);
       <div class="sum-row"><span data-i18n="bf.fareLine">Fare</span><span id="sumFare">—</span></div>
       <div class="sum-row"><span data-i18n="bf.extraLine">Your extra</span><span id="sumExtra">₹0</span></div>
       <div class="sum-row"><span data-i18n="bf.discount">Coupon discount</span><span id="sumDisc">₹0</span></div>
+      <div class="sum-row hidden" id="advRow"><span data-i18n="pay.advLine">Advance payment offer</span><span id="sumAdv">₹0</span></div>
       <div class="sum-total"><span data-i18n="bf.total">Total</span><strong id="sumTotal">—</strong></div>
       <p class="small" data-i18n="bf.payLater">You pay only after we confirm and assign your Pilot.</p>
       <ul class="mini-policy">

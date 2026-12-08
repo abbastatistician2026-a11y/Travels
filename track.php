@@ -14,7 +14,11 @@ page_head('Live tracking', ['noindex' => true]);
 <?php else: $p = pilot_of($b); ?>
   <div class="panel">
     <p><strong><?= e($b['ref']) ?></strong> · <?= e(trip_line($b)) ?></p>
-    <p class="small"><span data-i18n="tr.pilot">Pilot</span>: <?= e($p['name'] ?: 'UniGo Pilot') ?><?= $p['vehicle_no'] ? ' · ' . e(trim($p['vehicle_model'] . ' ' . $p['vehicle_color'])) . ' <strong>' . e($p['vehicle_no']) . '</strong>' : '' ?></p>
+    <div class="track-who">
+      <?php if (!empty($p['photo'])): ?><img class="avatar avatar-img" src="<?= e(photo_url($p['photo'])) ?>" alt="Pilot"><?php endif; ?>
+      <p class="small"><span data-i18n="tr.pilot">Pilot</span>: <?= e($p['name'] ?: 'UniGo Pilot') ?><?= $p['vehicle_no'] ? ' · ' . e(trim($p['vehicle_model'] . ' ' . $p['vehicle_color'])) . ' <strong>' . e($p['vehicle_no']) . '</strong>' : '' ?></p>
+      <?php if (!empty($p['car_photo'])): ?><img class="track-car" src="<?= e(photo_url($p['car_photo'])) ?>" alt="Car"><?php endif; ?>
+    </div>
     <div class="mini-map tall" data-map-points="[]" data-track-url="<?= e(url('api/track.php?ref=' . $b['ref'] . '&k=' . track_key($b))) ?>"></div>
     <p class="small track-info" data-live="Pilot location updated {t} ago." data-waiting="The Pilot's live location appears here when they start the trip and share it.">…</p>
     <?= sos_bar() ?>

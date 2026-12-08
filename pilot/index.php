@@ -12,7 +12,7 @@ if (is_post()) {
     $a = post('action');
 
     if ($a === 'online') {
-        update('pilots', $pid, ['online' => $me['online'] ? 0 : 1]);
+        update('pilots', $pid, ['online' => $me['online'] ? 0 : 1, 'online_at' => $me['online'] ? $me['online_at'] : now()]);
     }
 
     if ($a === 'quote') {
@@ -122,6 +122,7 @@ page_head('Pilot app', ['noindex' => true]);
         <div class="trip">
           <div><strong><?= e($b['from_place']) ?> → <?= e($b['to_place']) ?></strong>
             <div class="small"><?= e($b['ref']) ?> · <?= e(date('D d M, g:i A', strtotime($b['travel_date'] . ' ' . $b['travel_time']))) ?> · <?= (int) $b['seats'] ?> seat(s) · <span data-i18n="pa.youGet">You get</span> <?= money((int) $b['pilot_fare'] * units($b)) ?></div>
+            <?php if (is_cash($b) && $b['total_amount'] !== null): ?><div class="cash-due small">💵 <span data-i18n="pa.collect">Cash trip — collect from customer:</span> <strong><?= money($b['total_amount']) ?></strong></div><?php endif; ?>
             <?php if ($fl = flight_line($b)): ?><div class="small">✈️ <?= e($fl) ?></div><?php endif; ?>
             <div class="small">👤 <?= e($b['cname']) ?> · <a href="tel:+<?= e($b['cphone']) ?>"><?= e(show_phone($b['cphone'])) ?></a> · 📍 <?= e($b['pickup_address']) ?>
               <?php if ($l = gmaps_link($b['pickup_lat'], $b['pickup_lng'], true)): ?> · <a href="<?= e($l) ?>" target="_blank" rel="noopener" data-i18n="pa.navPickup">Navigate to pickup</a><?php endif; ?></div>
