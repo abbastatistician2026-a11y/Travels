@@ -105,7 +105,7 @@ function page_foot(): void {
         <ul>
           <li><a href="<?= e(utt_url()) ?>" target="_blank" rel="noopener" data-i18n="nav.tickets">✈ Flight tickets (UTT)</a></li>
           <li><a href="<?= e(url('pilot-register.php')) ?>" data-i18n="pi.join">Join as Pilot</a></li>
-          <li><a href="<?= e(url('help.php')) ?>" data-i18n="nav.help">Help: register &amp; log in</a></li>
+          <li><a href="<?= e(url('help.php')) ?>" data-i18n="nav.help">Help</a></li>
           <li><a href="<?= e(url('policy.php')) ?>" data-i18n="nav.policy">Cancellation policy</a></li>
           <li><a href="<?= e(url('terms.php')) ?>">Terms</a> · <a href="<?= e(url('privacy.php')) ?>">Privacy</a></li>
           <li><a href="<?= e(url('admin/')) ?>">Owner login</a></li>
