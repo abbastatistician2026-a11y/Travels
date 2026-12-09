@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="ta"><head><meta charset="utf-8">
+<style>
+:root{--navy:#0A1128;--navy2:#14213D;--line:#23305a;--gold:#D4A23A;--gold2:#F6D47A;--cream:#FBF8F1}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden;background:var(--navy)}
+body{font-family:'Noto Sans Tamil','Noto Sans','Noto Color Emoji',sans-serif;color:#fff;-webkit-font-smoothing:antialiased}
+#stage{position:absolute;inset:0;overflow:hidden}
+#bg{position:absolute;inset:0;background:radial-gradient(1200px 900px at 50% 35%,#1d2d55 0%,#0A1128 70%)}
+.dot{position:absolute;width:10px;height:10px;border-radius:50%;background:var(--gold2);opacity:.25;filter:blur(1px)}
+.scene{position:absolute;inset:0;display:none}
+.col{position:absolute;left:0;right:0;display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 70px}
+.h1{font-weight:800;font-size:92px;line-height:1.25;text-shadow:0 6px 30px rgba(0,0,0,.45)}
+.h2{font-weight:800;font-size:70px;line-height:1.3}
+.h3{font-weight:700;font-size:52px;line-height:1.35}
+.g{color:var(--gold2)}
+.r{color:#ff6b6b}
+.emo{font-family:'Noto Color Emoji';line-height:1}
+.card{background:#fff;color:var(--navy);border-radius:44px;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.pill{display:inline-flex;align-items:center;gap:18px;padding:22px 40px;border-radius:999px;font-weight:800;font-size:50px}
+.pill.gold{background:linear-gradient(180deg,var(--gold2),var(--gold));color:var(--navy)}
+.pill.dark{background:rgba(255,255,255,.08);border:3px solid rgba(246,212,122,.45);color:#fff}
+#sub{position:absolute;left:60px;right:60px;top:1465px;display:flex;justify-content:center}
+#sub span{background:rgba(5,10,25,.78);border:2px solid rgba(246,212,122,.35);border-radius:28px;padding:18px 34px;font-size:44px;font-weight:700;line-height:1.45;text-align:center;max-width:960px}
+#brand{position:absolute;top:150px;left:50%;transform:translateX(-50%);background:#fff;border-radius:22px;padding:10px 22px;box-shadow:0 10px 30px rgba(0,0,0,.35);opacity:0}
+#brand img{height:58px;display:block}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+/* phone */
+.phone{position:absolute;left:50%;width:660px;margin-left:-330px;background:#0b0f1c;border-radius:70px;padding:22px;box-shadow:0 40px 100px rgba(0,0,0,.6),0 0 0 4px #2a3458}
+.screen{background:#fff;border-radius:52px;overflow:hidden;color:var(--navy);position:relative}
+.appbar{display:flex;align-items:center;justify-content:space-between;padding:26px 30px;border-bottom:2px solid #eee}
+.appbar img{height:46px}
+.fld{margin:0 30px 22px;border:3px solid #e6e1d4;border-radius:24px;padding:16px 24px;text-align:left}
+.fld small{display:block;font-size:24px;color:#8a8f9c;font-weight:700;letter-spacing:1px}
+.fld b{font-size:38px;display:block;min-height:50px}
+.fld.on{border-color:var(--gold)}
+.dd{margin:-14px 30px 22px;border:2px solid #eee;border-radius:22px;overflow:hidden;box-shadow:0 14px 30px rgba(0,0,0,.12)}
+.dd div{padding:16px 24px;font-size:32px;text-align:left;border-bottom:1px solid #f1f1f1}
+.dd div i{font-style:normal;color:#8a8f9c;font-size:28px}
+.dd .hl{background:#fbf3de}
+.btn{margin:10px 30px 34px;border-radius:999px;padding:26px;font-size:40px;font-weight:800;text-align:center;background:linear-gradient(180deg,var(--gold2),var(--gold));color:var(--navy)}
+.tabs{display:flex;gap:10px;margin:24px 30px;background:#f4f1ea;border-radius:22px;padding:8px}
+.tabs span{flex:1;text-align:center;padding:14px 0;font-size:30px;font-weight:700;border-radius:16px;color:#777}
+.tabs .on{background:#fff;color:var(--navy);box-shadow:0 4px 10px rgba(0,0,0,.08)}
+.steps{display:flex;gap:18px;justify-content:center}
+.step{padding:16px 28px;border-radius:999px;font-size:40px;font-weight:800;background:rgba(255,255,255,.08);border:3px solid rgba(255,255,255,.15);color:#c9cfdd}
+.step.on{background:linear-gradient(180deg,var(--gold2),var(--gold));color:var(--navy);border-color:transparent}
+.tile{width:430px;height:330px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+.tile .emo{font-size:130px}
+.tile b{font-size:52px}
+.x{position:absolute;font-size:220px;color:#ff3b3b;font-weight:900;text-shadow:0 8px 30px rgba(0,0,0,.5)}
+.row{display:flex;align-items:center;gap:28px;background:rgba(255,255,255,.07);border:3px solid rgba(246,212,122,.3);border-radius:34px;padding:26px 36px;font-size:50px;font-weight:700;width:900px;text-align:left}
+.row .emo{font-size:70px}
+.road{position:absolute;left:0;right:0;height:230px;background:#2b3350;border-top:8px solid #3d4770;border-bottom:8px solid #3d4770}
+.dash{position:absolute;top:105px;height:16px;width:90px;background:var(--gold2);border-radius:8px}
+.notif{position:absolute;left:80px;right:80px;border-radius:40px;background:#fff;color:var(--navy);box-shadow:0 30px 80px rgba(0,0,0,.5);padding:34px 40px;text-align:left}
+.notif .t{font-size:44px;font-weight:800;margin-bottom:16px}
+.notif .l{font-size:40px;font-weight:600;margin:12px 0;display:flex;gap:18px;align-items:center}
+.map{position:absolute;left:90px;right:90px;height:760px;border-radius:44px;overflow:hidden;background:#eef1f6;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.sos{position:absolute;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#ff6b6b,#d01919);display:flex;align-items:center;justify-content:center;font-size:66px;font-weight:900;color:#fff;box-shadow:0 0 0 0 rgba(255,59,59,.6)}
+.toggle{width:300px;height:160px;border-radius:999px;background:#3a4363;position:relative;transition:none}
+.toggle i{position:absolute;top:14px;left:14px;width:132px;height:132px;border-radius:50%;background:#fff;box-shadow:0 8px 20px rgba(0,0,0,.4)}
+.seat{width:150px;height:170px;border-radius:30px;background:#e9e4d6;display:flex;align-items:center;justify-content:center;font-size:90px;position:relative}
+.seat.empty::after{content:'காலி';position:absolute;bottom:-58px;font-size:38px;font-weight:800;color:#ff6b6b;font-family:'Noto Sans Tamil'}
+.rays{position:absolute;left:50%;top:50%;width:2400px;height:2400px;margin:-1200px 0 0 -1200px;background:repeating-conic-gradient(rgba(246,212,122,.16) 0 9deg,transparent 9deg 18deg);border-radius:50%}
+.tagl .h1{font-size:76px;white-space:nowrap}
+.saferows .row{font-size:46px;padding:20px 32px}
+.logo-card{background:#fff;border-radius:50px;padding:40px 50px;box-shadow:0 40px 120px rgba(0,0,0,.55)}
+</style></head>
+<body><div id="stage"><div id="bg"></div><div id="dots"></div><div id="scenes"></div><div id="brand"><img src="unigo-logo.png"></div><div id="sub"><span></span></div><div id="flash"></div></div>
+<script>
+const W = 1080, H = 1920;
+const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const outC = p => 1 - Math.pow(1 - p, 3), inOut = p => p < .5 ? 4*p*p*p : 1 - Math.pow(-2*p + 2, 3) / 2;
+const outBack = p => { const c = 1.70158, c3 = c + 1; return 1 + c3 * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2); };
+const prog = (lt, a, d = .45) => clamp((lt - a) / d);
+const VID = new URLSearchParams(location.search).get('v') || 'travel';
+let SC = [];
+
+/* ---------- caption text (what is said, as displayed) ---------- */
+const capfix = s => s.replace(/யூனிகோ/g, 'UniGo').replace(/எஸ் ஓ எஸ்/g, 'SOS').replace(/ஆர்சி/g, 'RC');
+
+/* ---------- scene markup ---------- */
+const phoneBook = `
+<div class="phone" style="top:540px;transform:scale(.8);transform-origin:50% 0"><div class="screen">
+  <div class="appbar"><img src="unigo-logo.png"><span class="emo" style="font-size:40px">☰</span></div>
+  <div class="tabs"><span class="on">Share</span><span>Full cab</span><span>Package</span></div>
+  <div class="fld" id="fFrom"><small>FROM</small><b id="typed"></b></div>
+  <div class="dd" id="dd"><div class="hl">📍 Lalpet <i>· 608303</i></div><div>📍 Lalgudi <i>· 621601</i></div><div>📍 Lalapettai <i>· 639105</i></div></div>
+  <div class="fld"><small>TO</small><b>✈ Chennai Airport (MAA)</b></div>
+  <div class="fld" id="fDate"><small>DATE</small><b id="dateTxt"></b></div>
+  <div class="btn" id="bookBtn">Send booking request →</div>
+  <div id="okLay" style="position:absolute;inset:0;background:rgba(255,255,255,.96);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;opacity:0">
+    <span class="emo" style="font-size:180px">✅</span><b style="font-size:52px">புக்கிங் அனுப்பியாச்சு!</b><span style="font-size:36px;color:#666">நாங்க கால் பண்ணி உறுதி செய்வோம்</span></div>
+</div></div>
+<div class="emo" id="finger" style="position:absolute;font-size:110px;left:700px;top:1380px">👆</div>`;
+
+const mapSvg = `<svg width="900" height="760" viewBox="0 0 900 760" style="position:absolute;left:0;top:0">
+  <rect width="900" height="760" fill="#e9edf3"/>
+  ${[80,250,430,610].map(y => `<rect x="0" y="${y}" width="900" height="34" fill="#fff"/>`).join('')}
+  ${[120,360,600,800].map(x => `<rect x="${x}" y="0" width="34" height="760" fill="#fff"/>`).join('')}
+  <rect x="160" y="300" width="160" height="100" rx="14" fill="#cfe8cf"/><rect x="420" y="470" width="140" height="110" rx="14" fill="#d6e6f5"/>
+  <path id="route" d="M 137 700 L 137 447 L 377 447 L 377 267 L 617 267 L 617 97 L 817 97" fill="none" stroke="#D4A23A" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 0"/>
+  <circle cx="817" cy="97" r="22" fill="#0A1128"/><text x="790" y="60" font-size="36">🏁</text>
+  <circle cx="137" cy="700" r="18" fill="#16A34A"/>
+</svg><div id="carDot" style="position:absolute;width:92px;height:92px;margin:-46px 0 0 -46px;border-radius:50%;background:#0A1128;border:6px solid #F6D47A;display:flex;align-items:center;justify-content:center;font-size:50px" class="emo">🚕</div>
+<div style="position:absolute;left:24px;top:24px;background:#0A1128;color:#F6D47A;border-radius:999px;padding:12px 26px;font-size:34px;font-weight:800">📡 LIVE</div>`;
+
+const tagScene = `
+  <div class="col" style="top:330px"><div class="logo-card" data-a="pop m0 .5"><img src="unigo-logo.png" style="height:120px;display:block"></div></div>
+  <div class="col tagl" style="top:690px;gap:46px">
+    <div class="h1" data-a="stamp m1 .35"><span class="emo">📱</span> புக் பண்ணுங்க!</div>
+    <div class="h1 g" data-a="stamp m2 .35"><span class="emo">👥</span> ஷேர் பண்ணுங்க!</div>
+    <div class="h1" data-a="stamp m3 .35"><span class="emo">🚕</span> டிராவல் பண்ணுங்க!</div>
+  </div>`;
+
+const S = {
+travel: {
+hook: `<div class="col" style="top:330px"><div class="h1" data-a="up .05"><span class="r">காலை 4 மணிக்கு</span><br>ஃப்ளைட்டு! <span class="emo">✈️</span></div></div>
+  <div class="col" style="top:720px"><div class="card" id="clock" data-a="pop 0 .5" style="padding:40px 70px;display:flex;align-items:center;gap:30px"><span class="emo" style="font-size:140px">⏰</span><b style="font-size:170px;font-family:'Noto Sans';letter-spacing:4px">04<span id="colon">:</span>00</b><b style="font-size:60px;color:#d01919">AM</b></div></div>
+  <div class="col" style="top:1130px"><div class="h2" data-a="up m1">ஏர்போர்ட்டுக்கு <span class="g">எப்படி போறது?</span> <span class="emo">🤔</span></div></div>
+  <div class="emo" id="plane" style="position:absolute;font-size:150px;top:610px">✈️</div>`,
+nobus: `<div class="col" style="top:330px"><div class="h1">இப்ப <span class="g">என்ன பண்றது?</span></div></div>
+  <div style="position:absolute;top:700px;left:80px" data-a="pop 0 .4"><div class="card tile"><span class="emo">🚌</span><b>பஸ் இல்ல</b></div><div class="x" style="left:120px;top:20px" data-a="stamp .45 .3">✕</div></div>
+  <div style="position:absolute;top:700px;left:570px" data-a="pop m1 .4"><div class="card tile"><span class="emo">🛺</span><b>ஆட்டோ இல்ல</b></div><div class="x" style="left:120px;top:20px" data-a="stamp m1+.4 .3">✕</div></div>
+  <div class="col" style="top:1110px"><div class="emo" style="font-size:190px" data-a="pop m2 .4">😩</div></div>`,
+intro: `<div class="rays" id="rays"></div>
+  <div class="col" style="top:330px"><div class="h2" data-a="up .1">கவலைய விடுங்க! <span class="emo">😎</span></div></div>
+  <div class="col" style="top:560px"><div class="logo-card" data-a="pop m1 .55"><img src="unigo-logo-tagline.png" style="width:820px;display:block"></div></div>
+  <div class="col" style="top:1000px"><div class="h1" data-a="up m2"><span class="g">இது நம்ம ஊரு</span><br>ஷேர் டாக்ஸி! <span class="emo">🚕</span></div></div>`,
+share: `<div class="col" style="top:310px"><div class="h1" data-a="up .05">ஒரே ரூட் <span class="g">➜ ஒண்ணா ஷேர்</span></div></div>
+  <div class="road" style="top:930px"><div id="dashes"></div></div>
+  ${[200, 520, 840].map((x, i) => `<div class="emo" style="position:absolute;left:${x - 75}px;top:690px;font-size:150px">🏠</div><div class="emo pp" data-x="${x}" style="position:absolute;left:${x - 50}px;top:850px;font-size:100px">${['🧑🏽', '👩🏽', '👴🏽'][i]}</div>`).join('')}
+  <div class="emo" id="taxi" style="position:absolute;top:940px;font-size:210px">🚕</div>
+  <div class="col" style="top:1200px"><div class="pill dark" id="seatCount" data-a="pop .3 .4">👥 <span id="sc">0</span> பேர் ஒண்ணா</div></div>
+  <div class="col" style="top:1220px"><div class="pill gold" data-a="pop m2 .45" style="font-size:54px">🏠 வீட்டு வாசல்லயே பிக்கப்!</div></div>`,
+types: `<div class="col" style="top:300px"><div class="h1">எல்லாமே <span class="g">ஒரே இடத்துல!</span></div></div>
+  ${[['✈️', 'ஏர்போர்ட்', 80, 580, 'm0'], ['🏙️', 'ஊருக்கு ஊரு', 570, 580, 'm1'], ['🚖', 'ஃபுல் கேப்', 80, 950, 'm2'], ['🏝️', 'டூர் பேக்கேஜ்', 570, 950, 'm3']]
+     .map(([e, t, x, y, m]) => `<div style="position:absolute;left:${x}px;top:${y}px" data-a="pop ${m} .4"><div class="card tile"><span class="emo">${e}</span><b>${t}</b></div></div>`).join('')}`,
+easy: `<div class="col" style="top:300px;gap:30px"><div class="h2" style="font-size:64px;white-space:nowrap">புக் பண்றது <span class="g">ரொம்ப ஈஸி!</span></div>
+  <div class="steps"><span class="step" id="st1">① டைப்</span><span class="step" id="st2">② தேதி</span><span class="step" id="st3">③ புக்!</span></div></div>${phoneBook}`,
+safe: `<div class="col" style="top:300px"><div class="h1" data-a="up .05">சரிபார்த்த <span class="g">பைலட்டுகள்</span><br>மட்டும் தான் <span class="emo">✅</span></div></div>
+  <div class="col" style="top:655px"><svg id="shield" width="230" height="265" viewBox="0 0 100 115" data-a="pop .2 .5"><path d="M50 3 L92 18 V52 C92 80 72 100 50 112 C28 100 8 80 8 52 V18 Z" fill="#D4A23A" stroke="#F6D47A" stroke-width="3"/><path d="M30 58 L45 72 L72 42" fill="none" stroke="#0A1128" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" id="chk" stroke-dasharray="70" stroke-dashoffset="70"/></svg></div>
+  <div class="col saferows" style="top:950px;gap:20px">
+    <div class="row" data-a="left .5"><span class="emo">🪪</span> டிரைவிங் லைசன்ஸ் ✔</div>
+    <div class="row" data-a="left 1.0"><span class="emo">📄</span> கார் ஆவணங்கள் (RC) ✔</div>
+    <div class="row" data-a="left 1.5"><span class="emo">🛡️</span><span>உங்க பாதுகாப்பு தான் <span class="g">முதல் வேலை</span></span></div></div>`,
+pilot: `<div class="col" style="top:300px"><div class="h1">முன்னாடியே <span class="g">தெரியும்!</span> <span class="emo">👍</span></div></div>
+  <div class="notif" id="pcard" style="top:640px">
+    <div class="t">🚖 உங்க பைலட் ரெடி!</div>
+    <div style="display:flex;gap:34px;align-items:center;margin-top:20px">
+      <div id="ava" style="width:210px;height:210px;border-radius:50%;background:#fbf3de;border:8px solid #D4A23A;display:flex;align-items:center;justify-content:center;font-size:130px" class="emo" data-a="pop m1 .45">👨🏽‍✈️</div>
+      <div><div style="font-size:60px;font-weight:800" data-a="left m0 .4">முருகன்</div><div style="font-size:36px;color:#16A34A;font-weight:700" data-a="left m0+.2 .4">✔ சரிபார்த்த பைலட்</div></div></div>
+    <div class="l" data-a="left m2 .4" style="margin-top:30px;background:#f4f1ea;border-radius:24px;padding:20px 26px"><span class="emo">🚗</span> Swift Dzire · <b>TN 31 AB 4521</b></div>
+    <div class="l" data-a="left m3 .4"><span class="emo">📞</span> <b>கால் பண்ணலாம்</b></div></div>`,
+track: `<div class="col" style="top:320px"><div class="h1" style="font-size:80px;white-space:nowrap"><span class="g">லைவ்</span> டிராக்கிங் <span class="emo">📍</span></div></div>
+  <div class="map" style="top:470px">${mapSvg}</div>
+  <div class="notif" style="top:1265px;left:110px;right:110px;padding:22px 30px" data-a="up 1.1 .45"><div class="l" style="margin:0"><span class="emo">💬</span> அம்மா: <b>பார்த்துட்டேன், பத்திரமா வா!</b> <span class="emo">❤️</span></div></div>
+  <div class="sos" id="sos" style="left:760px;top:1010px" data-a="pop m1 .4">SOS</div>`,
+tag: tagScene,
+cta: `<div class="rays" id="rays"></div>
+  <div class="col" style="top:330px"><div class="logo-card" data-a="pop 0 .5"><img src="unigo-logo-tagline.png" style="width:820px;display:block"></div></div>
+  <div class="col" style="top:700px"><div class="h1" data-a="up .15">இப்பவே<br><span class="g">புக் பண்ணுங்க!</span></div></div>
+  <div class="col" style="top:1050px;gap:26px"><div class="pill gold" data-a="pop m1 .45" style="font-size:40px">🌐 unigo.unicorntravelandtourism.com</div>
+  <div class="pill dark" data-a="pop m1+.25 .45" id="bio">🔗 லிங்க் பயோல <span class="emo" id="upArrow">☝️</span></div></div>`
+},
+pilot: {
+hook: `<div class="col" style="top:330px"><div class="h1" data-a="up .05">உங்க கார்<br><span class="g">சும்மா நிக்குதா?</span> <span class="emo">🤔</span></div></div>
+  <div class="emo" style="position:absolute;left:290px;top:700px;font-size:500px" data-a="fade 0 .4">🏠</div>
+  <div class="emo" id="idleCar" style="position:absolute;left:300px;top:1060px;font-size:260px" data-a="pop .15 .4">🚗</div>
+  <div class="emo" style="position:absolute;left:560px;top:1040px;font-size:120px" data-a="pop m1 .4">🕸️</div>
+  <div style="position:absolute;left:720px;top:760px" class="card" data-a="pop .3 .4"><div style="padding:20px 30px;text-align:center"><div style="font-size:30px;color:#d01919;font-weight:800">நாள்</div><b id="day" style="font-size:52px">திங்கள்</b></div></div>`,
+empty: `<div class="col" style="top:300px"><div class="h1">காலி சீட்டோட<br><span class="g">சென்னைக்கு?</span> <span class="emo">🛣️</span></div></div>
+  <div style="position:absolute;left:190px;top:640px;width:700px;height:700px;border-radius:200px 200px 120px 120px;background:#14213D;border:10px solid #3d4770;display:grid;grid-template-columns:1fr 1fr;gap:60px 70px;padding:120px 110px;justify-items:center" data-a="pop 0 .45">
+    <div class="seat">🧑🏽</div><div class="seat empty" data-a="pop .5 .3"></div><div class="seat empty" data-a="pop .7 .3"></div><div class="seat empty" data-a="pop .9 .3"></div></div>`,
+income: `<div class="col" style="top:300px"><div class="h1">காலி சீட்டு =<br><span class="g">உங்க வருமானம்!</span></div></div>
+  <div style="position:absolute;left:190px;top:640px;width:700px;height:700px;border-radius:200px 200px 120px 120px;background:#14213D;border:10px solid #F6D47A;display:grid;grid-template-columns:1fr 1fr;gap:60px 70px;padding:120px 110px;justify-items:center">
+    <div class="seat">🧑🏽</div><div class="seat" data-a="pop .15 .3">👩🏽</div><div class="seat" data-a="pop .35 .3">👨🏽</div><div class="seat" data-a="pop .55 .3">👵🏽</div></div>
+  <div class="emo" style="position:absolute;left:760px;top:560px;font-size:200px" data-a="pop m1 .4">📈</div>`,
+intro: `<div class="rays" id="rays"></div>
+  <div class="col" style="top:300px"><div class="h1" data-a="up .05">UniGo <span class="g">பைலட்</span><br>ஆகுங்க! <span class="emo">🧑🏽‍✈️</span></div></div>
+  <div class="col" style="top:700px"><div class="logo-card" data-a="pop m1 .55"><img src="unigo-logo-tagline.png" style="width:820px;display:block"></div></div>
+  <div class="col" style="top:1060px"><div class="h2" data-a="up m2"><span class="g">நம்ம ஊரு டிரைவர்களுக்காக!</span> <span class="emo">🙌</span></div></div>`,
+join: `<div class="col" style="top:300px"><div class="h1">சேர்றது <span class="g">ரொம்ப ஈஸி!</span></div></div>
+  <div class="col" style="top:620px;gap:40px">
+    <div class="row" data-a="left m1 .4"><span class="emo">📱</span> <b>1.</b> மொபைல்லயே பதிவு</div>
+    <div class="row" data-a="left m1+.7 .4"><span class="emo">🪪</span> <b>2.</b> லைசன்ஸ் / RC விவரம்</div>
+    <div class="row" data-a="left m2 .4"><span class="emo">✅</span> <b>3.</b> <span class="g">சரிபார்த்து அப்ரூவல்</span></div></div>
+  <div class="col" style="top:1240px"><div class="emo" style="font-size:150px" data-a="pop m3 .4">🎉</div></div>`,
+route: `<div class="col" style="top:290px"><div class="h1">உங்க ரூட்,<br><span class="g">உங்க முடிவு!</span></div></div>
+  <div class="notif" style="top:640px">
+    <div class="t">🛣️ உங்க ரைடு</div>
+    <div class="l" data-a="left m0 .4" style="font-size:46px"><span class="emo">📍</span> Lalpet <b class="g" style="color:#D4A23A">➜</b> Chennai</div>
+    <div class="l" data-a="left m1 .4"><span class="emo">📅</span> தேதி: <b>நாளை</b></div>
+    <div class="l" data-a="left m2 .4"><span class="emo">⏰</span> நேரம்: <b>காலை 5:30</b></div>
+    <div class="l" data-a="left m3 .4"><span class="emo">💺</span> சீட்டு: <b id="seats" style="letter-spacing:8px;color:#D4A23A"></b></div></div>
+  <div class="col" style="top:1250px"><div class="pill gold" data-a="pop m4 .4" style="font-size:44px;white-space:nowrap">👍 நீங்களே முடிவு பண்ணலாம்</div></div>`,
+online: `<div class="col" style="top:290px"><div class="h1">ஒரே டேப்ல <span class="g">ஆன்லைன்!</span></div></div>
+  <div class="col" style="top:560px;gap:24px"><div class="toggle" id="tg"><i></i></div><div class="h3" id="tgTxt">⚪ ஆஃப்லைன்</div></div>
+  <div class="notif" id="bookN" style="top:900px">
+    <div class="t">🔔 புதிய புக்கிங்!</div>
+    <div class="l" data-a="left m1+.3 .35"><span class="emo">👤</span> பயணி: <b>பிரியா</b></div>
+    <div class="l" data-a="left m1+.6 .35"><span class="emo">📍</span> பிக்கப்: <b>லால்பேட்டை பஸ் ஸ்டாண்ட்</b></div>
+    <div class="l" data-a="left m2 .35"><span class="emo">⏰</span> <b>காலை 5:30</b></div></div>`,
+safe: `<div class="col" style="top:290px"><div class="h1">உங்க பாதுகாப்பும்<br><span class="g">முக்கியம்!</span> <span class="emo">🛡️</span></div></div>
+  <div class="col" style="top:720px;gap:34px">
+    <div class="row" data-a="left m0+.2 .4"><span class="emo">📧</span> இமெயில் சரிபார்த்த பயணிகள் ✔</div>
+    <div class="row" data-a="left m1 .4"><span class="emo">🚫</span> குடிக்கு இடமில்லை <span class="emo">🍺</span></div>
+    <div class="row" data-a="left m2 .4"><span class="emo">🚫</span> தகராறுக்கு இடமில்லை</div></div>`,
+track: `<div class="col" style="top:320px"><div class="h1" style="font-size:80px;white-space:nowrap"><span class="g">லைவ்</span> லொகேஷன் <span class="emo">📡</span></div></div>
+  <div class="map" style="top:470px">${mapSvg}</div>
+  <div class="notif" style="top:1150px;left:120px;right:120px;display:flex;justify-content:space-around;padding:22px" data-a="up m1 .45">
+    <div style="text-align:center"><div class="emo" style="font-size:110px">😌</div><b style="font-size:40px">பயணி</b></div>
+    <div class="emo" style="font-size:90px;align-self:center">🤝</div>
+    <div style="text-align:center"><div class="emo" style="font-size:110px">😌</div><b style="font-size:40px">நீங்க</b></div></div>`,
+yours: `<div class="col" style="top:420px;gap:70px">
+    <div class="h1" data-a="stamp m0 .35">உங்க <span class="g">கார்.</span> <span class="emo">🚗</span></div>
+    <div class="h1" data-a="stamp m1 .35">உங்க <span class="g">ரூட்.</span> <span class="emo">🛣️</span></div>
+    <div class="h1" data-a="stamp m2 .35">உங்க <span class="g">நேரம்.</span> <span class="emo">⏰</span></div></div>`,
+tag: tagScene,
+cta: `<div class="rays" id="rays"></div>
+  <div class="col" style="top:330px"><div class="logo-card" data-a="pop 0 .5"><img src="unigo-logo-tagline.png" style="width:820px;display:block"></div></div>
+  <div class="col" style="top:690px"><div class="h1" data-a="up .15">இன்னைக்கே<br><span class="g">பைலட்டா</span> பதிவு பண்ணுங்க!</div></div>
+  <div class="col" style="top:1120px;gap:26px"><div class="pill gold" data-a="pop m1 .45" style="font-size:40px">🌐 unigo.unicorntravelandtourism.com</div>
+  <div class="pill dark" data-a="pop m1+.25 .45">🔗 லிங்க் பயோல <span class="emo" id="upArrow">☝️</span></div></div>`
+}};
+
+/* per-scene custom animation: (lt, mk, el, dur) */
+const U = {
+hook(lt, mk, el) {
+  const c = $('#clock', el); if (c) { const a = lt < 1.6 ? Math.sin(lt * 55) * 4 * (1 - lt / 1.6) : 0; c.style.rotate = a + 'deg'; }
+  const co = $('#colon', el); if (co) co.style.opacity = (Math.floor(lt * 2) % 2) ? .2 : 1;
+  const p = $('#plane', el); if (p) { const q = clamp(lt / 3.4); p.style.left = (-200 + q * 1400) + 'px'; p.style.top = (650 - q * 200) + 'px'; }
+  const d = $('#day', el); if (d) d.textContent = ['திங்கள்', 'செவ்வாய்', 'புதன்', 'வியாழன்', 'வெள்ளி', 'சனி', 'ஞாயிறு'][Math.min(6, Math.floor(lt * 3.2))];
+  const ic = $('#idleCar', el); if (ic) ic.style.filter = `grayscale(${clamp(lt / 2)})`;
+},
+intro(lt, mk, el) { const r = $('#rays', el); if (r) { r.style.rotate = (lt * 14) + 'deg'; r.style.opacity = prog(lt, VID === 'travel' ? mk[1] : 0, .5); } },
+cta(lt, mk, el) { const r = $('#rays', el); if (r) { r.style.rotate = (lt * 10) + 'deg'; r.style.opacity = .7; }
+  const u = $('#upArrow', el); if (u) u.style.translate = `0 ${-Math.abs(Math.sin(lt * 6)) * 18}px`; },
+share(lt, mk, el, dur) {
+  const ds = $('#dashes', el); if (ds && !ds.children.length) for (let i = 0; i < 9; i++) { const d = document.createElement('div'); d.className = 'dash'; ds.appendChild(d); }
+  $$('.dash', el).forEach((d, i) => { d.style.left = (((i * 150 + lt * 520) % 1350) - 150) + 'px'; });
+  const tx = $('#taxi', el); const x = 1150 - clamp((lt - .2) / (dur - .6)) * 1350; tx.style.left = x + 'px';
+  let n = 0; $$('.pp', el).forEach(p => { const got = x + 80 < +p.dataset.x; p.style.opacity = got ? 0 : 1; if (got) n++; });
+  $('#sc', el).textContent = n; $('#seatCount', el).style.visibility = lt > mk[2] - .1 ? 'hidden' : 'visible';
+},
+easy(lt, mk, el) {
+  const full = 'Lalpet'; const tStart = mk[1] + .1;
+  const k = Math.floor(clamp((lt - tStart) / .55) * 3);
+  const picked = lt > tStart + 1.1;
+  $('#typed', el).innerHTML = picked ? 'Lalpet <span style="color:#8a8f9c;font-size:30px">· 608303</span>' : full.slice(0, k) + (lt > tStart - .3 && Math.floor(lt * 3) % 2 ? '|' : '');
+  $('#fFrom', el).classList.toggle('on', lt > tStart - .3 && !picked);
+  $('#dd', el).style.display = (k >= 3 && !picked) ? 'block' : 'none';
+  $$('#dd div', el).forEach((d, i) => d.classList.toggle('hl', i === 0 && lt > tStart + .8));
+  $('#dateTxt', el).textContent = lt > mk[2] + .5 ? '📅 நாளை · காலை 5:30' : '';
+  $('#fDate', el).classList.toggle('on', lt > mk[2] && lt < mk[3]);
+  const press = prog(lt, mk[3] + .4, .15) - prog(lt, mk[3] + .55, .15);
+  $('#bookBtn', el).style.scale = 1 - press * .06;
+  $('#okLay', el).style.opacity = prog(lt, mk[4] - .2, .3);
+  ['#st1', '#st2', '#st3'].forEach((s, i) => $(s, el).classList.toggle('on', lt >= [mk[1], mk[2], mk[3]][i]));
+  // finger: to field, then date, then button
+  const f = $('#finger', el); let fx = 760, fy = 1380;
+  const R = s => { const r = $(s, el).getBoundingClientRect(); return [r.left + r.width * .86, r.top + r.height * .7]; };
+  const pts = [[mk[1], ...R('#fFrom')], [mk[2], ...R('#fDate')], [mk[3], ...R('#bookBtn')]];
+  for (const [t0, x, y] of pts) { const q = outC(prog(lt, t0 - .1, .45)); if (q > 0) { fx = fx + (x - fx) * q; fy = fy + (y - fy) * q; } }
+  f.style.left = (fx - 45) + 'px'; f.style.top = (fy - 10) + 'px'; f.style.opacity = lt > mk[4] ? 0 : 1;
+},
+safe(lt, mk, el) { const c = $('#chk', el); if (c) c.setAttribute('stroke-dashoffset', 70 * (1 - outC(prog(lt, .6, .5))));
+  const s = $('#shield', el); if (s) s.style.filter = `drop-shadow(0 0 ${30 + Math.sin(lt * 4) * 15}px rgba(246,212,122,.6))`; },
+pilot(lt, mk, el) { const c = $('#pcard', el); c.style.translate = `0 ${(1 - outBack(prog(lt, 0, .5))) * -500}px`; c.style.opacity = prog(lt, 0, .3); },
+track(lt, mk, el, dur) {
+  const path = $('#route', el), car = $('#carDot', el); if (!path) return;
+  const L = path.getTotalLength(), p = path.getPointAtLength(L * clamp(lt / (dur + .3)) * .95);
+  const map = car.parentElement; car.style.left = p.x + 'px'; car.style.top = p.y + 'px';
+  const s = $('#sos', el); if (s) { const k = (lt * 1.6) % 1; s.style.boxShadow = `0 0 0 ${k * 60}px rgba(255,59,59,${.55 * (1 - k)})`; }
+},
+online(lt, mk, el) {
+  const on = lt > .5; const q = outC(prog(lt, .5, .25));
+  const tg = $('#tg', el); tg.style.background = on ? '#16A34A' : '#3a4363'; $('#tg i', el).style.left = (14 + q * 140) + 'px';
+  tg.style.boxShadow = on ? `0 0 ${40 + Math.sin(lt * 5) * 15}px rgba(22,163,74,.7)` : 'none';
+  $('#tgTxt', el).textContent = on ? '🟢 ஆன்லைன்' : '⚪ ஆஃப்லைன்';
+  const n = $('#bookN', el); n.style.translate = `0 ${(1 - outBack(prog(lt, mk[1], .45))) * 900}px`; n.style.opacity = prog(lt, mk[1], .2);
+},
+route(lt, mk, el) { const k = Math.floor(clamp((lt - mk[3]) / .6) * 3); $('#seats', el).textContent = '●'.repeat(k) + '○'.repeat(3 - k); },
+};
+
+/* ---------- engine ---------- */
+function parseT(s, mk) { // "m2+.3" or ".5"
+  if (s[0] === 'm') { const m = s.match(/^m(\d+)([+-][\d.]+)?$/); return (mk[+m[1]] ?? 0) + (m[2] ? +m[2] : 0); }
+  return +s;
+}
+function applyA(el, lt, mk) {
+  const [type, at, d = '.45'] = el.dataset.a.split(' ');
+  const p = prog(lt, parseT(at, mk), +d);
+  let tf = '', op = 1;
+  if (type === 'up') { tf = `translateY(${(1 - outC(p)) * 80}px)`; op = p; }
+  else if (type === 'left') { tf = `translateX(${(1 - outC(p)) * -140}px)`; op = p; }
+  else if (type === 'pop') { tf = `scale(${.2 + .8 * outBack(p)})`; op = clamp(p * 2); }
+  else if (type === 'stamp') { tf = `scale(${2.4 - 1.4 * outC(p)})`; op = clamp(p * 1.6); }
+  else if (type === 'fade') op = p;
+  el.style.transform = tf; el.style.opacity = op;
+}
+function build(tl) {
+  const box = $('#scenes');
+  SC = tl.scenes.map((s, i) => {
+    const el = document.createElement('div'); el.className = 'scene'; el.style.zIndex = i + 1;
+    el.innerHTML = S[VID][s.id] || `<div class="col" style="top:600px"><div class="h1">${s.id}</div></div>`;
+    box.appendChild(el);
+    return { ...s, el, mk: s.marks.map(m => m - s.start), dur: s.end - s.start, as: $$('[data-a]', el) };
+  });
+  // background particles
+  const dots = $('#dots'); for (let i = 0; i < 26; i++) { const d = document.createElement('div'); d.className = 'dot'; dots.appendChild(d); }
+  window.TOTAL = tl.total;
+}
+const say = {}; // filled from timeline
+function render(t) {
+  $$('.dot').forEach((d, i) => {
+    const sp = 18 + (i * 7) % 30, x = (i * 397) % W, y = (H - ((t * sp * 3 + i * 211) % (H + 100)));
+    d.style.left = x + 'px'; d.style.top = y + 'px'; d.style.transform = `scale(${.6 + (i % 5) * .35})`;
+  });
+  for (const s of SC) {
+    const lt = t - s.start, vis = t >= s.start && t < s.end + .22;
+    s.el.style.display = vis ? 'block' : 'none'; if (!vis) continue;
+    const enter = outC(prog(lt, 0, .35)), exit = t > s.end ? 1 - (t - s.end) / .22 : 1;
+    s.el.style.opacity = Math.min(enter, exit); s.el.style.transform = `scale(${1.06 - .06 * enter})`;
+    s.as.forEach(e => applyA(e, lt, s.mk));
+    if (U[s.id]) U[s.id](lt, s.mk, s.el, s.dur);
+  }
+  // subtitle
+  const cur = SC.find(s => t >= s.v0 - .05 && t < s.v1 + .25);
+  const sub = $('#sub span');
+  if (cur && !['tag', 'yours', 'cta'].includes(cur.id)) { sub.textContent = capfix(cur.say); $('#sub').style.opacity = clamp((t - cur.v0 + .05) / .15) * clamp((cur.v1 + .25 - t) / .15); }
+  else $('#sub').style.opacity = 0;
+  // brand chip after the reveal
+  const rev = SC.find(s => s.id === (VID === 'travel' ? 'intro' : 'intro'));
+  $('#brand').style.opacity = (t > rev.end && !['tag', 'cta'].includes((SC.find(s => t >= s.start && t < s.end) || {}).id)) ? .95 : 0;
+  // white flash at the reveal and the drop
+  const drop = SC.find(s => s.id === (VID === 'travel' ? 'intro' : 'income'));
+  const rv = rev.start + rev.mk[1];
+  $('#flash').style.opacity = Math.max(clamp(1 - (t - drop.start) / .35) * (t >= drop.start ? .85 : 0), t >= rv ? clamp(1 - (t - rv) / .3) * .6 : 0);
+}
+window.init = tl => { build(tl); render(0); };
+</script></body></html>
