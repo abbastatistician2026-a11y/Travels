@@ -3,16 +3,37 @@ import json, subprocess, os, re
 S = os.path.dirname(os.path.abspath(__file__)); os.chdir(S)
 sc = json.load(open('script.json'))
 DESC = {
- 'travel': "Jaya speaks in a lively, cheerful and excited tone at a fast pace, like a Tamil radio advertisement, with very clear audio and no background noise.",
- 'pilot': "A friendly young male speaker speaks in an energetic, warm and expressive tone at a moderately fast pace, like a Tamil radio advertisement, with very clear audio and no background noise.",
+ 'travel': "Jaya speaks in a cheerful, expressive and excited tone at a moderate pace, like a Tamil radio advertisement, with very clear audio and no background noise.",
+ 'pilot': "A friendly young male speaker speaks in an energetic, warm and expressive tone at a moderate pace, like a Tamil radio advertisement, with very clear audio and no background noise.",
 }
+SEEDS = [7, 11, 23]
 jobs = []
 for name, v in sc.items():
     os.makedirs(name, exist_ok=True)
     for ln in v['lines']:
-        jobs.append({'out': f"{S}/{name}/{ln['id']}_raw.wav", 'text': ln['say'], 'desc': DESC[name], 'seed': 7})
+        for sd in SEEDS:
+            jobs.append({'out': f"{S}/{name}/{ln['id']}_s{sd}.wav", 'text': ln['say'], 'desc': DESC[name], 'seed': sd})
 json.dump(jobs, open('parler_jobs.json', 'w'), ensure_ascii=False)
-subprocess.run([os.environ.get('TTS_PY', 'python3'), f'{S}/parler_gen.py', f'{S}/parler_jobs.json'], check=True)
+import sys
+if '--pick' not in sys.argv:
+    subprocess.run([os.environ.get('TTS_PY', 'python3'), f'{S}/parler_gen.py', f'{S}/parler_jobs.json'], check=True)
+
+def trimmed(src, dst):
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', src, '-af', 'silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse', dst], check=True)
+    return float(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', dst]))
+
+# Parler sometimes cuts a line short or rambles: keep the take whose speaking rate is most natural (~11.5 letters/s)
+for name, v in sc.items():
+    for ln in v['lines']:
+        n = len(re.sub(r'[\s\W]', '', ln['say']))
+        best = None
+        for sd in SEEDS:
+            d = trimmed(f"{name}/{ln['id']}_s{sd}.wav", f"{name}/_t.wav")
+            score = abs(n / d - 11.5)
+            print(name, ln['id'], sd, round(d, 2), round(n / d, 1))
+            if best is None or score < best[0]: best = (score, sd)
+        subprocess.run(['cp', f"{name}/{ln['id']}_s{best[1]}.wav", f"{name}/{ln['id']}_raw.wav"], check=True)
+        print('  pick', best[1])
 out = {}
 for name, v in sc.items():
     out[name] = []
