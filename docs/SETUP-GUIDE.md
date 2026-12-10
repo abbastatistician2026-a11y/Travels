@@ -942,7 +942,7 @@ touched. The database is not touched (it upgrades itself on the next visit). Upl
 | **E-ticket (PDF)** | When a booking is paid, the passenger gets an email with the **PDF e-ticket attached**. It has the trip, Pilot and car details and the **passenger rules**: no alcohol or drugs, no violence, and the Pilot may de-board such passengers without refund. Download it any time from the booking page. |
 | **Live tracking** | When the Pilot presses **Share live location**, every passenger of that day's trips **automatically gets a WhatsApp/email with a tracking link**, so it works even if they closed the browser. The link opens a read-only map (no phone numbers shown) that they can share with family. Booking page also has 🆘 **112**, **Call UniGo** and **WhatsApp** buttons. |
 | **Excel** | **Owner → ⬇ Excel**: one click downloads bookings, customers, Pilots, feedback, rides, routes and coupons as one Excel file. Passwords and secret links are never included. |
-| **App** | The site is now an installable app (📲 **Install app** button on Android). Play Store plan: `docs/APP-PLAN.md`. |
+| **App** | The site is now an installable app (📲 **Install app** button on Android). Native apps **UniGo** + **UniGo Pilot** (`mobile/`): setup and Play Store steps in `docs/APP-GUIDE.md`. |
 | **Security** | Owner login ends after 45 minutes without activity. Tracking links are signed and show no personal details. E-tickets open only with the secret booking link or for the logged-in owner/customer. |
 
 ### V2. What's new on the UTT website
@@ -971,7 +971,7 @@ touched. The database is not touched (it upgrades itself on the next visit). Upl
 5. **Test with two phones** (Part H): book an airport drop (Share tab), mark it paid → check the email has the **PDF e-ticket**;
    on the Pilot phone press **Share live location** → the passenger phone gets the **tracking link**.
 6. **Check your mailbox settings** (Part C5/E): the e-ticket email needs working SMTP. Look at **Owner → Messages** for any failed emails.
-7. **Play Store**: follow `docs/APP-PLAN.md` once the site is live on HTTPS.
+7. **Play Store**: follow `docs/APP-GUIDE.md` (Google login, signing key, two Play listings).
 
 ---
 

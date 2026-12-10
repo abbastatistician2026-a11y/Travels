@@ -1,3 +1,6 @@
+> **Update (Dec 2026):** this plan is replaced by real native apps: **UniGo** and **UniGo Pilot** (Flutter, `mobile/`).
+> Follow **[APP-GUIDE.md](APP-GUIDE.md)**. The TWA notes below are kept only for reference.
+
 # UniGo app on Google Play — plan
 
 **Short version:** UniGo is already an installable web app (PWA). We wrap that same website into an Android app with
