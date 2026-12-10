@@ -20,6 +20,13 @@ const AD_SETTINGS = [
 if (is_post()) {
     csrf_check();
     $a = post('action');
+    if ($a === 'apps') {
+        $ids = array_filter(preg_split('/[\s,]+/', post('google_client_ids')), fn($x) => preg_match('/^[\w.-]+\.apps\.googleusercontent\.com$/', $x));
+        setting_set('google_client_ids', implode("\n", $ids));
+        setting_set('app_min_build', (string) max(1, (int) post('app_min_build')));
+        flash('App login settings saved.');
+        redirect(url('admin/settings.php#apps'));
+    }
     if ($a === 'payments') {
         setting_set('pay_mode', post('pay_mode') === 'both' ? 'both' : 'online');
         setting_set('adv_offer_type', post('adv_offer_type') === 'amt' ? 'amt' : 'pct');
@@ -103,6 +110,16 @@ admin_head('Website');
     <?php endforeach; ?>
   </div>
   <button class="btn btn-gold">Save payment settings</button>
+</form>
+
+<!-- Mobile apps -->
+<form method="post" class="panel" id="apps"><?= csrf_field() ?><input type="hidden" name="action" value="apps">
+  <h3>📱 Mobile apps (UniGo + UniGo Pilot)</h3>
+  <p class="small">For <b>Sign in with Google</b> in the apps. Paste the <b>Web client ID</b> from Google Cloud → APIs &amp; Services → Credentials
+    (it ends with <code>.apps.googleusercontent.com</code>). Empty = the apps offer email-code login only. Steps: <code>docs/APP-GUIDE.md</code>.</p>
+  <div class="field"><label>Google Web client ID</label><input name="google_client_ids" value="<?= e(str_replace("\n", ' ', setting('google_client_ids'))) ?>" placeholder="1234567890-abc123.apps.googleusercontent.com" style="max-width:none;width:100%"></div>
+  <div class="field"><label>Oldest app build allowed (raise it to force everyone to update)</label><input name="app_min_build" type="number" min="1" value="<?= e(setting('app_min_build', '1')) ?>" style="width:110px"></div>
+  <button class="btn btn-gold">Save app settings</button>
 </form>
 
 <!-- Contacts -->

@@ -4,3 +4,4 @@ storage/*
 !storage/.gitkeep
 uploads/*
 !uploads/.htaccess
+storage/google-certs.json

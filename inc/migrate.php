@@ -4,7 +4,7 @@
  * After you upload a new version, the first page visit adds any new tables/columns
  * from sql/schema.sql (existing data is never removed). No need to run install.php again.
  */
-const SCHEMA_VERSION = '10';
+const SCHEMA_VERSION = '11';
 
 /** schema.sql as statements for the current database (MySQL or SQLite). */
 function schema_statements(): array {
@@ -45,7 +45,9 @@ function migrate_db(): void {
         // Pilot phone and name became optional (admin can leave them empty).
         // Codes table: early installs had a 15-character key column (too short for some code keys).
         foreach (["ALTER TABLE pilots MODIFY phone VARCHAR(15) NULL", "ALTER TABLE pilots MODIFY name VARCHAR(100) NOT NULL DEFAULT ''",
-                  "ALTER TABLE otps MODIFY phone VARCHAR(40) NOT NULL"] as $alter) {
+                  "ALTER TABLE otps MODIFY phone VARCHAR(40) NOT NULL",
+                  // App accounts (email / Google login) get their mobile number at the first booking.
+                  "ALTER TABLE customers MODIFY phone VARCHAR(15) NULL"] as $alter) {
             try { db()->exec($alter); } catch (PDOException $ex) { error_log('UniGo migrate: ' . $ex->getMessage()); }
         }
     }

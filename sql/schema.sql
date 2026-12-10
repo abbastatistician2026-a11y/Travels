@@ -4,13 +4,15 @@
 
 CREATE TABLE IF NOT EXISTS customers (
   id INT AUTO_INCREMENT PRIMARY KEY,
-  phone VARCHAR(15) NOT NULL UNIQUE,
+  phone VARCHAR(15) NULL UNIQUE,
   name VARCHAR(100) NOT NULL DEFAULT '',
   email VARCHAR(150) NOT NULL DEFAULT '',
   username VARCHAR(40) NULL,
   password_hash VARCHAR(255) NULL,
   offers_optin TINYINT NOT NULL DEFAULT 0,
   verified_email VARCHAR(150) NULL,
+  google_sub VARCHAR(40) NULL,
+  deleted_at DATETIME NULL,
   created_at DATETIME NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE UNIQUE INDEX idx_customers_username ON customers (username);
@@ -44,6 +46,7 @@ CREATE TABLE IF NOT EXISTS pilots (
   online_at DATETIME NULL,
   photo VARCHAR(120) NULL,
   car_photo VARCHAR(120) NULL,
+  google_sub VARCHAR(40) NULL,
   created_at DATETIME NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE UNIQUE INDEX idx_pilots_username ON pilots (username);
@@ -274,3 +277,17 @@ CREATE TABLE IF NOT EXISTS packages (
   sort INT NOT NULL DEFAULT 0,
   active TINYINT NOT NULL DEFAULT 1
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Logins of the mobile apps (UniGo + UniGo Pilot). Only a SHA-256 hash of each token is stored.
+CREATE TABLE IF NOT EXISTS api_tokens (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  token_hash CHAR(64) NOT NULL UNIQUE,
+  role VARCHAR(10) NOT NULL,
+  user_id INT NOT NULL,
+  device VARCHAR(80) NOT NULL DEFAULT '',
+  push_token VARCHAR(255) NULL,
+  created_at DATETIME NOT NULL,
+  last_used_at DATETIME NOT NULL,
+  expires_at DATETIME NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE INDEX idx_api_tokens_user ON api_tokens (role, user_id);

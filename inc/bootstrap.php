@@ -76,7 +76,7 @@ if (PHP_SAPI !== 'cli') {
         'lifetime' => 0, 'path' => '/', 'secure' => $https,
         'httponly' => true, 'samesite' => 'Lax',
     ]);
-    session_start();
+    if (!defined('NO_SESSION')) session_start();
 }
 
 require __DIR__ . '/db.php';
@@ -84,6 +84,7 @@ require __DIR__ . '/helpers.php';
 require __DIR__ . '/notify.php';
 require __DIR__ . '/otp.php';
 require __DIR__ . '/bookings.php';
+require __DIR__ . '/booking_submit.php';
 require __DIR__ . '/payment.php';
 require __DIR__ . '/pdf.php';
 require __DIR__ . '/site.php';

@@ -32,144 +32,15 @@ if (($rideId = (int) (post('ride') ?: get('ride'))) > 0) {
 if (is_post()) {
     csrf_check();
     foreach ($v as $k => $_) if (isset($_POST[$k])) $v[$k] = post($k);
-    $v['seats'] = (int) $v['seats'];
-    if (in_array($v['type'], ['shared', 'airport'], true)) {
-        $v['type'] = in_array($v['share_kind'], ['drop', 'pickup'], true) ? 'airport' : 'shared';
-        if ($v['type'] === 'airport') $v['dir'] = $v['share_kind'];
-    }
-    $type = array_key_exists($v['type'], TRIP_TYPES) ? $v['type'] : 'shared';
-    if ($ride) {   // ride details are fixed by the ride, not by the form
-        $type = 'shared'; $v['from'] = $ride['from_place']; $v['to'] = $ride['to_place']; $v['date'] = $ride['ride_date'];
-        if ($ride['ride_time']) $v['time'] = $ride['ride_time'];
-        if ($v['seats'] > (int) $ride['seats_left']) $errors['seats'] = 'Only ' . $ride['seats_left'] . ' seat(s) left on this ride';
-    }
-
+    $v['agree'] = post('agree');
     if (post('website') !== '') { http_response_code(400); exit; } // spam bot honeypot
-
-    // --- Where ---
-    $from = mb_substr($v['from'], 0, 120);
-    $to = mb_substr($v['to'], 0, 120);
-    $airport = null; $dir = null;
-    if ($type === 'airport') {
-        $airport = array_key_exists($v['airport'], $airports) ? $v['airport'] : null;
-        $dir = $v['dir'] === 'pickup' ? 'pickup' : 'drop';
-        if (!$airport) $errors['airport'] = 'Choose an airport';
-        if (mb_strlen($v['town']) < 2) $errors['town'] = 'Enter your town / area';
-        [$from, $to] = $dir === 'drop' ? [$v['town'], airport_place((string) $airport)] : [airport_place((string) $airport), $v['town']];
-        // Flight number is optional; flight date + time are needed to plan the pickup.
-        $fn = strtoupper(preg_replace('/\s+/', '', $v['flight_no']));
-        if ($fn !== '' && !preg_match('/^[A-Z0-9]{2,3}\d{1,5}$/', $fn)) $errors['flight_no'] = 'Check the flight number (e.g. 6E 1234) or leave it empty';
-        if (!valid_date($v['flight_date'])) $errors['flight_date'] = $dir === 'drop' ? 'Enter the departure date' : 'Enter the arrival date';
-        if (!valid_time($v['flight_time'])) $errors['flight_time'] = $dir === 'drop' ? 'Enter the departure time' : 'Enter the arrival time';
-    } elseif ($type === 'tour') {
-        $to = mb_substr($v['pkg'] ?: $v['to'], 0, 120);
-        if (mb_strlen($to) < 2) $errors['pkg'] = 'Choose a tour package';
-    }
-    if (mb_strlen($from) < 2) $errors['from'] = 'Enter where you start from';
-    if ($type !== 'tour' && $type !== 'airport' && mb_strlen($to) < 2) $errors['to'] = 'Enter your destination';
-    if ($type !== 'tour' && strcasecmp(trim($from), trim($to)) === 0) $errors['to'] = 'From and To cannot be the same';
-
-    // --- When ---
-    if (!valid_date($v['date'])) $errors['date'] = 'Choose a date';
-    if (!valid_time($v['time'])) $errors['time'] = 'Choose a pickup time';
-    if (!$errors && strtotime($v['date'] . ' ' . $v['time']) < time() + 3600) $errors['time'] = 'Pickup must be at least 1 hour from now';
-    if ($v['seats'] < 1 || $v['seats'] > 7) $errors['seats'] = 'Seats must be between 1 and 7';
-    // Airport: pickup must be BEFORE departure (drop) or AFTER arrival (pickup).
-    if ($type === 'airport' && !array_intersect_key($errors, array_flip(['time', 'date', 'flight_date', 'flight_time']))
-        && valid_date($v['date']) && valid_time($v['time']) && valid_date($v['flight_date']) && valid_time($v['flight_time'])) {
-        $pickTs = strtotime($v['date'] . ' ' . $v['time']);
-        $flightTs = strtotime($v['flight_date'] . ' ' . $v['flight_time']);
-        if ($dir === 'drop' && $pickTs >= $flightTs) $errors['time'] = 'Pickup time must be before your flight departure time.';
-        if ($dir === 'pickup' && $pickTs <= $flightTs) $errors['time'] = 'Pickup time must be after your flight arrival time.';
-    }
-    $airportPickup = $type === 'airport' && $dir === 'pickup';
-    if (mb_strlen($v['address']) < 5) $errors['address'] = $airportPickup ? 'Enter your drop address / landmark' : 'Enter your pickup address / landmark';
-    // Optional map points (only accepted inside India's bounding box).
-    $pt = function (string $la, string $ln): array {
-        $lat = is_numeric($la) ? (float) $la : null; $lng = is_numeric($ln) ? (float) $ln : null;
-        return ($lat !== null && $lng !== null && $lat > 5 && $lat < 38 && $lng > 67 && $lng < 99) ? [round($lat, 7), round($lng, 7)] : [null, null];
-    };
-    [$aLat, $aLng] = $pt($v['addr_lat'], $v['addr_lng']);
-    [$dLat, $dLng] = $pt($v['drop_lat'], $v['drop_lng']);
-    // Approximate town locations (found from the typed names) are used for the distance when no exact pin is set.
-    [$fLat, $fLng] = $pt($v['from_lat'], $v['from_lng']);
-    [$tLat, $tLng] = $pt($v['to_lat'], $v['to_lng']);
-    $veh = $v['vehicle'] === 'suv' ? 'suv' : 'sedan';
-    $ret = $type === 'full' && $v['ret'] === '1';
-
-    // --- Who ---
-    $phone = norm_phone($v['phone']);
-    if (mb_strlen($v['name']) < 2) $errors['name'] = 'Enter your name';
-    if (!$phone) $errors['phone'] = 'Enter a valid 10-digit mobile number';
-    $v['email'] = strtolower(trim($v['email']));
-    if (!filter_var($v['email'], FILTER_VALIDATE_EMAIL)) $errors['email'] = 'Enter your email — we send your e-ticket there';
-    elseif (!email_verified($v['email'])) $errors['email'] = 'Please verify your email: tap “Send code” and enter the 6-digit code we email you';
-    if (!post('agree')) $errors['agree'] = 'Please accept the Terms & Conditions, passenger rules and cancellation policy';
-
-    // --- Price: fixed route / package price, else map-distance estimate, else "Enquire for price" ---
-    $tp = trip_price($type, $from, $to, $v['pkg'], [$aLat ?? $fLat, $aLng ?? $fLng, $dLat ?? $tLat, $dLng ?? $tLng], $airport, $veh, $ret);
-    $unit = in_array($tp['mode'], ['fixed', 'estimate'], true) ? $tp['pay'] : null;
-    $listFare = $tp['mode'] === 'fixed' && ($tp['saving'] ?? 0) >= 10 ? $tp['list'] : null;
-    $pilotFare = route_pilot_fare($tp['route'] ?? null, $type);
-    if ($ride) { $unit = (int) $ride['fare_per_seat']; $pilotFare = (int) $ride['pilot_fare']; $listFare = null; $tp['mode'] = 'fixed'; }
-    $extra = max(0, min(5000, (int) $v['extra']));
-    if ($unit !== null) {
-        $mode = $tp['mode']; $fare = $unit;
-    } elseif ($v['price_choice'] === 'offer') {
-        $mode = 'offer'; $fare = (int) $v['offer']; $extra = 0;
-        if ($fare < 100 || $fare > 100000) $errors['offer'] = 'Enter the amount you want to offer (₹100 or more)';
-    } else {
-        $mode = 'request'; $fare = null;
-    }
-
-    $payChoice = pay_mode() === 'both' ? ($v['pay_choice'] === 'cash' ? 'cash' : 'advance') : 'online';
-
-    $coupon = null;
-    if ($v['coupon'] !== '' && $phone) {
-        [$coupon, $cerr] = coupon_find($v['coupon'], $phone);
-        if (!$coupon) $errors['coupon'] = $cerr;
-    }
-
-    if (!$errors && (rate_limited('book-ip:' . client_ip(), 8, 3600) || rate_limited("book-ph:$phone", 6, 86400))) {
-        $errors['form'] = 'Too many bookings from this device/number. Please call or WhatsApp us.';
-    }
-
-    // Reserve the seats on the Pilot's ride (atomic, so two customers can't take the last seat).
-    if (!$errors && $ride && q('UPDATE rides SET seats_left = seats_left - ? WHERE id = ? AND seats_left >= ?', [$v['seats'], $ride['id'], $v['seats']])->rowCount() === 0) {
-        $errors['seats'] = 'Sorry, those seats were just taken. Please choose fewer seats.';
-    }
-
+    [$errors, $b] = booking_submit($v, $ride, 'email_verified', function (string $phone, string $name, string $email): array {
+        $c = upsert_customer($phone, $name, $email);
+        if (strtolower($c['email']) === $email && $c['verified_email'] !== $email) { update('customers', (int) $c['id'], ['verified_email' => $email]); }
+        return [$c, ''];
+    });
     if (!$errors) {
-        $c = upsert_customer($phone, mb_substr($v['name'], 0, 100), mb_substr($v['email'], 0, 150));
-        if ($v['offers'] && !$c['offers_optin']) update('customers', (int) $c['id'], ['offers_optin' => 1]);
-        if (strtolower($c['email']) === $v['email'] && $c['verified_email'] !== $v['email']) update('customers', (int) $c['id'], ['verified_email' => $v['email']]);
-        do { $ref = 'UG-' . rand_code(6); } while (val('SELECT 1 FROM bookings WHERE ref = ?', [$ref]));
-        $id = insert('bookings', [
-            'ref' => $ref, 'token' => rand_token(16), 'customer_id' => $c['id'], 'trip_type' => $type,
-            'airport_code' => $airport, 'airport_dir' => $dir,
-            'flight_no' => $type === 'airport' && $fn !== '' ? $fn : null,
-            'flight_date' => $type === 'airport' ? $v['flight_date'] : null,
-            'flight_time' => $type === 'airport' ? $v['flight_time'] : null,
-            'utt_ref' => $type === 'airport' && $v['utt_ref'] !== '' ? mb_substr($v['utt_ref'], 0, 30) : null,
-            'from_place' => trim($from), 'to_place' => trim($to),
-            // Airport pickup: the customer's address is the DROP point; pickup is the arrivals hall.
-            'pickup_address' => $airportPickup ? 'Arrivals, ' . airport_place((string) $airport) : mb_substr($v['address'], 0, 255),
-            'pickup_lat' => $airportPickup ? null : $aLat, 'pickup_lng' => $airportPickup ? null : $aLng,
-            'drop_address' => $airportPickup ? mb_substr($v['address'], 0, 255) : ($type === 'airport' ? '' : mb_substr($v['drop_address'], 0, 255)),
-            'drop_lat' => $airportPickup ? $aLat : ($type === 'airport' ? null : $dLat), 'drop_lng' => $airportPickup ? $aLng : ($type === 'airport' ? null : $dLng),
-            'travel_date' => $v['date'], 'travel_time' => $v['time'], 'seats' => $v['seats'],
-            'fare_mode' => $mode, 'fare_per_seat' => $fare, 'list_fare' => $mode === 'fixed' ? $listFare : null, 'est_km' => $tp['km'] ?? null,
-            'vehicle' => $type === 'full' ? $veh : null, 'round_trip' => $ret ? 1 : 0,
-            'pilot_fare' => in_array($mode, ['fixed', 'estimate'], true) ? $pilotFare : null, 'extra_per_seat' => $extra,
-            'ride_id' => $ride['id'] ?? null,
-            'coupon_code' => $coupon['code'] ?? null, 'notes' => mb_substr($v['notes'], 0, 500), 'pay_choice' => $payChoice,
-            'status' => 'requested', 'created_at' => now(), 'updated_at' => now(),
-        ]);
-        if ($coupon) coupon_use($coupon['code'], -1);
-        $b = booking_recalc($id);
-        booking_log($id, 'requested', 'Booking placed (' . $mode . ')' . ($ride ? " on Pilot {$ride['pilot_name']}'s ride #{$ride['id']}" : ''), 'customer');
-        notify_new_booking($b);
-        $_SESSION['my_bookings'][] = $id;
+        $_SESSION['my_bookings'][] = (int) $b['id'];
         flash('Booking received! Our team will call you shortly to confirm.', 'ok', 'bk.received');
         redirect(booking_link($b));
     }
