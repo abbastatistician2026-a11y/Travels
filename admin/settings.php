@@ -24,6 +24,15 @@ if (is_post()) {
         $ids = array_filter(preg_split('/[\s,]+/', post('google_client_ids')), fn($x) => preg_match('/^[\w.-]+\.apps\.googleusercontent\.com$/', $x));
         setting_set('google_client_ids', implode("\n", $ids));
         setting_set('app_min_build', (string) max(1, (int) post('app_min_build')));
+        foreach (['review_email_passenger', 'review_email_pilot'] as $k) {
+            $v = strtolower(trim(post($k)));
+            setting_set($k, filter_var($v, FILTER_VALIDATE_EMAIL) ? $v : '');
+        }
+        if (post('review_on')) {
+            if (!preg_match('/^\d{6}$/', (string) setting('review_code')) || post('review_new')) setting_set('review_code', (string) random_int(100000, 999999));
+        } else {
+            setting_set('review_code', '');
+        }
         flash('App login settings saved.');
         redirect(url('admin/settings.php#apps'));
     }
@@ -119,6 +128,17 @@ admin_head('Website');
     (it ends with <code>.apps.googleusercontent.com</code>). Empty = the apps offer email-code login only. Steps: <code>docs/APP-GUIDE.md</code>.</p>
   <div class="field"><label>Google Web client ID</label><input name="google_client_ids" value="<?= e(str_replace("\n", ' ', setting('google_client_ids'))) ?>" placeholder="1234567890-abc123.apps.googleusercontent.com" style="max-width:none;width:100%"></div>
   <div class="field"><label>Oldest app build allowed (raise it to force everyone to update)</label><input name="app_min_build" type="number" min="1" value="<?= e(setting('app_min_build', '1')) ?>" style="width:110px"></div>
+  <h4 style="margin-top:18px">Google Play review login</h4>
+  <p class="small">Google's reviewers cannot receive our login emails. Use two <b>test</b> emails that are not real customers or Pilots.
+    Only these two emails accept the fixed code below; everyone else still gets a real emailed code. Give the emails and code to Google in
+    Play Console → App content → <b>App access</b>. Turn it off after review if you like. The Pilot test email is approved automatically when it registers in the app.</p>
+  <div class="field"><label>Passenger test email</label><input name="review_email_passenger" type="email" value="<?= e(setting('review_email_passenger')) ?>" placeholder="unigo.review@yourdomain.com"></div>
+  <div class="field"><label>Pilot test email</label><input name="review_email_pilot" type="email" value="<?= e(setting('review_email_pilot')) ?>" placeholder="unigo.pilot.review@yourdomain.com"></div>
+  <label class="check"><input type="checkbox" name="review_on" value="1" <?= preg_match('/^\d{6}$/', (string) setting('review_code')) ? 'checked' : '' ?>> Review login on</label>
+  <?php if (preg_match('/^\d{6}$/', (string) setting('review_code'))): ?>
+    <p>Test code: <b style="font-size:20px;letter-spacing:3px"><?= e(setting('review_code')) ?></b>
+      <label class="check" style="display:inline-flex;margin-left:12px"><input type="checkbox" name="review_new" value="1"> make a new code</label></p>
+  <?php endif; ?>
   <button class="btn btn-gold">Save app settings</button>
 </form>
 

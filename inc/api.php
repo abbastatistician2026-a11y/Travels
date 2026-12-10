@@ -155,3 +155,18 @@ function booking_json(array $b, string $for = 'customer'): array {
     }
     return $j;
 }
+
+
+/* ---------- Google Play review login ----------
+ * Play reviewers cannot read our login emails, so the owner can name one passenger and one Pilot
+ * test email in Admin → Site settings → Mobile apps, with a fixed 6-digit code. Only those exact
+ * emails accept that code; every other email still needs a real emailed code. Empty code = off. */
+function review_emails(): array {
+    return array_values(array_filter([strtolower(trim((string) setting('review_email_passenger'))), strtolower(trim((string) setting('review_email_pilot')))]));
+}
+function is_review_email(string $email): bool {
+    return preg_match('/^\d{6}$/', (string) setting('review_code')) === 1 && in_array(strtolower(trim($email)), review_emails(), true);
+}
+function review_code_ok(string $email, string $code): bool {
+    return is_review_email($email) && hash_equals((string) setting('review_code'), preg_replace('/\D/', '', $code));
+}

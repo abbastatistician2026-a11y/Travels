@@ -22,15 +22,19 @@ class _PilotRegisterScreenState extends State<PilotRegisterScreen> {
   String _vehicle = vehicles.first;
   Map<String, String> _err = {};
   bool _done = false;
+  bool _approved = false;
 
   Future<void> _submit() async {
     setState(() => _err = {});
     try {
-      await Api.instance.post('pilot.register', {
+      final r = await Api.instance.post('pilot.register', {
         'ticket': widget.ticket, 'name': _name.text, 'phone': _phone.text, 'town': _town.text,
         'vehicle': _vehicle, 'vehicle_no': _vno.text, 'licence': _dl.text, 'experience': _exp.text,
       });
-      setState(() => _done = true);
+      setState(() {
+        _done = true;
+        _approved = r['status'] == 'approved';
+      });
     } on ApiError catch (e) {
       setState(() => _err = e.fields);
       if (mounted) toast(context, e.message, error: true);
@@ -48,8 +52,10 @@ class _PilotRegisterScreenState extends State<PilotRegisterScreen> {
                   const SizedBox(height: 16),
                   Text(context.tr('Application sent!', 'விண்ணப்பம் அனுப்பப்பட்டது!'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 8),
-                  Text(context.tr('We will check your details and call you soon. After approval, log in again with the same email.',
-                          'உங்க விவரங்களை சரிபார்த்து விரைவில் அழைப்போம். அனுமதி கிடைத்ததும் அதே இமெயிலில் லாகின் பண்ணுங்க.'),
+                  Text(_approved
+                          ? context.tr('Your account is ready. Log in again with the same email.', 'உங்க கணக்கு ரெடி. அதே இமெயிலில் மீண்டும் லாகின் பண்ணுங்க.')
+                          : context.tr('We will check your details and call you soon. After approval, log in again with the same email.',
+                              'உங்க விவரங்களை சரிபார்த்து விரைவில் அழைப்போம். அனுமதி கிடைத்ததும் அதே இமெயிலில் லாகின் பண்ணுங்க.'),
                       textAlign: TextAlign.center),
                   const SizedBox(height: 22),
                   BigButton(context.tr('OK', 'சரி'), onPressed: () async => Navigator.of(context).pop()),

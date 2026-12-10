@@ -67,6 +67,7 @@ case 'auth.email_send':
     $role = in_str('role') === 'pilot' ? 'pilot' : 'customer';
     $email = strtolower(in_str('email'));
     if ($role === 'pilot' && filter_var($email, FILTER_VALIDATE_EMAIL) && rate_limited('api-pchk:' . client_ip(), 20, 3600)) api_fail('Too many tries. Please wait.', 429);
+    if (is_review_email($email)) api_ok(['message' => 'Enter your test code.']);   // Play review account: no email sent
     [$ok, $msg, $dev] = email_code_send($email);
     $ok ? api_ok(['message' => $msg] + ($dev ? ['dev_code' => $dev] : [])) : api_fail($msg, 422);
 
@@ -75,7 +76,7 @@ case 'auth.email_verify':
     $role = in_str('role') === 'pilot' ? 'pilot' : 'customer';
     $email = strtolower(in_str('email'));
     if (rate_limited('api-ev:' . client_ip(), 20, 900)) api_fail('Too many tries. Please wait 15 minutes.', 429);
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || !otp_check(email_key($email), 'email', in_str('code'))) api_fail('Wrong or expired code. Check the latest email, or send a new code.', 422);
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || (!review_code_ok($email, in_str('code')) && !otp_check(email_key($email), 'email', in_str('code')))) api_fail('Wrong or expired code. Check the latest email, or send a new code.', 422);
     api_login($role, $email, '', '', in_str('device'));
 
 /* ---- Login: Google ---- */
@@ -108,12 +109,15 @@ case 'pilot.register':
     if (rate_limited('pilot-reg:' . client_ip(), 5, 3600)) api_fail('Too many attempts. Try later.', 429);
     insert('pilots', ['phone' => $phone, 'name' => mb_substr(in_str('name'), 0, 100), 'email' => $t['email'], 'google_sub' => $t['sub'] ?: null,
         'town' => mb_substr(in_str('town'), 0, 80), 'vehicle_type' => in_str('vehicle'), 'vehicle_no' => $vno,
-        'licence_no' => strtoupper(mb_substr(in_str('licence'), 0, 30)), 'experience' => in_int('experience'), 'status' => 'pending', 'created_at' => now()]);
+        'licence_no' => strtoupper(mb_substr(in_str('licence'), 0, 30)), 'experience' => in_int('experience'),
+        // the Play review Pilot account is approved at once so reviewers can see the Pilot screens
+        'status' => $t['email'] === strtolower(trim((string) setting('review_email_pilot'))) && is_review_email($t['email']) ? 'approved' : 'pending', 'created_at' => now()]);
     notify_email(null, (string) cfg('owner.email'), 'owner', '[UniGo] New Pilot application (app) — ' . in_str('name'),
         email_layout('New Pilot application', email_table(['Name' => in_str('name'), 'Mobile' => show_phone($phone), 'Email' => $t['email'], 'Town' => in_str('town'),
             'Vehicle' => in_str('vehicle') . " $vno", 'Licence' => in_str('licence'), 'Experience' => in_int('experience') . ' years'])
             . '<p><a href="' . e(url('admin/pilots.php')) . '">Review in admin</a></p>'));
     notify_whatsapp(null, (string) cfg('owner.phone'), 'owner', 'New Pilot application (app): ' . in_str('name') . ', ' . show_phone($phone) . ", $vno. " . url('admin/pilots.php'));
+    if (val('SELECT status FROM pilots WHERE LOWER(email) = ?', [$t['email']]) === 'approved') api_ok(['status' => 'approved', 'message' => 'Test Pilot account ready. Please log in again.']);
     api_ok(['status' => 'pending', 'message' => 'Thank you! Your application is under review. We will call you soon.']);
 
 /* ================= Logged in: both roles ================= */

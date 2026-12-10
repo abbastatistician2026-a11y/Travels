@@ -1,0 +1,46 @@
+// ignore_for_file: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// Pumps until [f] finds something (network calls make pumpAndSettle unreliable).
+Future<void> waitFor(WidgetTester t, Finder f, {int seconds = 30}) async {
+  final end = DateTime.now().add(Duration(seconds: seconds));
+  while (DateTime.now().isBefore(end)) {
+    await t.pump(const Duration(milliseconds: 300));
+    if (f.evaluate().isNotEmpty) return;
+  }
+  throw TestFailure('Timed out waiting for $f');
+}
+
+Finder field(String label) => find.ancestor(of: find.text(label), matching: find.byType(TextField)).first;
+
+Future<void> type(WidgetTester t, String label, String text) async {
+  final f = field(label);
+  await t.ensureVisible(f);
+  await t.pump();
+  await t.enterText(f, text);
+  await t.pump(const Duration(milliseconds: 300));
+}
+
+Future<void> tap(WidgetTester t, Finder f) async {
+  await t.ensureVisible(f.first);
+  await t.pump(const Duration(milliseconds: 200));
+  await t.tap(f.first);
+  await t.pump(const Duration(milliseconds: 500));
+}
+
+/// Email-code login. Returns when the code field was submitted.
+Future<void> login(WidgetTester t, String email, {String? code}) async {
+  await waitFor(t, find.text('Send login code'));
+  await type(t, 'Email address', email);
+  await tap(t, find.text('Send login code'));
+  await waitFor(t, find.text('Verify & continue'));
+  if (code == null) {
+    final info = find.textContaining('TEST:');
+    await waitFor(t, info);
+    final s = (info.evaluate().first.widget as Text).data!;
+    code = RegExp(r'TEST:\s*(\d{6})').firstMatch(s)!.group(1);
+  }
+  await type(t, '6-digit code', code!); // auto-submits at 6 digits
+  await t.pump(const Duration(seconds: 1));
+}
