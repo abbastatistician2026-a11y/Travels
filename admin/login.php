@@ -19,11 +19,13 @@ if (is_post()) {
 <title>Owner login — UniGo</title><link rel="icon" href="<?= e(asset('img/favicon.png')) ?>"><link rel="stylesheet" href="<?= e(asset('css/style.css')) ?>"></head>
 <body class="auth-main" style="min-height:100vh"><div class="auth-box">
   <img src="<?= e(asset('img/unigo-logo.png')) ?>" alt="UniGo" style="height:56px;margin-bottom:18px">
-  <h2>Owner login</h2><p class="sub">UniGo main head / admin</p>
+  <h2>Owner login</h2><p class="sub">UniGo main head / admin · the same login works for the UTT website admin</p>
+  <?= flashes() ?>
   <?php if ($err): ?><div class="alert alert-err"><?= e($err) ?></div><?php endif; ?>
   <form method="post"><?= csrf_field() ?>
     <div class="field"><label>Email</label><input name="email" type="email" autocomplete="username" required autofocus></div>
     <div class="field"><label>Password</label><input name="password" type="password" autocomplete="current-password" required></div>
     <button class="btn btn-gold btn-block">Log in</button>
   </form>
+  <p style="margin-top:14px;text-align:center"><a href="<?= e(url('admin/reset.php')) ?>">Forgot password?</a></p>
 </div></body></html>

@@ -740,7 +740,8 @@ tables all start with `utt_`.
 1. Open `https://unicorntravelandtourism.com/install.php` → enter your name, admin email and a password (10+ characters) → **Install**.
    This copies your old site's packages, visa cards, Umrah packages and contacts into the database.
 2. **Delete `install.php`** (File Manager).
-3. Go to `https://unicorntravelandtourism.com/admin/` and log in. Bookmark it (or add it to your phone's home screen).
+3. Go to `https://unicorntravelandtourism.com/admin/` and log in **with your UniGo owner email and password** (one login for both sites). Bookmark it (or add it to your phone's home screen).
+   Forgot it? Click **Forgot password?**: a reset link goes to the owner email, and the new password works on both sites.
 
 ### R5. Check your content in the admin
 - **Contacts**: WhatsApp +91 96777 40015, phone, Holidays@ and Visas@ emails, Instagram and the Lalpet address are already
@@ -959,8 +960,8 @@ touched. The database is not touched (it upgrades itself on the next visit). Upl
 |---|---|---|---|
 | **Passenger** | Not needed to book. Optional: **Create account** (`/register.php`): name, mobile, email, optional username, password | `/login.php`: mobile **or** email **or** username + password | "Log in with a one-time code" → 6-digit code by email |
 | **Pilot** | Self sign-up at `/pilot-register.php` (owner approves) **or** owner adds them in **Owner → Pilots → + Add Pilot** | `/login.php?role=pilot`: mobile / email / username + password | Same code login (needs an email on the account) or the owner sets a new password in **Pilots → Edit** |
-| **Owner** | Created once on `/install.php` during setup | `/admin/`: email + password | Ask your developer to reset it in the database (for safety there's no email reset for the owner) |
-| **UTT admin** | Created once on UTT `/install.php` | `unicorntravelandtourism.com/admin/` | Same as owner |
+| **Owner** | Created once on `/install.php` during setup | `/admin/`: email + password | **Forgot password?** on the login page emails a reset link (valid 30 min) to the owner email |
+| **UTT admin** | **Same email + password as the UniGo owner** | `unicorntravelandtourism.com/admin/` | **Forgot password?** on either login page. One new password works on both sites |
 
 ### V4. What to do now
 1. **Deploy**: set up Part U once (or upload as in Part T3). The databases upgrade themselves on the first visit.
