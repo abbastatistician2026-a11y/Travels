@@ -37,6 +37,7 @@ jobs:
             .github/**
             utt/**
             docs/**
+            mobile/**
             tools/**
             uploads/**
             storage/*.sqlite
