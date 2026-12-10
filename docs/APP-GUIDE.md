@@ -93,20 +93,23 @@ Each build gets a higher version number automatically. To force everyone onto a 
 
 ## 5. Create the two Play listings
 
-Do these steps for **each** app.
+Do these steps for **each** app. **Everything to copy and paste is ready in `docs/play-store/`:**
+- `LISTING.md`: names, short and full descriptions (English and Tamil), data safety, content rating, app access and foreground-service answers.
+- `passenger/` and `pilot/`: icon (512×512), feature graphic (1024×500) and phone screenshots (1080×1920).
 
 1. **Create app.**
    - Name: "UniGo – Share Taxi" or "UniGo Pilot".
    - Type: App. Free.
 2. **Main store listing.**
-   - Short and full description.
-   - Icon: 512 px, from `mobile/assets/icon-512.png`.
-   - Feature graphic: 1024×500.
-   - At least 2 phone screenshots.
+   - Short and full description: from `docs/play-store/LISTING.md`.
+   - Icon, feature graphic and screenshots: from `docs/play-store/passenger/` or `docs/play-store/pilot/`.
 3. **Policy forms:**
    - **Privacy policy**: `https://unigo.unicorntravelandtourism.com/privacy.php`
-   - **App access**: give reviewers a test login. Create a test email account they can receive codes at.
-     - For the Pilot app, approve that email as a Pilot in Admin first.
+   - **App access**: Google's reviewers need a login.
+     - In the website go to **Admin → Site settings → 📱 Mobile apps → Google Play review login**.
+     - Enter one passenger test email and one Pilot test email (any address you own, not a real customer's), tick "Review login on" and save. A 6-digit test code appears.
+     - Only those two emails accept that code; everyone else still gets an emailed code.
+     - Paste the emails and code into Play Console using the text in `LISTING.md`. The Pilot test account is approved automatically the first time it registers.
    - **Ads**: No.
    - **Content rating**: answer the questionnaire. The app shares location between users, so declare it.
    - **Target audience**: 18+.
