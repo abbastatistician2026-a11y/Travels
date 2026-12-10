@@ -224,7 +224,7 @@ class _TripScreenState extends State<TripScreen> with WidgetsBindingObserver {
         child: Row(children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(context.tr('Fare', 'கட்டணம்'), style: const TextStyle(color: Brand.muted)),
-            Text(b['fare'] != null ? '${rupees(b['fare'])} ${b['unit']}' : context.tr('Waiting for Pilot quotes', 'பைலட் விலைக்காக காத்திருக்கிறோம்'),
+            Text(b['fare'] != null ? '${b['fare_mode'] == 'offer' && b['status'] == 'requested' ? '${context.tr('Your offer', 'உங்க விலை')}: ' : ''}${rupees(b['fare'])} ${b['unit']}' : context.tr('Waiting for Pilot quotes', 'பைலட் விலைக்காக காத்திருக்கிறோம்'),
                 style: const TextStyle(fontWeight: FontWeight.w700)),
             if ((b['discount'] as num? ?? 0) > 0) Text('${context.tr('Discount', 'தள்ளுபடி')}: −${rupees(b['discount'])}', style: const TextStyle(color: Brand.green)),
           ])),

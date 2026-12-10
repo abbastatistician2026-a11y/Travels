@@ -39,6 +39,7 @@ WHAT YOU CAN BOOK
 WHY UNIGO
 • Verified Pilots – licence and vehicle checked by our team
 • See the fare before you book – no surge pricing
+• Name your own price – Pilots reply with theirs, and you decide
 • Live tracking of your Pilot once your trip is confirmed
 • SOS button on every trip – call 112 or UniGo in one tap
 • Share your trip with family
@@ -99,7 +100,7 @@ For UniGo Pilots: get trips, send your price, share live location and earn.
 UniGo Pilot is the driver app for UniGo, the shared taxi and airport cab service in Tamil Nadu and Puducherry.
 
 • Register as a Pilot with your licence and vehicle details
-• See trip requests and send your own price
+• See what passengers offer and reply with your own price
 • Get confirmed trips with passenger name, pickup point and phone
 • One-tap call and Google Maps navigation to the pickup
 • Go Online to share your live location with your paid passengers

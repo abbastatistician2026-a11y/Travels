@@ -75,7 +75,7 @@ class TripsScreenState extends State<TripsScreen> {
                                     const SizedBox(height: 4),
                                     Text('${niceDate(b['date'])} · ${niceTime(b['time'])} · ${b['type_label']}${b['type'] != 'full' ? ' · ${b['seats']} ${context.tr('seat(s)', 'சீட்')}' : ''}',
                                         style: const TextStyle(color: Brand.muted)),
-                                    if (b['total'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(rupees(b['total']), style: const TextStyle(fontWeight: FontWeight.w800))),
+                                    if (b['total'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(b['fare_mode'] == 'offer' && b['status'] == 'requested' ? '${context.tr('Your offer', 'உங்க விலை')}: ${rupees(b['total'])}' : rupees(b['total']), style: const TextStyle(fontWeight: FontWeight.w800))),
                                   ]),
                                 ),
                               ),

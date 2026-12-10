@@ -178,7 +178,7 @@ case 'account.delete':   // Google Play requires in-app account deletion
 case 'bookings':
     [, $me] = api_auth('customer');
     $list = rows('SELECT * FROM bookings WHERE customer_id = ? ORDER BY (status IN (\'completed\',\'cancelled\')), travel_date DESC, id DESC LIMIT 60', [$me['id']]);
-    api_ok(['bookings' => array_map(fn($b) => array_intersect_key(booking_json($b), array_flip(['id', 'ref', 'status', 'status_label', 'type', 'type_label', 'from', 'to', 'date', 'time', 'seats', 'total', 'fare'])), $list)]);
+    api_ok(['bookings' => array_map(fn($b) => array_intersect_key(booking_json($b), array_flip(['id', 'ref', 'status', 'status_label', 'type', 'type_label', 'from', 'to', 'date', 'time', 'seats', 'total', 'fare', 'fare_mode'])), $list)]);
 
 case 'booking':
     [, $me] = api_auth('customer');

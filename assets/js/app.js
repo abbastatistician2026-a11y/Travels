@@ -246,8 +246,8 @@ function initBook() {
     $('#sumRoute').textContent = from && to ? `${from} → ${to}` : '—';
     const ready = isRide || mode === 'tour' || (from.length > 1 && to.length > 1);
     if (!ready) {
-      fare = null; show('#needPlaces', true); show('#fixedBox', false); show('#openBox', false); show('#extraBox', false);
-      $$('#openBox input').forEach(i => i.disabled = true);
+      fare = null; show('#needPlaces', true); show('#fixedBox', false); show('#openBox', false); show('#offerBox', false); show('#extraBox', false);
+      $$('#offerBox input').forEach(i => i.disabled = true);
       calc(); return;
     }
     if (isRide) fare = { fixed: true, unit: +f.dataset.rideFare, duration: '' };
@@ -262,8 +262,9 @@ function initBook() {
     }
     routeKm = fare && fare.km ? +fare.km : null;
     const priced = !!(fare && (fare.fixed || fare.estimate));
-    show('#needPlaces', false); show('#fixedBox', priced); show('#openBox', !priced);
-    $$('#openBox input').forEach(i => i.disabled = priced);
+    const offerable = !isRide && !(fare && fare.fixed);   // own price allowed unless the fare is fixed
+    show('#needPlaces', false); show('#fixedBox', priced); show('#openBox', !priced); show('#offerBox', offerable);
+    $$('#offerBox input').forEach(i => i.disabled = !offerable);
     const per = mode === 'full' ? t('bf.perCab', 'for the cab') : mode === 'tour' ? t('bf.perPerson', 'per person') : t('bf.perSeat', 'per seat');
     if (priced) {
       priceInto($('#fixedFare'), fare.unit, fare.list, 1, !!fare.estimate);
@@ -274,14 +275,14 @@ function initBook() {
     const wn = $('#waitNote');
     if (wn) { wn.textContent = mode === 'full' && fare && fare.wait ? '⏳ ' + fare.wait : ''; show('#waitNote', !!wn.textContent); }
     $('#offerPer').textContent = '(' + per + ')';
-    show('#offerField', !priced && offering());
+    show('#offerField', offerable && offering());
     show('#extraBox', !isRide && !offering());
     calc();
   });
 
   function calc() {
     const units = mode === 'full' ? 1 : Math.max(1, +$('#seats').value || 1);
-    const priced = fare && (fare.fixed || fare.estimate);
+    const priced = fare && (fare.fixed || (fare.estimate && !offering()));
     const offer = !priced && offering() ? +$('#offer').value || 0 : 0;
     const unit = priced ? fare.unit : (offer || null);
     const extra = offer ? 0 : Math.max(0, +$('#extra').value || 0);

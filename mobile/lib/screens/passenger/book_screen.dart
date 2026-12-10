@@ -194,6 +194,9 @@ class _BookScreenState extends State<BookScreen> {
     final airportPickup = _type == 'airport' && _dir == 'pickup';
     final mode = '${_fare?['mode'] ?? ''}';
     final hasPrice = (mode == 'fixed' || mode == 'estimate') && _fare?['unit'] != null;
+    // Passengers can name their own price unless the fare is fixed (airport fixed fares, packages, Pilot rides).
+    final canOffer = _ride == null && _fare != null && mode != 'fixed';
+    final offering = canOffer && _priceChoice == 'offer';
     return Scaffold(
       appBar: AppBar(title: Text(_ride != null ? context.tr('Book a Pilot ride', 'பைலட் ரைட் புக்') : context.tr('Book your ride', 'உங்க பயணத்தை புக் பண்ணுங்க'))),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 30), children: [
@@ -248,6 +251,7 @@ class _BookScreenState extends State<BookScreen> {
           ),
           _gap(),
           PlaceField(label: context.tr('Your town / area', 'உங்க ஊர் / பகுதி'), controller: _town, error: _err['town'],
+              onTyped: () => _fromPt = null, onLeave: _refreshFare,
               onPicked: (p) { _fromPt = p['lat'] != null ? LatLng((p['lat'] as num).toDouble(), (p['lng'] as num).toDouble()) : null; _refreshFare(); }),
           _gap(),
           Row(children: [
@@ -273,9 +277,11 @@ class _BookScreenState extends State<BookScreen> {
               onPicked: (p) => _fromPt = p['lat'] != null ? LatLng((p['lat'] as num).toDouble(), (p['lng'] as num).toDouble()) : null),
         ] else ...[
           PlaceField(label: context.tr('From', 'எங்கிருந்து'), controller: _from, error: _err['from'], icon: Icons.trip_origin,
+              onTyped: () => _fromPt = null, onLeave: _refreshFare,
               onPicked: (p) { _fromPt = p['lat'] != null ? LatLng((p['lat'] as num).toDouble(), (p['lng'] as num).toDouble()) : null; _refreshFare(); }),
           _gap(),
           PlaceField(label: context.tr('To', 'எங்கே'), controller: _to, error: _err['to'], icon: Icons.flag_outlined,
+              onTyped: () => _toPt = null, onLeave: _refreshFare,
               onPicked: (p) { _toPt = p['lat'] != null ? LatLng((p['lat'] as num).toDouble(), (p['lng'] as num).toDouble()) : null; _refreshFare(); }),
           if (_type == 'full') ...[
             _gap(),
@@ -350,22 +356,38 @@ class _BookScreenState extends State<BookScreen> {
               if (_type != 'full' && _seats > 1 && mode == 'fixed')
                 Text('${context.tr('Total', 'மொத்தம்')}: ${rupees((_fare!['unit'] as num) * _seats)}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
               if ('${_fare?['wait'] ?? ''}'.isNotEmpty) Text('${_fare!['wait']}', style: const TextStyle(color: Colors.white60, fontSize: 12)),
-            ] else ...[
+            ] else
               Text(context.tr('Our Pilots will quote a price', 'எங்கள் பைலட்ஸ் விலை சொல்வார்கள்'), style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 8),
-              Wrap(spacing: 8, children: [
-                ChoiceChip(label: Text(context.tr('Get quotes', 'விலை கேள்')), selected: _priceChoice == 'request', onSelected: (_) => setState(() => _priceChoice = 'request')),
-                ChoiceChip(label: Text(context.tr('I offer a price', 'நான் விலை சொல்கிறேன்')), selected: _priceChoice == 'offer', onSelected: (_) => setState(() => _priceChoice = 'offer')),
+            if (canOffer) ...[
+              const SizedBox(height: 10),
+              Wrap(spacing: 8, runSpacing: 6, children: [
+                ChoiceChip(
+                    label: Text(hasPrice ? context.tr('Book at this fare', 'இந்த கட்டணத்தில் புக்') : context.tr('Get quotes', 'விலை கேள்')),
+                    selected: _priceChoice == 'request',
+                    onSelected: (_) => setState(() => _priceChoice = 'request')),
+                ChoiceChip(
+                    avatar: const Icon(Icons.local_offer_outlined, size: 18),
+                    label: Text(context.tr('Name my price', 'நான் விலை சொல்கிறேன்')),
+                    selected: _priceChoice == 'offer',
+                    onSelected: (_) => setState(() => _priceChoice = 'offer')),
               ]),
-              if (_priceChoice == 'offer') ...[
-                const SizedBox(height: 8),
+              if (offering) ...[
+                const SizedBox(height: 12),
+                Text('${context.tr('Your price', 'உங்க விலை')} (${_fare?['per'] == 'cab' ? context.tr('for the cab', 'காருக்கு') : context.tr('per seat', 'ஒரு சீட்')})',
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 6),
                 TextField(controller: _offer, keyboardType: TextInputType.number,
-                    decoration: InputDecoration(labelText: context.tr('Your offer (₹)', 'உங்க விலை (₹)'), prefixText: '₹ ', errorText: _err['offer'])),
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                    decoration: InputDecoration(hintText: context.tr('e.g. 300', 'உதா. 300'), prefixText: '₹ ', errorText: _err['offer'])),
+                const SizedBox(height: 6),
+                Text(context.tr('Pilots see your price and reply with theirs. We confirm with you before anything is final.',
+                        'உங்க விலையை பைலட்ஸ் பார்த்து அவங்க விலையை சொல்வாங்க. உறுதி செய்வதற்கு முன் உங்களிடம் கேட்போம்.'),
+                    style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
               ],
             ],
           ]),
         ),
-        if (hasPrice && mode != 'fixed' || (_fare != null && !hasPrice && _priceChoice == 'request')) ...[
+        if (!offering && (hasPrice && mode != 'fixed' || (_fare != null && !hasPrice))) ...[
           _gap(),
           TextField(controller: _extra, keyboardType: TextInputType.number,
               decoration: InputDecoration(labelText: context.tr('Add extra to get a Pilot faster (optional ₹)', 'விரைவில் பைலட் கிடைக்க கூடுதல் (விருப்பம் ₹)'), prefixText: '₹ ')),

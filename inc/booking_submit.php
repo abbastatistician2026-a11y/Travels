@@ -90,9 +90,12 @@ function booking_submit(array &$v, ?array $ride, callable $emailOk, callable $re
     $pilotFare = route_pilot_fare($tp['route'] ?? null, $type);
     if ($ride) { $unit = (int) $ride['fare_per_seat']; $pilotFare = (int) $ride['pilot_fare']; $listFare = null; $tp['mode'] = 'fixed'; }
     $extra = max(0, min(5000, (int) $v['extra']));
-    if ($unit !== null) {
+    // Passengers may name their own price instead of an ESTIMATE (or when there is no price);
+    // fixed fares (airport fixed fares, packages, Pilot rides) stay fixed.
+    $canOffer = !$ride && $tp['mode'] !== 'fixed';
+    if ($unit !== null && !($canOffer && $v['price_choice'] === 'offer')) {
         $mode = $tp['mode']; $fare = $unit;
-    } elseif ($v['price_choice'] === 'offer') {
+    } elseif ($canOffer && $v['price_choice'] === 'offer') {
         $mode = 'offer'; $fare = (int) $v['offer']; $extra = 0;
         if ($fare < 100 || $fare > 100000) $errors['offer'] = 'Enter the amount you want to offer (₹100 or more)';
     } else {

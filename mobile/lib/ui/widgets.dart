@@ -160,12 +160,16 @@ class StatusChip extends StatelessWidget {
 
 /// Text field that suggests towns/areas from the server as you type.
 class PlaceField extends StatefulWidget {
-  const PlaceField({super.key, required this.label, required this.controller, this.error, this.icon = Icons.place_outlined, this.onPicked});
+  const PlaceField({super.key, required this.label, required this.controller, this.error, this.icon = Icons.place_outlined, this.onPicked, this.onTyped, this.onLeave});
   final String label;
   final TextEditingController controller;
   final String? error;
   final IconData icon;
   final void Function(Map<String, dynamic> place)? onPicked;
+  /// Called on every key press (the old map point no longer matches the text).
+  final VoidCallback? onTyped;
+  /// Called when the user leaves the field.
+  final VoidCallback? onLeave;
   @override
   State<PlaceField> createState() => _PlaceFieldState();
 }
@@ -173,8 +177,24 @@ class PlaceField extends StatefulWidget {
 class _PlaceFieldState extends State<PlaceField> {
   Timer? _debounce;
   List<Map<String, dynamic>> _items = [];
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    // Close the suggestions when the user moves on without picking one (after a moment, so a tap on a suggestion still works).
+    _focus.addListener(() {
+      if (!_focus.hasFocus) {
+        widget.onLeave?.call();
+        Future.delayed(const Duration(milliseconds: 250), () {
+          if (mounted && !_focus.hasFocus && _items.isNotEmpty) setState(() => _items = []);
+        });
+      }
+    });
+  }
 
   void _changed(String q) {
+    widget.onTyped?.call();
     _debounce?.cancel();
     if (q.trim().length < 2) {
       setState(() => _items = []);
@@ -183,7 +203,7 @@ class _PlaceFieldState extends State<PlaceField> {
     _debounce = Timer(const Duration(milliseconds: 300), () async {
       try {
         final r = await Api.instance.get('places', {'q': q.trim()});
-        if (!mounted) return;
+        if (!mounted || !_focus.hasFocus) return;
         setState(() => _items = List<Map<String, dynamic>>.from((r['places'] as List).map((e) => Map<String, dynamic>.from(e as Map))));
       } catch (_) {}
     });
@@ -194,6 +214,7 @@ class _PlaceFieldState extends State<PlaceField> {
   @override
   void dispose() {
     _debounce?.cancel();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -201,6 +222,7 @@ class _PlaceFieldState extends State<PlaceField> {
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         TextField(
           controller: widget.controller,
+          focusNode: _focus,
           onChanged: _changed,
           textCapitalization: TextCapitalization.words,
           decoration: InputDecoration(labelText: widget.label, prefixIcon: Icon(widget.icon), errorText: widget.error),
