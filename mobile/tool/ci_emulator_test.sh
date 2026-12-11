@@ -34,16 +34,32 @@ SHOTS=$!
       for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do adb shell pm grant com.unicorntravelandtourism.unigo.pilot android.permission.$p 2>/dev/null; done
       break
     fi; sleep 1; done ) &
+( for _ in $(seq 1 300); do
+    if adb shell pm list packages | grep -qx 'package:com.unicorntravelandtourism.unigo'; then
+      for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do adb shell pm grant com.unicorntravelandtourism.unigo android.permission.$p 2>/dev/null; done
+      break
+    fi; sleep 1; done ) &
+
+# Runs one integration test with a time limit; on failure prints the app's own log lines.
+run_test() {
+  name=$1; shift
+  adb logcat -c
+  timeout -k 30 900 flutter test "$@" -d emulator-5554 --dart-define=API=http://10.0.2.2:8097 2>&1 \
+    | grep -v '^\[ *[=]* *\]' | tee "$OUT/$name-test.log"
+  rc=${PIPESTATUS[0]}
+  if [ "$rc" != 0 ]; then
+    [ "$rc" = 124 ] && echo "$name test did not finish within 15 minutes"
+    echo "--- $name: last app log lines ---"
+    adb logcat -d | grep -E "flutter|AndroidRuntime|FATAL|ANR" | tail -80
+    fail=1
+  fi
+}
 
 echo "=== Passenger app test ==="
-flutter test integration_test/passenger_test.dart --flavor passenger -d emulator-5554 \
-  --dart-define=API=http://10.0.2.2:8097 2>&1 | tee "$OUT/passenger-test.log" | tail -25
-[ "${PIPESTATUS[0]}" = 0 ] || fail=1
+run_test passenger integration_test/passenger_test.dart --flavor passenger
 
 echo "=== Pilot app test ==="
-flutter test integration_test/pilot_test.dart --flavor pilot -d emulator-5554 \
-  --dart-define=API=http://10.0.2.2:8097 --dart-define=REVIEW_EMAIL=$REVIEW_EMAIL --dart-define=REVIEW_CODE=$REVIEW_CODE 2>&1 | tee "$OUT/pilot-test.log" | tail -25
-[ "${PIPESTATUS[0]}" = 0 ] || fail=1
+run_test pilot integration_test/pilot_test.dart --flavor pilot --dart-define=REVIEW_EMAIL=$REVIEW_EMAIL --dart-define=REVIEW_CODE=$REVIEW_CODE
 
 echo "=== Release builds: start each app and check it does not crash ==="
 for app in passenger:com.unicorntravelandtourism.unigo pilot:com.unicorntravelandtourism.unigo.pilot; do

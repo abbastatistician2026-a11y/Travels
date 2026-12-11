@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// Pumps until [f] finds something (network calls make pumpAndSettle unreliable).
 Future<void> waitFor(WidgetTester t, Finder f, {int seconds = 30}) async {
+  // ignore: avoid_print
+  print('STEP wait: $f');
   final end = DateTime.now().add(Duration(seconds: seconds));
   while (DateTime.now().isBefore(end)) {
     await t.pump(const Duration(milliseconds: 300));
@@ -15,6 +17,8 @@ Future<void> waitFor(WidgetTester t, Finder f, {int seconds = 30}) async {
 Finder field(String label) => find.ancestor(of: find.text(label), matching: find.byType(TextField)).first;
 
 Future<void> type(WidgetTester t, String label, String text) async {
+  // ignore: avoid_print
+  print('STEP type: $label');
   final f = field(label);
   await t.ensureVisible(f);
   await t.pump();
@@ -23,6 +27,8 @@ Future<void> type(WidgetTester t, String label, String text) async {
 }
 
 Future<void> tap(WidgetTester t, Finder f) async {
+  // ignore: avoid_print
+  print('STEP tap: $f');
   await t.ensureVisible(f.first);
   await t.pump(const Duration(milliseconds: 200));
   await t.tap(f.first);
