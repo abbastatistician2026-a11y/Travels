@@ -641,6 +641,12 @@ const STATE_NAMES = ['TN' => 'Tamil Nadu', 'PY' => 'Puducherry', 'KL' => 'Kerala
  * Search the South India place list (name, PIN, district, state, lat, lng).
  * Best first: name starts with the text, towns (head/sub post offices) before villages, Tamil Nadu & Pondy first.
  */
+/** Other names people type for a town → the name in the post-office list. */
+const PLACE_SEARCH_ALIASES = ['puducherry' => 'pondicherry', 'puduchery' => 'pondicherry', 'puduchcheri' => 'pondicherry', 'pondy' => 'pondicherry',
+    'bangalore' => 'bengaluru', 'trichy' => 'tiruchirappalli', 'tiruchi' => 'tiruchirappalli', 'tiruchirapalli' => 'tiruchirappalli',
+    'thoothukudi' => 'tuticorin', 'kancheepuram' => 'kanchipuram', 'trivandrum' => 'thiruvananthapuram', 'cochin' => 'kochi',
+    'mysore' => 'mysuru', 'tirupathi' => 'tirupati', 'thiruvannamalai' => 'tiruvannamalai', 'ooty' => 'udagamandalam',
+    'udhagamandalam' => 'udagamandalam', 'kanyakumari' => 'kanniyakumari'];
 function place_search(string $q, int $limit = 12): array {
     $q = trim(preg_replace('/\s+/', ' ', mb_substr($q, 0, 60)));
     $q = trim(preg_replace('/\s*[-,(]?\s*\d{6}\)?$/', '', $q)) ?: $q;   // "Lalpet - 608303" → "Lalpet"
@@ -649,6 +655,8 @@ function place_search(string $q, int $limit = 12): array {
     if (!$fh) return [];
     $isPin = ctype_digit($q);
     $ql = strtolower($q); $n = strlen($ql);
+    $also = [];   // "Pondy" / "Puducherry" also find "Pondicherry"
+    if ($n >= 3) foreach (PLACE_SEARCH_ALIASES as $a => $real) if (strncmp($a, $ql, $n) === 0 || strncmp($ql, $a, strlen($a)) === 0) $also[$real] = true;
     $hits = [];
     while (($line = fgets($fh)) !== false) {
         if ($line[0] === '#') continue;
@@ -656,6 +664,7 @@ function place_search(string $q, int $limit = 12): array {
         else {
             $name = strtolower(substr($line, 0, strpos($line, "\t")));
             if (strncmp($name, $ql, $n) === 0) $score = $name === $ql ? 0 : 1;
+            elseif (isset($also[$name])) $score = 0;
             elseif (str_contains($name, ' ' . $ql)) $score = 3;
             else continue;
         }

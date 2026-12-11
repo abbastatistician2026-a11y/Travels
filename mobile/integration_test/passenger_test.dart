@@ -19,10 +19,8 @@ void main() {
     await tap(t, find.text('Share a seat'));
     await waitFor(t, find.text('Book your ride'));
 
-    await type(t, 'From', 'Puducherry');
-    await type(t, 'To', 'Chennai');
-    await t.tapAt(const Offset(5, 300)); // close suggestions
-    await t.pump(const Duration(seconds: 1));
+    await place(t, 'From', 'Puducherry', pick: 'Pondicherry'); // other name for the same town
+    await place(t, 'To', 'Chennai');
 
     await tap(t, find.text('Travel date'));
     await waitFor(t, find.text('OK'));
@@ -47,8 +45,8 @@ void main() {
     await tap(t, find.text('OK'));
 
     await waitFor(t, find.text('My trips'));
-    await waitFor(t, find.textContaining('Puducherry'));
-    await tap(t, find.textContaining('Puducherry'));
+    await waitFor(t, find.textContaining('Pondicherry'));
+    await tap(t, find.textContaining('Pondicherry'));
     await waitFor(t, find.text('Cancel booking'));
     await t.pageBack();
     await t.pump(const Duration(seconds: 1));

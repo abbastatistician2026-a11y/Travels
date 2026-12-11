@@ -64,3 +64,18 @@ Future<void> scrollTo(WidgetTester t, Finder f) async {
   }
   await waitFor(t, f, seconds: 10);
 }
+
+/// Types a place and picks it from the suggestions, like a passenger would. If no suggestion
+/// shows up, the keyboard is closed so the list cannot open later over other fields.
+Future<void> place(WidgetTester t, String label, String text, {String? pick}) async {
+  await type(t, label, text);
+  final hit = find.descendant(of: find.byType(ListTile), matching: find.textContaining(pick ?? text));
+  try {
+    await waitFor(t, hit, seconds: 10);
+    await t.tap(hit.first);
+  } on TestFailure {
+    FocusManager.instance.primaryFocus?.unfocus();
+  }
+  await t.pump(const Duration(seconds: 1));
+  expect(hit, findsNothing);
+}
