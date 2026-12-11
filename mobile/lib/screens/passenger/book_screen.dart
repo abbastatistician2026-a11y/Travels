@@ -57,7 +57,8 @@ class _BookScreenState extends State<BookScreen> {
     if (_ride != null) {
       _date = DateTime.tryParse('${_ride!['date']}');
       final t = '${_ride!['time'] ?? ''}'.split(':');
-      if (t.length >= 2) _time = TimeOfDay(hour: int.parse(t[0]), minute: int.parse(t[1]));
+      final h = t.isNotEmpty ? int.tryParse(t[0]) : null, m = t.length >= 2 ? int.tryParse(t[1]) : null;
+      if (h != null && m != null) _time = TimeOfDay(hour: h, minute: m);
     }
     if (_type == 'tour') _loadPackages();
     _refreshFare();
@@ -149,8 +150,11 @@ class _BookScreenState extends State<BookScreen> {
     try {
       final r = await Api.instance.post('book', body);
       if (!mounted) return;
-      final me = await Api.instance.get('me', {'role': 'customer'});
-      s.setUser(Map<String, dynamic>.from(me['user'] as Map));
+      try {
+        // Refresh the saved name/phone; the booking is already made, so ignore errors here.
+        final me = await Api.instance.get('me', {'role': 'customer'});
+        s.setUser(Map<String, dynamic>.from(me['user'] as Map));
+      } catch (_) {}
       if (!mounted) return;
       await showDialog<void>(
         context: context,
@@ -164,14 +168,18 @@ class _BookScreenState extends State<BookScreen> {
       );
       if (mounted) Navigator.of(context).pop(true);
     } on ApiError catch (e) {
+      if (!mounted) return;
       setState(() => _err = e.fields);
-      if (mounted) toast(context, e.fields.length == 1 ? e.fields.values.first : e.message, error: true);
+      toast(context, e.fields.length == 1 ? e.fields.values.first : e.message, error: true);
     }
   }
 
   @override
   void dispose() {
     _fareTimer?.cancel();
+    for (final c in [_from, _to, _town, _address, _dropAddress, _flightNo, _notes, _coupon, _offer, _extra, _name, _phone]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -266,6 +274,7 @@ class _BookScreenState extends State<BookScreen> {
               decoration: InputDecoration(labelText: context.tr('Flight number (optional)', 'விமான எண் (விருப்பம்)'), prefixIcon: const Icon(Icons.confirmation_number_outlined), errorText: _err['flight_no'])),
         ] else if (_type == 'tour') ...[
           DropdownButtonFormField<String>(
+            key: ValueKey('pkg-${_packages.length}'),
             initialValue: _packages.any((p) => p['name'] == _pkg) ? _pkg : null,
             isExpanded: true,
             items: _packages.map((p) => DropdownMenuItem(value: '${p['name']}', child: Text('${p['icon'] ?? ''} ${p['name']}', overflow: TextOverflow.ellipsis))).toList(),
@@ -315,7 +324,7 @@ class _BookScreenState extends State<BookScreen> {
             IconButton.outlined(onPressed: _seats > 1 ? () => setState(() => _seats--) : null, icon: const Icon(Icons.remove)),
             Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text('$_seats', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
             IconButton.outlined(
-                onPressed: _seats < (_ride != null ? (_ride!['seats_left'] as num).toInt() : 7) ? () => setState(() => _seats++) : null,
+                onPressed: _seats < (_ride != null ? ((_ride!['seats_left'] as num?)?.toInt() ?? 1) : 7) ? () => setState(() => _seats++) : null,
                 icon: const Icon(Icons.add)),
           ]),
           if (_err['seats'] != null) Text(_err['seats']!, style: const TextStyle(color: Brand.red)),
@@ -354,7 +363,7 @@ class _BookScreenState extends State<BookScreen> {
               ]),
               if (mode == 'estimate') Text(context.tr('Estimate — the Pilot confirms the final fare.', 'மதிப்பீடு — இறுதி கட்டணத்தை பைலட் உறுதி செய்வார்.'), style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
               if (_type != 'full' && _seats > 1 && mode == 'fixed')
-                Text('${context.tr('Total', 'மொத்தம்')}: ${rupees((_fare!['unit'] as num) * _seats)}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                Text('${context.tr('Total', 'மொத்தம்')}: ${rupees((num.tryParse('${_fare!['unit']}') ?? 0) * _seats)}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
               if ('${_fare?['wait'] ?? ''}'.isNotEmpty) Text('${_fare!['wait']}', style: const TextStyle(color: Colors.white60, fontSize: 12)),
             ] else
               Text(context.tr('Our Pilots will quote a price', 'எங்கள் பைலட்ஸ் விலை சொல்வார்கள்'), style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700)),

@@ -24,6 +24,7 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _codeSent = false;
   String? _emailErr, _codeErr, _info, _blocked;
   static bool _googleReady = false;
+  bool _verifying = false;
 
   String get _googleId {
     final s = SessionScope.read(context);
@@ -42,13 +43,14 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _emailErr = null);
     try {
       final r = await Api.instance.post('auth.email_send', {'email': email, 'role': s.role.api});
+      if (!mounted) return;
       setState(() {
         _codeSent = true;
         _info = '${r['message']}';
         if (r['dev_code'] != null) _info = '$_info  (TEST: ${r['dev_code']})';
       });
     } on ApiError catch (e) {
-      setState(() => _emailErr = e.message);
+      if (mounted) setState(() => _emailErr = e.message);
     }
   }
 
@@ -59,12 +61,17 @@ class _LoginScreenState extends State<LoginScreen> {
       setState(() => _codeErr = context.tr('Enter the 6-digit code', '6 இலக்க கோடை போடுங்க'));
       return;
     }
+    // The code field submits by itself at 6 digits; don't send it twice if the button is also tapped.
+    if (_verifying) return;
+    _verifying = true;
     try {
       final r = await Api.instance.post('auth.email_verify',
           {'email': _email.text.trim().toLowerCase(), 'code': code, 'role': s.role.api, 'device': 'android'});
       await _done(r);
     } on ApiError catch (e) {
-      setState(() => _codeErr = e.message);
+      if (mounted) setState(() => _codeErr = e.message);
+    } finally {
+      _verifying = false;
     }
   }
 
@@ -102,7 +109,14 @@ class _LoginScreenState extends State<LoginScreen> {
           builder: (_) => PilotRegisterScreen(ticket: '${r['ticket']}', email: '${r['email']}', name: '${r['name'] ?? ''}')));
       return;
     }
-    if (r['blocked'] == true) setState(() => _blocked = '${r['message']}');
+    if (r['blocked'] == true && mounted) setState(() => _blocked = '${r['message']}');
+  }
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _code.dispose();
+    super.dispose();
   }
 
   @override

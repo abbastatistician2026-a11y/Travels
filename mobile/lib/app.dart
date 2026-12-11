@@ -57,7 +57,7 @@ class _Gate extends StatelessWidget {
       );
     }
     if (s.config.isEmpty && s.startupError != null && !s.loggedIn) {
-      return Scaffold(body: ErrorView(s.startupError!, onRetry: () { s.ready = false; s.start(); }));
+      return Scaffold(body: ErrorView(s.startupError!, onRetry: s.retry));
     }
     if (!s.loggedIn) return const LoginScreen();
     return s.role == AppRole.pilot ? const PilotShell() : const PassengerShell();

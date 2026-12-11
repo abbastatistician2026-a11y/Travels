@@ -18,8 +18,9 @@ class Session extends ChangeNotifier {
   bool get loggedIn => user != null;
 
   Future<void> start() async {
-    final prefs = await SharedPreferences.getInstance();
-    tamil = prefs.getBool('tamil') ?? false;
+    try {
+      tamil = (await SharedPreferences.getInstance()).getBool('tamil') ?? false;
+    } catch (_) {}
     Api.instance.onLoggedOut = () {
       user = null;
       notifyListeners();
@@ -30,7 +31,16 @@ class Session extends ChangeNotifier {
     } on ApiError catch (e) {
       startupError = e.message;
     }
-    if (await Api.instance.loadToken() != null) {
+    String? token;
+    try {
+      token = await Api.instance.loadToken();
+    } catch (_) {
+      // Secure storage unreadable (e.g. phone restored from another device): start logged out.
+      try {
+        await Api.instance.clearToken();
+      } catch (_) {}
+    }
+    if (token != null) {
       try {
         final r = await Api.instance.get('me', {'role': role.api});
         user = Map<String, dynamic>.from(r['user'] as Map);
@@ -40,6 +50,13 @@ class Session extends ChangeNotifier {
     }
     ready = true;
     notifyListeners();
+  }
+
+  /// "Try again" on the start-up error screen: show the splash while it reloads.
+  Future<void> retry() {
+    ready = false;
+    notifyListeners();
+    return start();
   }
 
   int get minBuild => (config['min_app_build'] as num?)?.toInt() ?? 1;

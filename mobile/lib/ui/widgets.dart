@@ -24,16 +24,21 @@ Future<T?> guard<T>(BuildContext context, Future<T> Function() f) async {
   }
 }
 
+/// Opens a link in the browser / matching app. Never throws (no app for it → nothing happens).
 Future<void> openUrl(String url) async {
-  final u = Uri.parse(url);
-  if (!await launchUrl(u, mode: LaunchMode.externalApplication)) {
-    await launchUrl(u);
-  }
+  final u = Uri.tryParse(url);
+  if (u == null || !u.hasScheme) return;
+  try {
+    if (!await launchUrl(u, mode: LaunchMode.externalApplication)) await launchUrl(u);
+  } catch (_) {}
 }
 
-Future<void> callPhone(String phone) {
+Future<void> callPhone(String phone) async {
   final digits = phone.replaceAll(RegExp(r'[^\d+]'), '');
-  return launchUrl(Uri.parse('tel:${digits.startsWith('+') || digits.length <= 10 ? digits : '+$digits'}'));
+  if (digits.isEmpty) return;
+  try {
+    await launchUrl(Uri.parse('tel:${digits.startsWith('+') || digits.length <= 10 ? digits : '+$digits'}'));
+  } catch (_) {}
 }
 
 String hm(TimeOfDay t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';

@@ -39,8 +39,13 @@ Future<LatLng?> myLocation(BuildContext context) async {
     if (context.mounted) toast(context, context.tr('Location permission is needed for this.', 'இதற்கு லொகேஷன் அனுமதி தேவை.'), error: true);
     return null;
   }
-  final pos = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 20)));
-  return LatLng(pos.latitude, pos.longitude);
+  try {
+    final pos = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 20)));
+    return LatLng(pos.latitude, pos.longitude);
+  } catch (_) {
+    if (context.mounted) toast(context, context.tr('Could not find your location. Move the map by hand.', 'உங்க இடம் கிடைக்கல. மேப்பை கையால நகர்த்துங்க.'), error: true);
+    return null;
+  }
 }
 
 /// Full-screen map: move the map under the pin, then confirm.
