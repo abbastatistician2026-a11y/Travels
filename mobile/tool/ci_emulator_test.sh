@@ -11,13 +11,15 @@ fail=0
 (cd "$ROOT" && php tools/local-setup.php 8097 >/dev/null && sed -i "s#'app_url' => 'http://127.0.0.1:8097'#'app_url' => 'http://10.0.2.2:8097'#" inc/config.php)
 (cd "$ROOT" && php -S 0.0.0.0:8097 > "$OUT/php-server.log" 2>&1 &)
 sleep 2
-curl -s "http://127.0.0.1:8097/api/app.php?a=config" | head -c 200; echo
 REVIEW_EMAIL=review.pilot@example.com; REVIEW_CODE=$(shuf -i 100000-999999 -n 1)
 php -r '
   define("NO_SESSION", 1); require "'"$ROOT"'/inc/bootstrap.php";
+  migrate_db(); seed_defaults(); setting_set("schema_version", SCHEMA_VERSION);
+  if ((int) val("SELECT COUNT(*) FROM routes") === 0) load_standard_fares();
   setting_set("review_email_pilot", "'"$REVIEW_EMAIL"'"); setting_set("review_code", "'"$REVIEW_CODE"'");
-  echo "review login set\n";'
+  echo "database ready, review login set\n";' || fail=1
 
+echo "API check: $(curl -s "http://127.0.0.1:8097/api/app.php?a=config" | head -c 300)"
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
@@ -49,11 +51,19 @@ for app in passenger:com.unicorntravelandtourism.unigo pilot:com.unicorntravelan
   apk=build/app/outputs/flutter-apk/app-$f-release.apk
   [ -f "$apk" ] || { echo "missing $apk"; fail=1; continue; }
   adb uninstall "$pkg" >/dev/null 2>&1
-  adb install -r "$apk" >/dev/null && adb logcat -c
-  adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
-  sleep 12
+  adb install -r "$apk" >/dev/null && adb logcat -c && adb logcat -b crash -c
+  adb shell am start -W -n "$pkg/com.unicorntravelandtourism.unigo.MainActivity" >/dev/null 2>&1
+  sleep 15
   adb exec-out screencap -p > "$OUT/release-$f.png"
-  if adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime: " > "$OUT/release-$f-crash.txt"; then echo "CRASH in $f release"; fail=1; else echo "$f release started OK"; fi
+  adb logcat -d > "$OUT/release-$f-logcat.txt"
+  crash=$(adb logcat -d -b crash)
+  if [ -n "$crash" ] || ! adb shell pidof "$pkg" >/dev/null; then
+    echo "CRASH in $f release:"; echo "$crash" | head -40
+    grep -E " (E|F) " "$OUT/release-$f-logcat.txt" | grep -iE "flutter|$pkg|AndroidRuntime|DEBUG" | head -40
+    fail=1
+  else
+    echo "$f release started OK"; grep -E "I flutter|E flutter" "$OUT/release-$f-logcat.txt" | head -10
+  fi
 done
 
 kill $SHOTS 2>/dev/null

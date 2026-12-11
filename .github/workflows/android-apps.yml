@@ -63,7 +63,13 @@ jobs:
           UNIGO_KEYSTORE_PASSWORD: ${{ secrets.UNIGO_KEYSTORE_PASSWORD }}
           UNIGO_KEY_ALIAS: ${{ secrets.UNIGO_KEY_ALIAS }}
           UNIGO_KEY_PASSWORD: ${{ secrets.UNIGO_KEY_PASSWORD }}
-        run: flutter build appbundle --release --flavor passenger -t lib/main_passenger.dart --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}
+        # The first build downloads Gradle/Kotlin from Maven Central; retry if the network times out.
+        run: |
+          for i in 1 2 3; do
+            flutter build appbundle --release --flavor passenger -t lib/main_passenger.dart --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }} && exit 0
+            echo "Build failed (try $i), retrying in 30 s..."; sleep 30
+          done
+          exit 1
 
       - name: Build UniGo Pilot
         env:
@@ -130,7 +136,7 @@ jobs:
         working-directory: mobile
         run: |
           flutter pub get
-          flutter build apk --release --flavor passenger -t lib/main_passenger.dart
+          for i in 1 2 3; do flutter build apk --release --flavor passenger -t lib/main_passenger.dart && break; [ $i = 3 ] && exit 1; sleep 30; done
           flutter build apk --release --flavor pilot -t lib/main_pilot.dart
 
       - name: Run apps on Android emulator
