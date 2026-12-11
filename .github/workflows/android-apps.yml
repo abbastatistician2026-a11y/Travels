@@ -30,6 +30,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            mobile/android/*.gradle*
+            mobile/android/gradle/wrapper/gradle-wrapper.properties
 
       - uses: subosito/flutter-action@v2
         with:
@@ -67,7 +71,7 @@ jobs:
         run: |
           for i in 1 2 3; do
             flutter build appbundle --release --flavor passenger -t lib/main_passenger.dart --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }} && exit 0
-            echo "Build failed (try $i), retrying in 30 s..."; sleep 30
+            echo "Build failed (try $i), retrying in 60 s..."; sleep 60
           done
           exit 1
 
@@ -114,6 +118,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            mobile/android/*.gradle*
+            mobile/android/gradle/wrapper/gradle-wrapper.properties
 
       - uses: shivammathur/setup-php@v2
         with:

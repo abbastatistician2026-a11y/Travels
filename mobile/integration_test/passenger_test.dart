@@ -54,7 +54,7 @@ void main() {
     await t.pump(const Duration(seconds: 1));
 
     await tap(t, find.text('Account'));
-    await waitFor(t, find.text('Delete my account'));
+    await scrollTo(t, find.text('Delete my account'));
     await tap(t, find.text('Log out'));
     await waitFor(t, find.text('Send login code'));
   });

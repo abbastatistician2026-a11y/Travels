@@ -29,6 +29,7 @@ Future<void> type(WidgetTester t, String label, String text) async {
 Future<void> tap(WidgetTester t, Finder f) async {
   // ignore: avoid_print
   print('STEP tap: $f');
+  await waitFor(t, f, seconds: 20); // slow emulators: wait until it is on screen
   await t.ensureVisible(f.first);
   await t.pump(const Duration(milliseconds: 200));
   await t.tap(f.first);
@@ -49,4 +50,17 @@ Future<void> login(WidgetTester t, String email, {String? code}) async {
   }
   await type(t, '6-digit code', code!); // auto-submits at 6 digits
   await t.pump(const Duration(seconds: 1));
+}
+
+/// Scrolls the visible list down until [f] is built (long lists only build what is on screen).
+Future<void> scrollTo(WidgetTester t, Finder f) async {
+  // ignore: avoid_print
+  print('STEP scroll to: $f');
+  for (var i = 0; i < 15; i++) {
+    await t.pump(const Duration(milliseconds: 300));
+    if (f.evaluate().isNotEmpty) return;
+    final lists = find.byType(Scrollable).hitTestable();
+    if (lists.evaluate().isNotEmpty) await t.drag(lists.first, const Offset(0, -300));
+  }
+  await waitFor(t, f, seconds: 10);
 }

@@ -44,7 +44,7 @@ void main() {
       await tap(t, find.text(tab).last);
       await t.pump(const Duration(seconds: 2));
     }
-    await waitFor(t, find.text('Delete my account'));
+    await scrollTo(t, find.text('Delete my account'));
     await tap(t, find.text('My rides').last);
     await tap(t, find.text('Offer a ride'));
     await waitFor(t, find.text('Send to UniGo'));
