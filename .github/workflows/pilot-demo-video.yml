@@ -10,6 +10,7 @@ on:
     paths:
       - 'mobile/tool/record_pilot_demo.sh'
       - 'mobile/integration_test/pilot_demo_test.dart'
+      - 'mobile/pubspec.yaml'
       - '.github/workflows/pilot-demo-video.yml'
 
 permissions:
