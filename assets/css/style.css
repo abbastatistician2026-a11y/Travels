@@ -684,3 +684,13 @@ body:has(.submit-bar) .wa{bottom:100px}
 .email-check .ev-code input{letter-spacing:4px;font-weight:700}
 .email-check .field-msg{margin-top:6px}
 .email-check.is-ok .field-err{display:none}
+/* Seat map (seat selection on Pilot rides) */
+.seat-map{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:360px;background:#F3F4F6;border-radius:18px;padding:12px}
+.seat-map .seat{display:block;cursor:pointer}
+.seat-map .seat input{position:absolute;opacity:0;pointer-events:none}
+.seat-map .seat span{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px;border:1.5px solid #D1D5DB;border-radius:12px;background:#fff;font-size:12px;text-align:center}
+.seat-map .seat b{font-size:13px;color:var(--navy)}
+.seat-map .seat input:checked + span{border-color:var(--gold);background:var(--cream);box-shadow:0 0 0 2px var(--gold) inset}
+.seat-map .seat.taken span{opacity:.45;cursor:not-allowed;text-decoration:line-through}
+.seat-map .driver{display:flex;align-items:center;justify-content:center;font-size:22px;opacity:.6;grid-column:3;grid-row:1}
+.seat-map .seat-F{grid-column:1;grid-row:1}

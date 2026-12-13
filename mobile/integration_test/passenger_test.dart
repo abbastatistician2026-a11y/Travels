@@ -51,6 +51,21 @@ void main() {
     await t.pageBack();
     await t.pump(const Duration(seconds: 1));
 
+    // Book a seat on a Pilot's ride (seeded by the CI script); the Pilot's ride is shown on the home tab.
+    await tap(t, find.text('Book').last);
+    await scrollTo(t, find.text('Lalpet → Chennai Airport'));
+    await tap(t, find.text('Lalpet → Chennai Airport'));
+    await waitFor(t, find.text('Book a Pilot ride'));
+    await waitFor(t, find.text('Pickup town'));
+    await type(t, 'Pickup address / landmark', 'Lalpet bus stand');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await scrollTo(t, find.textContaining('I agree to the Terms'));
+    await tap(t, find.textContaining('I agree to the Terms'));
+    await tap(t, find.text('Send booking request'));
+    await waitFor(t, find.text('Booking received!'));
+    await tap(t, find.text('OK'));
+    await waitFor(t, find.textContaining('Lalpet'));
+
     await tap(t, find.text('Account'));
     await scrollTo(t, find.text('Delete my account'));
     await tap(t, find.text('Log out'));

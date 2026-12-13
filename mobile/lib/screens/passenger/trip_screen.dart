@@ -214,6 +214,19 @@ class _TripScreenState extends State<TripScreen> with WidgetsBindingObserver {
       Text('${b['from']} → ${b['to']}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Brand.navy)),
       const SizedBox(height: 6),
       Text('📅 ${niceDate(b['date'])} · ⏰ ${niceTime(b['time'])}${b['type'] != 'full' ? ' · 💺 ${b['seats']}' : ''}', style: const TextStyle(fontSize: 15)),
+      if ('${b['seat_codes'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text('💺 ${context.tr('Seats', 'சீட்கள்')}: ${b['seat_codes']}')),
+      if (b['seg_status'] == 'pending')
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(context.tr("You are joining a Pilot's ride on the way. The Pilot will check the price for your part of the route — we tell you as soon as they accept.",
+                  'நீங்க வழியில் ஒரு பைலட்டின் ரைடில் சேர்கிறீங்க. உங்க பகுதிக்கான விலையை பைலட் சரிபார்ப்பார் — ஏற்றதும் சொல்வோம்.'),
+              style: const TextStyle(color: Brand.navy, fontWeight: FontWeight.w600)),
+        ),
+      Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Text(context.tr('⏱ Times may vary — mostly earlier. Be ready early; the Pilot waits at most 10 minutes.', '⏱ நேரம் மாறலாம் — பெரும்பாலும் முன்னதாக. சீக்கிரம் தயாராகுங்க; பைலட் அதிகபட்சம் 10 நிமிடம் காத்திருப்பார்.'),
+            style: const TextStyle(color: Brand.muted, fontSize: 12.5)),
+      ),
       if ('${b['pickup_address']}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('📍 ${b['pickup_address']}')),
       if ('${b['drop_address']}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text('🏁 ${b['drop_address']}')),
       if (b['flight_date'] != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text('✈️ ${b['flight_no'] ?? ''} ${niceDate(b['flight_date'])} ${niceTime(b['flight_time'])}')),
@@ -260,7 +273,10 @@ class _TripScreenState extends State<TripScreen> with WidgetsBindingObserver {
                 if (pilot['rating'] != null) Text('⭐ ${(pilot['rating'] as num).toStringAsFixed(1)}'),
               ])),
               if ('${pilot['phone']}'.isNotEmpty)
-                IconButton.filled(style: IconButton.styleFrom(backgroundColor: Brand.green), onPressed: () => callPhone('${pilot['phone']}'), icon: const Icon(Icons.call, color: Colors.white)),
+                IconButton.filled(style: IconButton.styleFrom(backgroundColor: Brand.green), onPressed: () => callPhone('${pilot['phone']}'), icon: const Icon(Icons.call, color: Colors.white))
+              else if (b['status'] != 'completed' && '${b['support_phone'] ?? ''}'.isNotEmpty)
+                // Pilot numbers are hidden (Admin → Site settings): UniGo connects the passenger to the Pilot.
+                TextButton.icon(onPressed: () => callPhone('${b['support_phone']}'), icon: const Icon(Icons.support_agent), label: Text(context.tr('Call UniGo', 'UniGo-வை அழை'))),
             ]),
             if ('${pilot['car_photo']}'.isNotEmpty) ...[
               const SizedBox(height: 10),

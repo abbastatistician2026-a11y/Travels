@@ -54,7 +54,7 @@ const PASSENGER_RULES = [
     'No alcohol, drugs or smoking. Passengers who are drunk or carry/use drugs will not be allowed to travel.',
     'Violent, abusive or unsafe behaviour towards the Pilot or other passengers is not allowed.',
     'In such cases the Pilot has full rights to stop the trip and de-board the passenger. No refund will be given.',
-    'Pickup time is approximate and may vary by about ±1 hour. Please be ready at the pickup point.',
+    'Share taxi: pickup & drop times may vary (mostly EARLIER) - be ready early. The Pilot waits at most 10 minutes at the pickup point.',
 ];
 /** Cancellation line built from the configured policy (config: 'cancellation'). */
 function cancel_rule_text(): string {
@@ -87,7 +87,7 @@ function ticket_pdf(array $b): string {
     };
     $pdf->text(40, $y, 'TRIP', 11, true, '#A27718'); $y += 18;
     $row('Trip', TRIP_TYPES[$b['trip_type']] . ': ' . $b['from_place'] . ' -> ' . $b['to_place']);
-    $row('Pickup', date('D, d M Y', strtotime($b['travel_date'])) . ', approx. ' . date('g:i A', strtotime($b['travel_time'])) . ' (may vary by about ±1 hour)');
+    $row('Pickup', date('D, d M Y', strtotime($b['travel_date'])) . ', approx. ' . date('g:i A', strtotime($b['travel_time'])) . ' (may vary - mostly earlier)');
     $row('Pickup point', $b['pickup_address']);
     if ($b['drop_address']) $row('Drop point', $b['drop_address']);
     if ($fl = flight_line($b)) $row('Flight', $fl);
@@ -99,7 +99,7 @@ function ticket_pdf(array $b): string {
     if ($p) {
         $y += 6;
         $pdf->text(40, $y, 'PILOT & CAR', 11, true, '#A27718'); $y += 18;
-        $row('Pilot', trim($p['name'] . '   ' . show_phone($p['phone'])));
+        $row('Pilot', trim($p['name'] . '   ' . (show_pilot_phone() ? show_phone($p['phone']) : 'Call UniGo ' . show_phone(support_phone()))));
         $row('Car', trim($p['vehicle_type'] . ' ' . $p['vehicle_model'] . ' ' . $p['vehicle_color'] . '  ' . $p['vehicle_no']));
     }
     $y += 6;

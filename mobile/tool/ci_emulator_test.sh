@@ -17,7 +17,13 @@ php -r '
   migrate_db(); seed_defaults(); setting_set("schema_version", SCHEMA_VERSION);
   if ((int) val("SELECT COUNT(*) FROM routes") === 0) load_standard_fares();
   setting_set("review_email_pilot", "'"$REVIEW_EMAIL"'"); setting_set("review_code", "'"$REVIEW_CODE"'");
-  echo "database ready, review login set\n";' || fail=1
+  // A published Pilot ride (sedan) for the passenger test: booking it, with pickup on the way allowed.
+  $pid = insert("pilots", ["phone" => "919000077788", "name" => "Emu Pilot", "email" => "emu.pilot@example.com", "vehicle_type" => "Sedan (4 seats)",
+    "vehicle_no" => "TN31AB7777", "status" => "approved", "created_at" => now()]);
+  insert("rides", ["pilot_id" => $pid, "from_place" => "Lalpet", "to_place" => "Chennai Airport", "ride_date" => date("Y-m-d", strtotime("+3 days")),
+    "ride_time" => "05:00:00", "pilot_fare" => 1000, "fare_per_seat" => customer_price_for(1000), "seats_total" => 4, "seats_left" => 4,
+    "note" => "", "status" => "published", "created_at" => now(), "updated_at" => now()]);
+  echo "database ready, review login set, test ride added\n";' || fail=1
 
 echo "API check: $(curl -s "http://127.0.0.1:8097/api/app.php?a=config" | head -c 300)"
 adb shell settings put global window_animation_scale 0

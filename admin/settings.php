@@ -36,6 +36,15 @@ if (is_post()) {
         flash('App login settings saved.');
         redirect(url('admin/settings.php#apps'));
     }
+    if ($a === 'rides') {
+        setting_set('commission_type', post('commission_type') === 'pct' ? 'pct' : 'amt');
+        $cv = max(0, (int) post('commission_value'));
+        setting_set('commission_value', (string) (setting('commission_type') === 'pct' ? min(50, $cv) : min(5000, $cv)));
+        foreach (['promo_no_commission', 'auto_share', 'show_pilot_phone', 'seat_select'] as $k) setting_set($k, post($k) ? '1' : '0');
+        settings_all(true);
+        flash('Ride, price & privacy settings saved. The website and both apps use them right away.');
+        redirect(url('admin/settings.php#rides'));
+    }
     if ($a === 'payments') {
         setting_set('pay_mode', post('pay_mode') === 'both' ? 'both' : 'online');
         setting_set('adv_offer_type', post('adv_offer_type') === 'amt' ? 'amt' : 'pct');
@@ -94,6 +103,27 @@ admin_head('Website');
 ?>
 <h1>Website settings</h1>
 <p class="small" style="margin-bottom:16px">Change what customers see — no coding needed. Changes are live immediately. <a href="<?= e(url('')) ?>" target="_blank">Open the website ↗</a></p>
+
+<!-- Rides, prices & privacy -->
+<form method="post" class="panel" id="rides"><?= csrf_field() ?><input type="hidden" name="action" value="rides">
+  <h3>🚕 Rides, prices &amp; privacy</h3>
+  <p class="small">These switches work on the website <b>and</b> in both apps (UniGo and UniGo Pilot) at once.</p>
+  <h4 style="margin-top:14px">UniGo commission (per passenger, per ride)</h4>
+  <div class="row3">
+    <div class="field"><label>Commission type</label>
+      <select name="commission_type"><option value="amt" <?= commission_setting()['type'] === 'amt' ? 'selected' : '' ?>>₹ per seat</option><option value="pct" <?= commission_setting()['type'] === 'pct' ? 'selected' : '' ?>>% of Pilot fare</option></select></div>
+    <div class="field"><label>Commission value (0 = none)</label><input name="commission_value" type="number" min="0" value="<?= (int) commission_setting()['value'] ?>"></div>
+  </div>
+  <p class="small">Added on top of what the Pilot gets on Pilot-offered rides and quotes. Passengers never see the word “commission” — they only see one price.</p>
+  <label class="check"><input type="checkbox" name="promo_no_commission" value="1" <?= promo_on() ? 'checked' : '' ?>><span><b>Launch offer on</b> — commission is waived. If a commission is set, passengers see the regular price crossed out with the offer price
+    (e.g. <s>₹1,100</s> <b>₹999</b>). Turn it off to show only the full price (no breakdown, no “offer”).</span></label>
+  <h4 style="margin-top:16px">Sharing details</h4>
+  <label class="check"><input type="checkbox" name="auto_share" value="1" <?= auto_share_on() ? 'checked' : '' ?>><span><b>Auto-confirm bookings on Pilot rides</b> — when a passenger books a ride offered by a Pilot, the booking is matched to that Pilot at once and passenger ↔ Pilot trip details are sent automatically. Off = you check and assign each booking yourself.</span></label>
+  <label class="check"><input type="checkbox" name="show_pilot_phone" value="1" <?= show_pilot_phone() ? 'checked' : '' ?>><span><b>Show the Pilot's mobile number to passengers</b> — off = passengers see “Call UniGo” (<?= e(support_phone()) ?>) instead, everywhere (website, app, e-ticket, emails, WhatsApp texts).</span></label>
+  <h4 style="margin-top:16px">Seats</h4>
+  <label class="check"><input type="checkbox" name="seat_select" value="1" <?= seat_select_on() ? 'checked' : '' ?>><span><b>Seat selection</b> — Pilots can set a price for each seat (front, middle, back) and passengers pick their seats. Sedan = 4 seats, SUV = 7 seats.</span></label>
+  <button class="btn btn-gold" style="margin-top:12px">Save ride settings</button>
+</form>
 
 <!-- Payments -->
 <form method="post" enctype="multipart/form-data" class="panel" id="payments"><?= csrf_field() ?><input type="hidden" name="action" value="payments">

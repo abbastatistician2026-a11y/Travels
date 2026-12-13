@@ -1,7 +1,6 @@
 <?php
 require dirname(__DIR__) . '/inc/bootstrap.php';
 require_role('admin');
-$defPct = (float) cfg('default_commission', 10);
 
 if (is_post()) {
     csrf_check();
@@ -9,9 +8,9 @@ if (is_post()) {
     $a = post('action');
     if ($r) {
         $pilotFare = max(0, (int) post('pilot_fare'));
-        $pct = post('pct') === '' ? $defPct : (float) post('pct');
-        $fare = post('fare_per_seat') !== '' ? (int) post('fare_per_seat') : customer_price_for($pilotFare, $pct);
-        $total = max(1, min(12, (int) post('seats_total')));
+        $fare = post('fare_per_seat') !== '' ? max(0, (int) post('fare_per_seat')) : customer_price_for($pilotFare);
+        $vt = (string) val('SELECT vehicle_type FROM pilots WHERE id = ?', [$r['pilot_id']]);
+        $total = max(1, min(vehicle_max_seats($vt), (int) post('seats_total')));
         $booked = (int) $r['seats_total'] - (int) $r['seats_left'];
         $upd = [
             'from_place' => mb_substr(post('from_place'), 0, 120) ?: $r['from_place'], 'to_place' => mb_substr(post('to_place'), 0, 120) ?: $r['to_place'],
@@ -50,7 +49,7 @@ $list = rows("SELECT r.*, p.name AS pname, p.phone AS pphone, p.vehicle_type, p.
 admin_head('Pilot rides');
 ?>
 <h1>Pilot rides</h1>
-<p class="small" style="margin-bottom:12px">Trips offered by Pilots. Check and edit the details, set the customer price (Pilot's fare + your commission), then <b>Publish</b> — it appears in “Available rides” on the home page. Customers book seats and can add extra for faster confirmation. Bookings still come to you to call and confirm.</p>
+<p class="small" style="margin-bottom:12px">Trips offered by Pilots. Check and edit the details. Leave the customer price empty to use the commission &amp; offer from <a href="settings.php#rides">Site settings</a>, then <b>Publish</b> — it appears in “Available rides” on the home page. Customers book seats and can add extra for faster confirmation. Bookings still come to you to call and confirm.</p>
 <div class="filters"><?php foreach (['open' => 'Pending & live', 'pending' => 'Pending', 'published' => 'Live', 'closed' => 'Closed', 'rejected' => 'Rejected'] as $k => $l): ?>
   <a class="<?= $st === $k ? 'on' : '' ?>" href="?status=<?= $k ?>"><?= e($l) ?></a><?php endforeach; ?></div>
 
@@ -68,12 +67,15 @@ admin_head('Pilot rides');
       <div class="field"><label>To</label><input name="to_place" list="places" value="<?= e($r['to_place']) ?>"></div>
       <div class="field"><label>Date</label><input type="date" name="ride_date" value="<?= e($r['ride_date']) ?>"></div>
       <div class="field"><label>Time (optional)</label><input type="time" name="ride_time" value="<?= e($r['ride_time'] ?? '') ?>"></div>
-      <div class="field"><label>Seats</label><input type="number" name="seats_total" min="1" max="12" value="<?= (int) $r['seats_total'] ?>"></div>
+      <div class="field"><label>Seats (max <?= vehicle_max_seats((string) $r['vehicle_type']) ?>)</label><input type="number" name="seats_total" min="1" max="<?= vehicle_max_seats((string) $r['vehicle_type']) ?>" value="<?= (int) $r['seats_total'] ?>"></div>
       <div class="field"><label>Pilot fare / person</label><input type="number" name="pilot_fare" min="0" value="<?= (int) $r['pilot_fare'] ?>" class="rf-pilot"></div>
-      <div class="field"><label>Commission %</label><input type="number" name="pct" step="0.5" value="<?= $r['fare_per_seat'] && $r['pilot_fare'] ? round(($r['fare_per_seat'] - $r['pilot_fare']) / $r['pilot_fare'] * 100, 1) : e($defPct) ?>" class="rf-pct"></div>
-      <div class="field"><label>Customer price / person</label><input type="number" name="fare_per_seat" min="0" value="<?= e($r['fare_per_seat'] ?? customer_price_for((int) $r['pilot_fare'], $defPct)) ?>" class="rf-fare"></div>
-      <div class="field"><label>Your profit / person</label><div class="rf-profit" style="padding:12px 0;font-weight:800;color:var(--green)"><?= money(($r['fare_per_seat'] ?? customer_price_for((int) $r['pilot_fare'], $defPct)) - $r['pilot_fare']) ?></div></div>
+      <div class="field"><label>Customer price / person <small>(empty = <?= money(customer_price_for((int) $r['pilot_fare'])) ?>)</small></label><input type="number" name="fare_per_seat" min="0" value="<?= e($r['fare_per_seat'] ?? '') ?>" placeholder="<?= customer_price_for((int) $r['pilot_fare']) ?>" class="rf-fare"></div>
+      <div class="field"><label>Your profit / person</label><div class="rf-profit" style="padding:12px 0;font-weight:800;color:var(--green)"><?= money(($r['fare_per_seat'] ?? customer_price_for((int) $r['pilot_fare'])) - $r['pilot_fare']) ?></div></div>
     </div>
+    <?php $sp = $r['seat_prices'] ? json_decode($r['seat_prices'], true) : null; if ($sp): ?>
+      <p class="small">Pilot's seat prices<?= seat_select_on() ? '' : ' (seat selection is off in Site settings — not used now)' ?>:
+        <?php foreach ($sp as $code => $pr): ?><span class="badge"><?= e(seat_layout((string) $r['vehicle_type'])[$code] ?? $code) ?> <?= money((int) $pr) ?></span> <?php endforeach; ?></p>
+    <?php endif; ?>
     <div class="field"><label>Note to Pilot (optional)</label><input name="admin_note" value="<?= e($r['admin_note']) ?>"></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <?php if ($r['status'] === 'pending'): ?>
@@ -93,11 +95,10 @@ admin_head('Pilot rides');
 <script>
 document.querySelectorAll('.ride-admin').forEach(f => {
   const ceil10 = n => Math.ceil(Math.round(n * 100) / 100 / 10) * 10, r = n => '₹' + Math.round(n).toLocaleString('en-IN');
-  const pilot = f.querySelector('.rf-pilot'), pct = f.querySelector('.rf-pct'), fare = f.querySelector('.rf-fare'), out = f.querySelector('.rf-profit');
-  const show = () => out.textContent = r(+fare.value - +pilot.value);
-  const fromPct = () => { fare.value = ceil10(+pilot.value * (1 + (+pct.value || 0) / 100)); show(); };
-  pilot.addEventListener('input', fromPct); pct.addEventListener('input', fromPct);
-  fare.addEventListener('input', () => { if (+pilot.value) pct.value = ((+fare.value - +pilot.value) / +pilot.value * 100).toFixed(1); show(); });
+  const pilot = f.querySelector('.rf-pilot'), fare = f.querySelector('.rf-fare'), out = f.querySelector('.rf-profit');
+  const show = () => out.textContent = fare.value === '' ? 'from Site settings' : r(+fare.value - +pilot.value);
+  pilot.addEventListener('input', () => { fare.value = ''; fare.placeholder = ''; show(); });
+  fare.addEventListener('input', show);
 });
 </script>
 <?php admin_foot();

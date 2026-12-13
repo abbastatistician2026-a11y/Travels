@@ -132,6 +132,8 @@ function booking_json(array $b, string $for = 'customer'): array {
         'airport' => $b['airport_code'], 'airport_dir' => $b['airport_dir'], 'flight_no' => $b['flight_no'],
         'flight_date' => $b['flight_date'], 'flight_time' => $b['flight_time'], 'vehicle' => $b['vehicle'], 'round_trip' => (bool) $b['round_trip'],
         'notes' => $b['notes'], 'created_at' => $b['created_at'],
+        'seg_status' => $b['seg_status'] ?? null, 'seg_km' => isset($b['seg_km']) ? (int) $b['seg_km'] : null,
+        'seat_codes' => $b['seat_codes'] ?? null, 'ride_id' => $b['ride_id'] ? (int) $b['ride_id'] : null,
     ];
     if ($for === 'customer') {
         $p = in_array($b['status'], ['matched', 'payment_review', 'paid', 'completed'], true) ? pilot_of($b) : null;
@@ -143,9 +145,11 @@ function booking_json(array $b, string $for = 'customer'): array {
             'can_cancel' => can_cancel($b), 'can_edit_seats' => can_edit_seats($b), 'can_bump' => can_bump($b),
             'can_pay' => $b['status'] === 'matched' && !is_cash($b) && (int) $b['total_amount'] > 0,
             'refund' => can_cancel($b) ? refund_policy($b) : null,
-            'pilot' => $p ? ['name' => $p['name'], 'phone' => $b['status'] === 'completed' ? '' : (string) $p['phone'], 'vehicle' => $p['vehicle_type'],
+            // The Pilot's number only when Admin → Site settings allows it; otherwise the app shows "Call UniGo".
+            'pilot' => $p ? ['name' => $p['name'], 'phone' => $b['status'] === 'completed' ? '' : pilot_phone_for_customer($p), 'vehicle' => $p['vehicle_type'],
                 'vehicle_no' => $p['vehicle_no'], 'vehicle_model' => trim($p['vehicle_model'] . ' ' . $p['vehicle_color']),
                 'photo' => photo_url($p['photo']), 'car_photo' => photo_url($p['car_photo']), 'rating' => pilot_rating((int) $p['id'])] : null,
+            'support_phone' => support_phone(),
             'web_url' => booking_link($b), 'ticket_url' => in_array($b['status'], ['paid', 'completed'], true) ? ticket_link($b) : '',
             'track_url' => $b['status'] === 'paid' ? track_link($b) : '',
             'can_rate' => $b['status'] === 'completed' && !val('SELECT 1 FROM feedback WHERE booking_id = ?', [$b['id']]),

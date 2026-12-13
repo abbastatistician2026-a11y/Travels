@@ -32,6 +32,9 @@ case 'config':
         'site' => url(''), 'terms' => url('terms.php'), 'privacy' => url('privacy.php'), 'policy' => url('policy.php'), 'help' => url('help.php'),
         'whatsapp' => whatsapp_number(), 'support_phone' => (string) cfg('owner.phone'),
         'pay_mode' => pay_mode(), 'adv_offer' => adv_offer_text(),
+        // Admin → Site settings → Rides, prices & privacy
+        'seat_select' => seat_select_on(), 'show_pilot_phone' => show_pilot_phone(), 'auto_share' => auto_share_on(),
+        'seat_layouts' => SEAT_LAYOUTS, 'seat_layouts_ta' => SEAT_LAYOUTS_TA, 'max_seats' => ['sedan' => 4, 'suv' => 7],
         'airports' => array_map(fn($k, $v) => ['code' => $k, 'name' => $v], array_keys(cfg('airports', [])), cfg('airports', [])),
     ]);
 
@@ -45,9 +48,7 @@ case 'home':
         $pr = package_price($p);
         return ['name' => $p['name'], 'description' => $p['description'], 'duration' => $p['duration'], 'icon' => $p['icon'], 'price' => $pr['pay'] ?? null];
     }, packages_list());
-    $rides = array_map(fn($r) => ['id' => (int) $r['id'], 'from' => $r['from_place'], 'to' => $r['to_place'], 'date' => $r['ride_date'], 'time' => $r['ride_time'],
-        'fare' => (int) $r['fare_per_seat'], 'seats_left' => (int) $r['seats_left'], 'pilot' => $r['pilot_name'], 'vehicle' => $r['vehicle_type'],
-        'car_photo' => photo_url($r['car_photo'])], rides_published(20));
+    $rides = array_map('ride_json', rides_published(20));
     api_ok(['routes' => $routes, 'packages' => $pk, 'rides' => $rides]);
 
 case 'places':
@@ -59,7 +60,18 @@ case 'fare':
     $p = trip_price($type, in_str('from'), in_str('to'), in_str('pkg'), [in_str('plat'), in_str('plng'), in_str('dlat'), in_str('dlng')], in_str('airport') ?: null, $veh, $ret);
     api_ok(['mode' => $p['mode'], 'unit' => $p['pay'] ?? null, 'list' => isset($p['saving']) && $p['saving'] >= 10 ? $p['list'] : null,
         'per' => $type === 'full' ? 'cab' : ($type === 'tour' ? 'person' : 'seat'), 'km' => $p['km'] ?? null,
-        'duration' => $p['route']['duration'] ?? '', 'wait' => isset($p['wait']) ? wait_text($p['wait']) : '']);
+        'duration' => $p['route']['duration'] ?? '', 'wait' => isset($p['wait']) ? wait_text($p['wait']) : '',
+        // Pilots already going this way (whole ride or a part of it)
+        'rides' => in_array($type, ['shared'], true) ? rides_along(in_str('from'), in_str('to')) : []]);
+
+case 'ride.quote':   // price for a Pilot ride, whole or a part on the way (and picked seats)
+    $ride = ride_bookable(in_int('ride'));
+    if (!$ride) api_fail('This ride is full or no longer available.', 404);
+    $q = ride_quote($ride, in_str('from'), in_str('to'), max(1, in_int('seats')), [in_str('plat'), in_str('plng'), in_str('dlat'), in_str('dlng')], in_str('seat_codes') ?: '*');
+    if (!$q['ok']) api_fail($q['error'], 422, ['fields' => [$q['field'] ?: 'form' => $q['error']]]);
+    api_ok(['ride' => ride_json($ride), 'from' => $q['from'], 'to' => $q['to'], 'part' => $q['part'], 'km' => $q['km'], 'unit' => $q['unit'],
+        'list' => $q['list'], 'seats' => $q['seats'], 'total' => $q['seats_fare'] ?? $q['unit'] * $q['seats'], 'seat_codes' => $q['seat_codes'],
+        'note' => $q['part'] ? 'You join this ride on the way. The Pilot confirms this price.' : '']);
 
 /* ---- Login: email code ---- */
 case 'auth.email_send':
@@ -93,32 +105,21 @@ case 'pilot.register':
     $needPost();
     $t = api_ticket_read(in_str('ticket'));
     if (!$t || ($t['k'] ?? '') !== 'pilot_reg') api_fail('Please log in with your email again.', 401, ['code' => 'login']);
-    $vehicles = ['Sedan (4 seats)', 'SUV (6–7 seats)', 'Innova / MUV', 'Tempo Traveller'];
-    $phone = norm_phone(in_str('phone'));
-    $vno = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', in_str('vehicle_no')));
-    $e = [];
-    if (mb_strlen(in_str('name')) < 2) $e['name'] = 'Enter your name';
-    if (!$phone) $e['phone'] = 'Enter a valid 10-digit mobile number';
-    elseif (val('SELECT 1 FROM pilots WHERE phone = ?', [$phone])) $e['phone'] = 'This number is already registered as a Pilot. Please call UniGo.';
-    if (!in_array(in_str('vehicle'), $vehicles, true)) $e['vehicle'] = 'Choose a vehicle';
-    if (!preg_match('/^[A-Z]{2}\d{1,2}[A-Z]{0,3}\d{1,4}$/', $vno)) $e['vehicle_no'] = 'Enter vehicle number like TN31AB1234';
-    if (strlen(preg_replace('/\W/', '', in_str('licence'))) < 8) $e['licence'] = 'Enter your driving licence number';
-    if (in_int('experience') < 1 || in_int('experience') > 50) $e['experience'] = 'Enter years of experience';
+    // Only name + mobile are required; the rest is optional but helps UniGo verify the Pilot by hand.
+    [$row, $e] = pilot_application(['name' => in_str('name'), 'phone' => in_str('phone'), 'town' => in_str('town'), 'address' => in_str('address'),
+        'vehicle' => in_str('vehicle'), 'vehicle_no' => in_str('vehicle_no'), 'vehicle_model' => in_str('vehicle_model'), 'vehicle_color' => in_str('vehicle_color'),
+        'licence' => in_str('licence'), 'licence_expiry' => in_str('licence_expiry'), 'rc_no' => in_str('rc_no'),
+        'insurance_expiry' => in_str('insurance_expiry'), 'experience' => in_str('experience'), 'notes' => in_str('notes')]);
     if (val('SELECT 1 FROM pilots WHERE LOWER(email) = ?', [$t['email']])) $e['name'] = 'A Pilot account with this email already exists.';
     if ($e) api_fail('Please correct the highlighted fields.', 422, ['fields' => $e]);
     if (rate_limited('pilot-reg:' . client_ip(), 5, 3600)) api_fail('Too many attempts. Try later.', 429);
-    insert('pilots', ['phone' => $phone, 'name' => mb_substr(in_str('name'), 0, 100), 'email' => $t['email'], 'google_sub' => $t['sub'] ?: null,
-        'town' => mb_substr(in_str('town'), 0, 80), 'vehicle_type' => in_str('vehicle'), 'vehicle_no' => $vno,
-        'licence_no' => strtoupper(mb_substr(in_str('licence'), 0, 30)), 'experience' => in_int('experience'),
-        // the Play review Pilot account is approved at once so reviewers can see the Pilot screens
-        'status' => $t['email'] === strtolower(trim((string) setting('review_email_pilot'))) && is_review_email($t['email']) ? 'approved' : 'pending', 'created_at' => now()]);
-    notify_email(null, (string) cfg('owner.email'), 'owner', '[UniGo] New Pilot application (app) — ' . in_str('name'),
-        email_layout('New Pilot application', email_table(['Name' => in_str('name'), 'Mobile' => show_phone($phone), 'Email' => $t['email'], 'Town' => in_str('town'),
-            'Vehicle' => in_str('vehicle') . " $vno", 'Licence' => in_str('licence'), 'Experience' => in_int('experience') . ' years'])
-            . '<p><a href="' . e(url('admin/pilots.php')) . '">Review in admin</a></p>'));
-    notify_whatsapp(null, (string) cfg('owner.phone'), 'owner', 'New Pilot application (app): ' . in_str('name') . ', ' . show_phone($phone) . ", $vno. " . url('admin/pilots.php'));
+    $row += ['email' => $t['email'], 'google_sub' => $t['sub'] ?: null];
+    // the Play review Pilot account is approved at once so reviewers can see the Pilot screens
+    if ($t['email'] === strtolower(trim((string) setting('review_email_pilot'))) && is_review_email($t['email'])) $row['status'] = 'approved';
+    insert('pilots', $row);
+    notify_pilot_application($row, $t['email'], 'app');
     if (val('SELECT status FROM pilots WHERE LOWER(email) = ?', [$t['email']]) === 'approved') api_ok(['status' => 'approved', 'message' => 'Test Pilot account ready. Please log in again.']);
-    api_ok(['status' => 'pending', 'message' => 'Thank you! Your application is under review. We will call you soon.']);
+    api_ok(['status' => 'pending', 'message' => 'Thank you! Our team checks your details by hand and will call you to verify them before approval.']);
 
 /* ================= Logged in: both roles ================= */
 
@@ -192,7 +193,7 @@ case 'book':
         'date' => '', 'time' => '', 'seats' => '1', 'address' => '', 'drop_address' => '', 'addr_lat' => '', 'addr_lng' => '', 'drop_lat' => '', 'drop_lng' => '',
         'offers' => '', 'flight_no' => '', 'flight_date' => '', 'flight_time' => '', 'vehicle' => 'sedan', 'ret' => '',
         'from_lat' => '', 'from_lng' => '', 'to_lat' => '', 'to_lng' => '', 'price_choice' => 'request', 'pay_choice' => 'advance',
-        'offer' => '', 'extra' => '', 'coupon' => '', 'utt_ref' => '', 'name' => '', 'phone' => '', 'email' => '', 'notes' => '', 'agree' => ''];
+        'offer' => '', 'extra' => '', 'coupon' => '', 'utt_ref' => '', 'name' => '', 'phone' => '', 'email' => '', 'notes' => '', 'agree' => '', 'seat_codes' => ''];
     foreach ($v as $k => $_) if (array_key_exists($k, api_input())) $v[$k] = in_str($k);
     if ($v['type'] === 'airport') $v['share_kind'] = $v['dir'] === 'pickup' ? 'pickup' : 'drop';
     $v['email'] = strtolower((string) ($me['verified_email'] ?: $me['email']));   // already verified by the login
@@ -210,7 +211,9 @@ case 'book':
             return [$c, $err];
         });
     if ($errors) api_fail($errors['form'] ?? 'Please correct the highlighted fields.', 422, ['fields' => $errors]);
-    api_ok(['booking' => booking_json($b), 'message' => 'Booking received! Our team will call you shortly to confirm.']);
+    api_ok(['booking' => booking_json($b), 'message' => ($b['seg_status'] ?? '') === 'pending'
+        ? 'Booking received! The Pilot will confirm the price for your part of the route — we will tell you soon.'
+        : ($b['status'] === 'matched' || $b['status'] === 'paid' ? 'Booking received! Your Pilot has your trip details.' : 'Booking received! Our team will call you shortly to confirm.')]);
 
 case 'booking.cancel':
 case 'booking.seats':
@@ -291,23 +294,31 @@ case 'pilot.home':
         WHERE b.status IN ('requested','confirmed') AND b.pilot_id IS NULL AND b.fare_mode IN ('request','offer','estimate') AND b.travel_date >= ?
         ORDER BY b.travel_date LIMIT 50", [$pid, date('Y-m-d')]);
     $done = rows("SELECT b.*, f.pilot_rating FROM bookings b LEFT JOIN feedback f ON f.booking_id = b.id WHERE b.pilot_id = ? AND b.status = 'completed' ORDER BY b.completed_at DESC LIMIT 20", [$pid]);
-    $earned = 0; foreach ($done as $d) $earned += (int) $d['pilot_fare'] * units($d);
+    $earned = 0; foreach ($done as $d) $earned += pilot_total($d);
     $trip = fn($b) => booking_json($b, 'pilot') + [
         'passenger' => ['name' => $b['cname'], 'phone' => (string) $b['cphone']],
         'pilot_fare' => $b['pilot_fare'] !== null ? (int) $b['pilot_fare'] : null, 'units' => units($b), 'unit' => unit_label($b),
         'cash' => is_cash($b), 'collect' => is_cash($b) ? (int) $b['total_amount'] : 0,
+        'pilot_total' => $b['pilot_fare'] !== null ? pilot_total($b) : null,
         'can_complete' => $b['status'] === 'paid' && pickup_ts($b) <= time() + 3600, 'can_decline' => $b['status'] === 'matched'];
+    // Passengers asking to join this Pilot's rides on the way (the Pilot accepts or changes the price)
+    $seg = array_map(fn($b) => booking_json($b, 'pilot') + ['ride_from' => $b['ride_from'], 'ride_to' => $b['ride_to'],
+        'suggested' => (int) $b['pilot_fare'], 'ride_fare' => (int) $b['ride_pilot_fare'], 'units' => units($b),
+        'suggested_total' => pilot_total($b)], seg_requests($pid));
     api_ok([
         'me' => pilot_json($me),
         'trips' => array_map($trip, $trips),
+        'seg_requests' => $seg, 'seat_select' => seat_select_on(), 'max_seats' => vehicle_max_seats((string) $me['vehicle_type']),
+        'seat_layout' => seat_layout((string) $me['vehicle_type']),
         'requests' => array_map(fn($b) => booking_json($b, 'pilot') + ['fare_mode' => $b['fare_mode'],
             'offer' => in_array($b['fare_mode'], ['offer', 'estimate'], true) && $b['fare_per_seat'] !== null ? (int) $b['fare_per_seat'] + (int) $b['extra_per_seat'] : null,
             'unit' => unit_label($b), 'my_quote' => $b['my_quote'] !== null ? (int) $b['my_quote'] : null], $requests),
         'done' => array_map(fn($b) => ['id' => (int) $b['id'], 'ref' => $b['ref'], 'from' => $b['from_place'], 'to' => $b['to_place'], 'date' => $b['travel_date'],
-            'earned' => (int) $b['pilot_fare'] * units($b), 'rating' => $b['pilot_rating'] !== null ? (int) $b['pilot_rating'] : null], $done),
+            'earned' => pilot_total($b), 'rating' => $b['pilot_rating'] !== null ? (int) $b['pilot_rating'] : null], $done),
         'earned' => $earned,
         'rides' => array_map(fn($r) => ['id' => (int) $r['id'], 'from' => $r['from_place'], 'to' => $r['to_place'], 'date' => $r['ride_date'], 'time' => $r['ride_time'],
-            'fare' => (int) $r['pilot_fare'], 'seats_total' => (int) $r['seats_total'], 'seats_left' => (int) $r['seats_left'], 'status' => $r['status'], 'note' => $r['note']],
+            'fare' => (int) $r['pilot_fare'], 'seats_total' => (int) $r['seats_total'], 'seats_left' => (int) $r['seats_left'], 'status' => $r['status'], 'note' => $r['note'],
+            'seat_prices' => $r['seat_prices'] ? json_decode($r['seat_prices'], true) : null],
             rows('SELECT * FROM rides WHERE pilot_id = ? ORDER BY ride_date DESC, id DESC LIMIT 30', [$pid])),
     ]);
 
@@ -367,11 +378,17 @@ case 'pilot.ride_offer':
     if (!valid_date($date) || $date < date('Y-m-d')) $e['date'] = 'Choose a date from today';
     if ($time !== '' && !valid_time($time)) $e['time'] = 'Invalid time';
     if ($fare < 100) $e['fare'] = 'Enter your minimum fare per person';
-    if ($seats < 1 || $seats > 12) $e['seats'] = 'Seats must be 1–12';
+    $maxSeats = vehicle_max_seats((string) $me['vehicle_type']);
+    if ($seats < 1 || $seats > $maxSeats) $e['seats'] = "Seats must be 1–$maxSeats for your car";
+    if (place_key($from) === place_key($to)) $e['to'] = 'From and To cannot be the same';
+    // Optional price per seat (used when seat selection is on): {"F": 900, "BL": 800, ...}
+    $sp = api_input()['seat_prices'] ?? null;
+    if (is_string($sp)) $sp = json_decode($sp, true);
+    $seatPrices = is_array($sp) ? seat_prices_from_input($sp, (string) $me['vehicle_type']) : null;
     if ($e) api_fail('Please correct the highlighted fields.', 422, ['fields' => $e]);
     if (rate_limited('ride-offer:' . $me['id'], 10, 86400)) api_fail('Too many ride offers today', 429);
     insert('rides', ['pilot_id' => $me['id'], 'from_place' => $from, 'to_place' => $to, 'ride_date' => $date, 'ride_time' => $time ?: null,
-        'pilot_fare' => $fare, 'seats_total' => $seats, 'seats_left' => $seats, 'note' => mb_substr(in_str('note'), 0, 255),
+        'pilot_fare' => $fare, 'seats_total' => $seats, 'seats_left' => $seats, 'note' => mb_substr(in_str('note'), 0, 255), 'seat_prices' => $seatPrices,
         'status' => 'pending', 'created_at' => now(), 'updated_at' => now()]);
     $line = "$from → $to, " . date('d M', strtotime($date)) . ($time ? ' ' . date('g:i A', strtotime($time)) : '') . ", $seats seats, min " . money($fare) . '/person';
     notify_whatsapp(null, (string) cfg('owner.phone'), 'owner', "Pilot {$me['name']} offered a ride: $line. Approve: " . url('admin/rides.php'));
@@ -379,6 +396,19 @@ case 'pilot.ride_offer':
         email_layout('New Pilot ride to approve', email_table(['Pilot' => $me['name'] . ' — ' . show_phone($me['phone']), 'Vehicle' => $me['vehicle_type'] . ' ' . $me['vehicle_no'], 'Ride' => $line, 'Note' => in_str('note')])
         . '<p><a href="' . e(url('admin/rides.php')) . '">Approve or edit</a></p>'));
     api_ok(['message' => 'Ride sent to UniGo for approval. It goes live once approved.']);
+
+case 'pilot.seg_price':   // accept / change / decline the price for a passenger joining on the way
+    $needPost();
+    [, $me] = api_auth('pilot');
+    $b = row("SELECT b.* FROM bookings b JOIN rides r ON r.id = b.ride_id WHERE b.id = ? AND r.pilot_id = ? AND b.seg_status = 'pending' AND b.status IN ('requested','confirmed')",
+        [in_int('id'), $me['id']]);
+    if (!$b) api_fail('This request is no longer open.', 409);
+    $do = in_str('do');
+    if ($do === 'decline') { seg_decline($b, $me); api_ok(['message' => 'OK — the passenger has been told.']); }
+    $fare = in_str('fare') === '' ? null : in_int('fare');
+    if ($fare !== null && ($fare < 50 || $fare > 100000)) api_fail('Enter a price of ₹50 or more per seat.', 422, ['fields' => ['fare' => 'Enter a price of ₹50 or more']]);
+    seg_price_set($b, $me, $fare);
+    api_ok(['message' => 'Price confirmed. The passenger has been told.']);
 
 case 'pilot.ride_close':
     $needPost();

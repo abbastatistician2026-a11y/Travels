@@ -45,6 +45,11 @@ class _BookScreenState extends State<BookScreen> {
   List<Map> _packages = [];
   Map<String, String> _err = {};
   Timer? _fareTimer;
+  final Set<String> _seatCodes = {};   // seats picked on the seat map (when the Pilot set seat prices)
+  String? _rideMsg;                     // on-the-way note or why the part of the route cannot be booked
+
+  List<Map> get _seatMap => _ride?['seat_map'] is List ? List<Map>.from(_ride!['seat_map'] as List) : const [];
+  int get _maxSeats => _ride != null ? ((_ride!['max_seats'] ?? _ride!['seats_left']) as num?)?.toInt() ?? 1 : 7;
 
   Map<String, dynamic>? get _ride => widget.start.ride;
 
@@ -75,7 +80,23 @@ class _BookScreenState extends State<BookScreen> {
     _fareTimer?.cancel();
     _fareTimer = Timer(const Duration(milliseconds: 400), () async {
       if (_ride != null) {
-        setState(() => _fare = {'mode': 'fixed', 'unit': _ride!['fare'], 'per': 'seat'});
+        // Whole ride or a part of it on the way: priced per km in the same proportion; the Pilot confirms a part.
+        try {
+          final q = <String, String>{'ride': '${_ride!['id']}', 'from': _from.text, 'to': _to.text, 'seats': '$_seats', 'seat_codes': _seatCodes.join(',')};
+          final a = _fromPt, b = _toPt;
+          if (a != null) { q['plat'] = '${a.latitude}'; q['plng'] = '${a.longitude}'; }
+          if (b != null) { q['dlat'] = '${b.latitude}'; q['dlng'] = '${b.longitude}'; }
+          final r = await Api.instance.get('ride.quote', q);
+          if (!mounted) return;
+          setState(() {
+            _fare = {'mode': 'fixed', 'unit': r['unit'], 'list': r['list'], 'per': 'seat', 'total': _seatCodes.isNotEmpty ? r['total'] : null};
+            _rideMsg = r['part'] == true
+                ? context.tr('You join this ride on the way (~${r['km']} km). The Pilot confirms this price.', 'நீங்க வழியில் இந்த ரைடில் சேர்கிறீங்க (~${r['km']} கி.மீ). இந்த விலையை பைலட் உறுதி செய்வார்.')
+                : null;
+          });
+        } on ApiError catch (e) {
+          if (mounted) setState(() { _fare = {'mode': 'none'}; _rideMsg = e.message; });
+        } catch (_) {}
         return;
       }
       final q = <String, String>{'type': _type, 'vehicle': _vehicle, 'ret': _ret ? '1' : ''};
@@ -143,7 +164,7 @@ class _BookScreenState extends State<BookScreen> {
       'flight_no': _flightNo.text, 'flight_date': _flightDate == null ? '' : ymd(_flightDate!), 'flight_time': _flightTime == null ? '' : hm(_flightTime!),
       'vehicle': _vehicle, 'ret': _ret ? '1' : '', 'price_choice': _priceChoice, 'offer': _offer.text, 'extra': _extra.text,
       'pay_choice': _payChoice, 'coupon': _coupon.text, 'name': _name.text, 'phone': _phone.text, 'notes': _notes.text,
-      'agree': _agree ? '1' : '', if (_ride != null) 'ride': _ride!['id'],
+      'agree': _agree ? '1' : '', if (_ride != null) 'ride': _ride!['id'], if (_seatCodes.isNotEmpty) 'seat_codes': _seatCodes.join(','),
     };
     if (airportPickup) body['address'] = _address.text;
     setState(() => _err = {});
@@ -161,7 +182,7 @@ class _BookScreenState extends State<BookScreen> {
         builder: (_) => AlertDialog(
           icon: const Icon(Icons.check_circle, color: Brand.green, size: 56),
           title: Text(context.tr('Booking received!', 'புக்கிங் கிடைத்தது!')),
-          content: Text('${r['booking']['ref']}\n\n${context.tr('Our team will call you shortly to confirm. You can follow it in My trips.', 'உறுதி செய்ய எங்கள் குழு விரைவில் அழைக்கும். "என் பயணங்கள்"-இல் பார்க்கலாம்.')}',
+          content: Text('${r['booking']['ref']}\n\n${r['booking']['seg_status'] == 'pending' ? context.tr('The Pilot will confirm the price for your part of the route. You can follow it in My trips.', 'உங்க பகுதிக்கான விலையை பைலட் உறுதி செய்வார். "என் பயணங்கள்"-இல் பார்க்கலாம்.') : context.tr('Our team will call you shortly to confirm. You can follow it in My trips.', 'உறுதி செய்ய எங்கள் குழு விரைவில் அழைக்கும். "என் பயணங்கள்"-இல் பார்க்கலாம்.')}',
               textAlign: TextAlign.center),
           actions: [FilledButton(onPressed: () => Navigator.of(context).pop(), child: Text(context.tr('OK', 'சரி')))],
         ),
@@ -235,13 +256,27 @@ class _BookScreenState extends State<BookScreen> {
           ),
         _gap(16),
         // ---------------- Where ----------------
-        if (_ride != null)
+        if (_ride != null) ...[
           Card(child: ListTile(
             leading: const Text('🧑‍✈️', style: TextStyle(fontSize: 26)),
             title: Text('${_ride!['from']} → ${_ride!['to']}', style: const TextStyle(fontWeight: FontWeight.w800)),
             subtitle: Text('${niceDate(_ride!['date'])} ${niceTime(_ride!['time'])} · ${_ride!['pilot']} · ${_ride!['vehicle']}'),
-          ))
-        else if (_type == 'airport') ...[
+          )),
+          _gap(),
+          PlaceField(label: context.tr('Pickup town', 'பிக்அப் ஊர்'), controller: _from, error: _err['from'], icon: Icons.trip_origin,
+              onTyped: () => _fromPt = null, onLeave: _refreshFare,
+              onPicked: (p) { _fromPt = p['lat'] != null ? LatLng((p['lat'] as num).toDouble(), (p['lng'] as num).toDouble()) : null; _refreshFare(); }),
+          _gap(),
+          PlaceField(label: context.tr('Drop town', 'டிராப் ஊர்'), controller: _to, error: _err['to'], icon: Icons.flag_outlined,
+              onTyped: () => _toPt = null, onLeave: _refreshFare,
+              onPicked: (p) { _toPt = p['lat'] != null ? LatLng((p['lat'] as num).toDouble(), (p['lng'] as num).toDouble()) : null; _refreshFare(); }),
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(context.tr('Going only part of the way? Change the pickup / drop to a town on this route.', 'வழியில் ஒரு பகுதி மட்டும் போறீங்களா? இந்த வழியில் உள்ள ஊரை பிக்அப் / டிராப் ஆக மாற்றுங்க.'),
+                style: const TextStyle(color: Brand.muted, fontSize: 12.5)),
+          ),
+          if (_rideMsg != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_rideMsg!, style: TextStyle(color: _fare?['mode'] == 'none' ? Brand.red : Brand.green))),
+        ] else if (_type == 'airport') ...[
           SegmentedButton<String>(
             segments: [
               ButtonSegment(value: 'drop', label: Text(context.tr('Drop to airport', 'ஏர்போர்ட்டுக்கு')), icon: const Icon(Icons.flight_takeoff)),
@@ -316,15 +351,43 @@ class _BookScreenState extends State<BookScreen> {
           Expanded(child: _picker(context.tr('Pickup time', 'பிக்கப் நேரம்'), _time == null ? '' : niceTime(hm(_time!)), Icons.access_time,
               _ride != null && _ride!['time'] != null ? () {} : () => _pickTime(), error: _err['time'])),
         ]),
-        if (_type != 'full') ...[
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(context.tr('⏱ Share taxi: pickup & drop times may vary — mostly EARLIER. Plan early. The Pilot waits at most 10 minutes at the pickup point.',
+                  '⏱ ஷேர் டாக்ஸி: பிக்அப், டிராப் நேரம் மாறலாம் — பெரும்பாலும் முன்னதாக. சீக்கிரம் தயாராகுங்க. பைலட் பிக்அப் இடத்தில் அதிகபட்சம் 10 நிமிடம் மட்டுமே காத்திருப்பார்.'),
+              style: const TextStyle(color: Brand.muted, fontSize: 12.5)),
+        ),
+        if (_seatMap.isNotEmpty) ...[
+          _gap(),
+          Text(context.tr('Choose your seat(s)', 'உங்க சீட்டை தேர்வு செய்யுங்க'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+          const SizedBox(height: 6),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final st in _seatMap)
+              FilterChip(
+                label: Text('${s.tamil ? st['label_ta'] : st['label']}\n${st['taken'] == true ? '—' : rupees(st['price'])}', textAlign: TextAlign.center),
+                selected: _seatCodes.contains('${st['code']}'),
+                selectedColor: Brand.gold2,
+                onSelected: st['taken'] == true
+                    ? null
+                    : (on) {
+                        setState(() {
+                          on ? _seatCodes.add('${st['code']}') : _seatCodes.remove('${st['code']}');
+                          _seats = _seatCodes.isEmpty ? 1 : _seatCodes.length;
+                        });
+                        _refreshFare();
+                      },
+              ),
+          ]),
+          if (_err['seats'] != null) Text(_err['seats']!, style: const TextStyle(color: Brand.red)),
+        ] else if (_type != 'full') ...[
           _gap(),
           Row(children: [
             Text(context.tr('Seats', 'சீட்கள்'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
             const Spacer(),
-            IconButton.outlined(onPressed: _seats > 1 ? () => setState(() => _seats--) : null, icon: const Icon(Icons.remove)),
+            IconButton.outlined(onPressed: _seats > 1 ? () { setState(() => _seats--); if (_ride != null) _refreshFare(); } : null, icon: const Icon(Icons.remove)),
             Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text('$_seats', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
             IconButton.outlined(
-                onPressed: _seats < (_ride != null ? ((_ride!['seats_left'] as num?)?.toInt() ?? 1) : 7) ? () => setState(() => _seats++) : null,
+                onPressed: _seats < _maxSeats ? () { setState(() => _seats++); if (_ride != null) _refreshFare(); } : null,
                 icon: const Icon(Icons.add)),
           ]),
           if (_err['seats'] != null) Text(_err['seats']!, style: const TextStyle(color: Brand.red)),
@@ -362,10 +425,12 @@ class _BookScreenState extends State<BookScreen> {
                         style: const TextStyle(color: Colors.white70))),
               ]),
               if (mode == 'estimate') Text(context.tr('Estimate — the Pilot confirms the final fare.', 'மதிப்பீடு — இறுதி கட்டணத்தை பைலட் உறுதி செய்வார்.'), style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
-              if (_type != 'full' && _seats > 1 && mode == 'fixed')
-                Text('${context.tr('Total', 'மொத்தம்')}: ${rupees((num.tryParse('${_fare!['unit']}') ?? 0) * _seats)}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+              if (_type != 'full' && (_seats > 1 || _fare?['total'] != null) && mode == 'fixed')
+                Text('${context.tr('Total', 'மொத்தம்')}: ${rupees(_fare?['total'] ?? (num.tryParse('${_fare!['unit']}') ?? 0) * _seats)}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
               if ('${_fare?['wait'] ?? ''}'.isNotEmpty) Text('${_fare!['wait']}', style: const TextStyle(color: Colors.white60, fontSize: 12)),
-            ] else
+            ] else if (_ride != null)
+              Text(_rideMsg ?? '—', style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700))
+            else
               Text(context.tr('Our Pilots will quote a price', 'எங்கள் பைலட்ஸ் விலை சொல்வார்கள்'), style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700)),
             if (canOffer) ...[
               const SizedBox(height: 10),

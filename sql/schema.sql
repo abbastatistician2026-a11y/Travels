@@ -175,6 +175,11 @@ CREATE TABLE IF NOT EXISTS bookings (
   round_trip TINYINT NOT NULL DEFAULT 0,
   declined_count INT NOT NULL DEFAULT 0,
   declined_at DATETIME NULL,
+  seg_status VARCHAR(10) NULL,
+  seg_km INT NULL,
+  seat_codes VARCHAR(60) NULL,
+  seats_fare INT NULL,
+  seats_pilot INT NULL,
   created_at DATETIME NOT NULL,
   updated_at DATETIME NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -242,6 +247,8 @@ CREATE TABLE IF NOT EXISTS rides (
   fare_per_seat INT NULL,
   seats_total INT NOT NULL,
   seats_left INT NOT NULL,
+  seat_prices VARCHAR(500) NULL,
+  ride_km INT NULL,
   note VARCHAR(255) NOT NULL DEFAULT '',
   status VARCHAR(12) NOT NULL DEFAULT 'pending',
   admin_note VARCHAR(255) NOT NULL DEFAULT '',

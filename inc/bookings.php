@@ -2,8 +2,8 @@
 /* Booking rules: pricing, coupons, status changes, cancellation, notifications. */
 
 /** Shown to customers wherever a pickup time is mentioned. */
-const TIME_NOTE = 'Pickup time is approximate and may vary by about ±1 hour; your Pilot will call you before pickup.';
-const TIME_NOTE_TA = 'பிக்அப் நேரம் சுமார் ±1 மணி நேரம் மாறலாம். வருவதற்கு முன் பைலட் உங்களுக்கு போன் பண்ணுவார்.';
+const TIME_NOTE = 'This is a share taxi: pickup and drop times may vary from the plan (mostly EARLIER), so please be ready early. The Pilot calls before pickup and waits at most 10 minutes at the pickup point.';
+const TIME_NOTE_TA = 'இது ஷேர் டாக்ஸி: பிக்அப், டிராப் நேரம் மாறலாம் (பெரும்பாலும் முன்னதாக), அதனால் சீக்கிரமே தயாராக இருங்கள். பைலட் வருவதற்கு முன் போன் பண்ணுவார்; பிக்அப் இடத்தில் அதிகபட்சம் 10 நிமிடம் மட்டுமே காத்திருப்பார்.';
 const RULES_EN = 'Rules: no alcohol, drugs or fighting in the car — the Pilot can stop the trip and ask such passengers to get down, with no refund.';
 const RULES_TA = 'விதி: காரில் மது, போதைப் பொருள், சண்டை கூடாது — அப்படி இருந்தால் பைலட் பயணத்தை நிறுத்தி இறக்கி விடலாம், பணம் திரும்ப கிடையாது.';
 
@@ -131,7 +131,8 @@ function route_price(?array $r, string $type, string $veh = 'sedan', bool $ret =
         if ($regular <= 0) return null;
         $pay = end9(promo_on() && $r['pilot_fare'] !== null ? min((int) $r['pilot_fare'], $regular) : $regular);
     }
-    $list = strike_price($regular);
+    // Launch offer on: the regular price is shown crossed out. Offer off: only the full price, no breakdown.
+    $list = promo_on() ? strike_price($regular) : $pay;
     return ['list' => $list, 'pay' => $pay, 'saving' => max(0, $list - $pay)];
 }
 const VEHICLES = ['sedan' => 'Sedan (4 seats)', 'suv' => 'SUV (6–7 seats)'];
@@ -256,14 +257,6 @@ function load_standard_fares(): array {
     return [$added, $updated];
 }
 
-/** Customer price = Pilot fare + commission %, rounded up to the next ₹10. */
-function price_with_commission(int $pilotFare, float $pct): int {
-    return (int) (ceil(round($pilotFare * (1 + $pct / 100), 2) / 10) * 10);
-}
-/** Default customer price for a Pilot's own price: promotion → Pilot price (ending in 9), otherwise + commission %. */
-function customer_price_for(int $pilotFare, ?float $pct = null): int {
-    return promo_on() ? end9($pilotFare) : end9(price_with_commission($pilotFare, $pct ?? (float) cfg('default_commission', 10)));
-}
 /** Pilot's share for a route and trip type (full cab = per-seat × seats per cab). */
 function route_pilot_fare(?array $r, string $type): ?int {
     if (!$r || $r['pilot_fare'] === null || $type === 'full') return null;   // full cab: set the Pilot fare when confirming
@@ -271,14 +264,16 @@ function route_pilot_fare(?array $r, string $type): ?int {
 }
 /** UniGo's profit on a booking: what the customer pays minus what the Pilot gets. */
 function booking_profit(array $b): ?int {
-    if ($b['total_amount'] === null || $b['pilot_fare'] === null) return null;
-    return (int) $b['total_amount'] - (int) $b['pilot_fare'] * units($b);
+    if ($b['total_amount'] === null || ($b['pilot_fare'] === null && $b['seats_pilot'] === null)) return null;
+    return (int) $b['total_amount'] - pilot_total($b);
 }
 function units(array $b): int { return $b['trip_type'] === 'full' ? 1 : max(1, (int) $b['seats']); }
 function unit_label(array $b): string { return $b['trip_type'] === 'full' ? 'for the cab' : 'per seat'; }
 
 function subtotal(array $b): ?int {
     if ($b['fare_per_seat'] === null || $b['fare_per_seat'] === '') return null;
+    // Seats picked on a seat map can have different prices: use their exact sum.
+    if (($b['seats_fare'] ?? null) !== null && $b['seats_fare'] !== '') return (int) $b['seats_fare'] + (int) $b['extra_per_seat'] * units($b);
     return ((int) $b['fare_per_seat'] + (int) $b['extra_per_seat']) * units($b);
 }
 
@@ -393,7 +388,8 @@ function can_cancel(array $b): bool {
     return !in_array($b['status'], ['completed', 'cancelled'], true);
 }
 function can_edit_seats(array $b): bool {
-    return in_array($b['status'], ['requested', 'confirmed'], true) && $b['trip_type'] !== 'full';
+    // Seats picked on a seat map are changed by booking again, not here.
+    return in_array($b['status'], ['requested', 'confirmed'], true) && $b['trip_type'] !== 'full' && empty($b['seat_codes']);
 }
 
 function booking_cancel(array $b, string $by, string $reason, ?int $overridePct = null): array {
@@ -424,7 +420,8 @@ function flight_line(array $b): string {
     $what = $b['airport_dir'] === 'pickup' ? 'arrives' : 'departs';
     return 'Flight' . ($b['flight_no'] ? ' ' . $b['flight_no'] : '') . ' ' . $what . ' ' . date('d M', strtotime($b['flight_date'])) . ' ' . date('g:i A', strtotime($b['flight_time']));
 }
-function booking_rows(array $b, ?array $c = null, ?array $p = null): array {
+/** $forCustomer: rows for the passenger's own email (Pilot number hidden unless Admin allows it). */
+function booking_rows(array $b, ?array $c = null, ?array $p = null, bool $forCustomer = false): array {
     $c ??= row('SELECT * FROM customers WHERE id = ?', [$b['customer_id']]);
     if (!$p && $b['pilot_id']) $p = row('SELECT * FROM pilots WHERE id = ?', [$b['pilot_id']]);
     $r = [
@@ -448,7 +445,7 @@ function booking_rows(array $b, ?array $c = null, ?array $p = null): array {
         . ((int) ($b['adv_discount'] ?? 0) ? ' — advance offer −' . money($b['adv_discount']) : '');
     if ($b['notes']) $r['Customer note'] = $b['notes'];
     $r['Customer'] = $c['name'] . ' — ' . show_phone($c['phone']) . ($c['email'] ? ' — ' . $c['email'] : '');
-    if ($p) $r['Pilot'] = implode(' — ', array_filter([$p['name'], show_phone($p['phone']), trim($p['vehicle_type'] . ' ' . $p['vehicle_model'] . ' ' . $p['vehicle_no'])]));
+    if ($p) $r['Pilot'] = implode(' — ', array_filter([$p['name'], $forCustomer ? pilot_contact_en($p) : show_phone($p['phone']), trim($p['vehicle_type'] . ' ' . $p['vehicle_model'] . ' ' . $p['vehicle_no'])]));
     return $r;
 }
 function owner_email(array $b, string $subject, string $intro): void {
@@ -509,9 +506,9 @@ function notify_matched(array $b): void {
     if (is_cash($b)) { owner_email($b, 'Pilot matched — cash trip', 'The booking has been matched with a Pilot. The customer pays cash to the Pilot.'); return; }
     $amt = $b['total_amount'] !== null ? money($b['total_amount']) : '';
     notify_customer($b, bi(
-        "Your Pilot for {$b['ref']}: {$p['name']}, " . show_phone($p['phone']) . ", {$p['vehicle_type']} {$p['vehicle_no']}. "
+        "Your Pilot for {$b['ref']}: {$p['name']}, " . pilot_contact_en($p) . ", {$p['vehicle_type']} {$p['vehicle_no']}. "
             . ($amt ? "Please pay $amt online to confirm your trip:" : 'We will send your fare soon. Your booking:'),
-        "{$b['ref']}-க்கு உங்கள் பைலட்: {$p['name']}, " . show_phone($p['phone']) . ", {$p['vehicle_type']} {$p['vehicle_no']}. "
+        "{$b['ref']}-க்கு உங்கள் பைலட்: {$p['name']}, " . pilot_contact_ta($p) . ", {$p['vehicle_type']} {$p['vehicle_no']}. "
             . ($amt ? "பயணத்தை உறுதி செய்ய $amt ஆன்லைனில் கட்டுங்கள்:" : 'கட்டணத்தை சீக்கிரம் அனுப்புவோம். உங்கள் புக்கிங்:')
     ) . "\n" . booking_link($b), $amt ? 'Pilot assigned — please pay / பைலட் ரெடி — பணம் கட்டுங்கள்' : 'Pilot assigned / பைலட் ரெடி');
     owner_email($b, 'Pilot matched — waiting for payment', 'The booking has been matched with a Pilot. Customer and Pilot details are below.');
@@ -533,15 +530,15 @@ function notify_paid(array $b): void {
     [$payEn, $payTa] = pay_line($b);
     $cash = is_cash($b);
     $text = bi(
-        ($cash ? '' : 'Payment received. ') . "Your UniGo trip {$b['ref']} is CONFIRMED: " . trip_line($b) . ". Pilot {$p['name']} (" . show_phone($p['phone']) . ") will pick you up. $payEn " . TIME_NOTE . ' ' . RULES_EN,
-        ($cash ? '' : 'பணம் கிடைத்தது. ') . "உங்கள் UniGo பயணம் {$b['ref']} உறுதி: " . trip_line($b) . ". பைலட் {$p['name']} (" . show_phone($p['phone']) . ") உங்களை அழைத்துச் செல்வார். $payTa " . TIME_NOTE_TA . ' ' . RULES_TA
+        ($cash ? '' : 'Payment received. ') . "Your UniGo trip {$b['ref']} is CONFIRMED: " . trip_line($b) . ". Pilot {$p['name']} (" . pilot_contact_en($p) . ") will pick you up. $payEn " . TIME_NOTE . ' ' . RULES_EN,
+        ($cash ? '' : 'பணம் கிடைத்தது. ') . "உங்கள் UniGo பயணம் {$b['ref']} உறுதி: " . trip_line($b) . ". பைலட் {$p['name']} (" . pilot_contact_ta($p) . ") உங்களை அழைத்துச் செல்வார். $payTa " . TIME_NOTE_TA . ' ' . RULES_TA
     ) . "\nE-ticket / இ-டிக்கெட்: " . ticket_link($b) . "\nLive tracking (share with family) / நேரலை டிராக்கிங்: " . track_link($b);
     notify_whatsapp((int) $b['id'], $c['phone'], 'customer', $text, $b['ref']);
     if ($c['email']) {
         $rules = '<ol style="margin:6px 0 0 18px;padding:0">' . implode('', array_map(fn($r) => '<li>' . e($r) . '</li>', PASSENGER_RULES)) . '</ol>';
         notify_email((int) $b['id'], $c['email'], 'customer', "UniGo: Trip confirmed / பயணம் உறுதி — e-ticket ({$b['ref']})", email_layout('Trip confirmed — your e-ticket / பயணம் உறுதி',
             '<p>' . nl2br(e(bi("Hi {$c['name']}, your trip is confirmed. $payEn Your e-ticket (PDF) is attached.",
-                "வணக்கம் {$c['name']}, உங்கள் பயணம் உறுதி. $payTa உங்கள் இ-டிக்கெட் (PDF) இணைக்கப்பட்டுள்ளது."))) . '</p>' . email_table(booking_rows($b))
+                "வணக்கம் {$c['name']}, உங்கள் பயணம் உறுதி. $payTa உங்கள் இ-டிக்கெட் (PDF) இணைக்கப்பட்டுள்ளது."))) . '</p>' . email_table(booking_rows($b, $c, $p, true))
             . '<div style="background:#FFF7E6;border:1px solid #D4A23A;border-radius:10px;padding:12px;margin-top:14px"><b>Passenger rules / பயணி விதிகள்</b>' . $rules
             . '<p style="margin:8px 0 0">' . e(RULES_TA) . '</p></div>'
             . '<p style="margin-top:14px"><a href="' . e(track_link($b)) . '">🚖 Live tracking / டிராக்கிங்</a> · <a href="' . e(booking_link($b)) . '">View booking / புக்கிங்</a> · <a href="' . e(ticket_link($b)) . '">Download e-ticket / டிக்கெட்</a></p>'),
@@ -709,7 +706,7 @@ function package_by_name(string $name): ?array {
 function package_price(?array $p): ?array {
     if (!$p || $p['price'] === null || $p['price'] === '') return null;
     $pay = end9((int) $p['price']);
-    $list = strike_price((int) $p['price']);
+    $list = promo_on() ? strike_price((int) $p['price']) : $pay;
     return ['pay' => $pay, 'list' => $list, 'saving' => max(0, $list - $pay)];
 }
 
@@ -744,7 +741,7 @@ function pilot_rating(int $pilotId): ?float {
 /* ---------------- Pilot rides (trips offered by Pilots) ---------------- */
 const RIDE_STATUSES = ['pending' => 'Waiting for approval', 'published' => 'Live on website', 'rejected' => 'Not approved', 'closed' => 'Closed'];
 
-function ride_get(int $id): ?array { return row('SELECT * FROM rides WHERE id = ?', [$id]); }
+function ride_get(int $id): ?array { return row('SELECT r.*, p.vehicle_type FROM rides r LEFT JOIN pilots p ON p.id = r.pilot_id WHERE r.id = ?', [$id]); }
 /** A ride customers can book right now. */
 function ride_bookable(int $id): ?array {
     $r = row("SELECT r.*, p.name AS pilot_name, p.vehicle_type FROM rides r JOIN pilots p ON p.id = r.pilot_id

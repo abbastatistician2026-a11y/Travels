@@ -19,11 +19,12 @@ $adv = adv_offer_text();
 
   <h3 id="t2">2. Booking &amp; confirmation</h3>
   <ol class="policy-list">
-    <li>A booking is a <b>request</b> until we confirm it. We call you, assign a Pilot and send the Pilot's name, phone number and car number by WhatsApp / SMS / email.</li>
+    <li>A booking is a <b>request</b> until we confirm it. We call you, assign a Pilot and send the Pilot's name and car number by WhatsApp / SMS / email.<?= show_pilot_phone() ? " The Pilot's phone number is shared too." : ' To reach your Pilot, call UniGo on ' . e(show_phone(support_phone())) . ' — we connect you.' ?></li>
     <li>Online-payment trips are confirmed once the payment is received. Cash trips are confirmed once a Pilot is assigned and the fare is agreed.</li>
     <li>Before booking you must confirm your email with the one-time code we email you. Your e-ticket and trip updates are sent there.</li>
     <li>Please give a correct name, mobile number and pickup point. We are not responsible for a missed trip caused by wrong details or an unreachable phone.</li>
-    <li><b>Share</b> trips carry other passengers going the same way; the route may include their pickup and drop points. <b>Full cab</b> trips are only for your group, up to the seats of the car chosen.</li>
+    <li><b>Share</b> trips carry other passengers going the same way; the route may include their pickup and drop points. <b>Full cab</b> trips are only for your group, up to the seats of the car chosen (Sedan: up to 4 passengers, SUV: up to 7).</li>
+    <li><b>Joining a Pilot's ride on the way:</b> you can book a part of a Pilot's ride (for example, a town between its start and end). The price is worked out per km in the same proportion as the full ride's price and is <b>confirmed only after the Pilot accepts it</b> (the Pilot may adjust it). If the Pilot cannot pick you up, the booking is cancelled at no charge.</li>
     <li>The e-ticket (PDF) sent on confirmation is your proof of booking. Please show it to the Pilot if asked.</li>
   </ol>
 
@@ -55,14 +56,14 @@ $adv = adv_offer_text();
     <li>If <b>UniGo or the Pilot cancels</b>, or we cannot find a Pilot, you get a <b>100% refund</b>, or we offer another car at no extra cost.</li>
     <li>If the Pilot arrives more than 60 minutes after the confirmed pickup time (outside road or weather problems), you may cancel with a full refund.</li>
     <li>Refunds go back to the same payment method in 5–7 working days. Cash trips cancelled before the trip have nothing to refund.</li>
-    <li>No-show: if you are not at the pickup point and not reachable by phone for 30 minutes after the Pilot arrives (15 minutes on share trips), the trip may be treated as a no-show.</li>
+    <li>No-show: the Pilot waits <b>at most 10 minutes</b> after reaching your pickup point. If you are not there by then, the Pilot may leave and the trip is treated as a no-show (no refund).</li>
     <li>Full details: <a href="<?= e(url('policy.php')) ?>">cancellation policy</a>.</li>
   </ol>
 
   <h3 id="t6">6. Pickup time &amp; waiting</h3>
   <ol class="policy-list">
-    <li>Pickup time is approximate and can change by about ±1 hour (route, traffic and other passengers). Your Pilot will call before pickup. Please be ready on time.</li>
-    <li>Share trips wait up to 10 minutes at each pickup point so other passengers are not delayed.</li>
+    <li><b>UniGo is a share taxi.</b> Pickup and drop times may vary from the scheduled time because of other passengers, route and traffic — <b>mostly earlier</b> than planned. Always plan early and be ready ahead of the pickup time; this helps both passengers and Pilots. Your Pilot will call before pickup.</li>
+    <li><b>The Pilot does not have to wait more than 10 minutes</b> once they reach the pickup point, so other passengers are not delayed.</li>
     <li>For airport drops, choose a pickup time that reaches the airport at least 2 hours before departure (3 hours for international). We are not responsible for a missed flight caused by a late pickup time chosen by the passenger, traffic, weather or road closures — but we will do our best to help.</li>
     <li>For airport pickups, give your flight details; the Pilot tracks the arrival time and waits at arrivals.</li>
   </ol>

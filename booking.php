@@ -121,6 +121,7 @@ page_head('Booking ' . $b['ref'], ['noindex' => true]);
     case 'requested': ?>
       <h3 data-i18n="bv.reqT">We have your booking 🎉</h3>
       <p><span data-i18n="bv.reqD">Our team will call you shortly on</span> <strong><?= e(show_phone($c['phone'])) ?></strong> <span data-i18n="bv.reqD2">to confirm the details.</span></p>
+      <?php if (($b['seg_status'] ?? '') === 'pending'): ?><p class="alert alert-info" data-i18n="bv.segWait">You are joining a Pilot's ride on the way. The Pilot will check the price for your part of the route — we tell you as soon as they accept.</p><?php endif; ?>
       <?php if ($b['fare_mode'] === 'request'): ?><p class="small" data-i18n="bv.reqPrice">You asked for a price — we are collecting the best price from our Pilots.</p><?php endif; ?>
       <?php break;
     case 'confirmed': ?>
@@ -181,7 +182,8 @@ page_head('Booking ' . $b['ref'], ['noindex' => true]);
       <?php if (!empty($p['photo'])): ?><img class="avatar avatar-img" src="<?= e(photo_url($p['photo'])) ?>" alt="Your Pilot" loading="lazy"><?php else: ?><div class="avatar">🧑‍✈️</div><?php endif; ?>
       <div><strong><?= e($p['name']) ?></strong><div class="small"><?= e($p['vehicle_type']) ?> · <?= e($p['vehicle_no']) ?></div>
         <?php $avg = val('SELECT AVG(pilot_rating) FROM feedback WHERE pilot_id = ?', [$p['id']]); if ($avg): ?><div class="small">⭐ <?= number_format((float) $avg, 1) ?></div><?php endif; ?></div>
-      <a class="btn btn-ghost btn-sm" href="tel:+<?= e($p['phone']) ?>" data-i18n="bv.call">📞 Call</a>
+      <?php if (show_pilot_phone() && $p['phone']): ?><a class="btn btn-ghost btn-sm" href="tel:+<?= e($p['phone']) ?>" data-i18n="bv.call">📞 Call</a>
+      <?php else: ?><a class="btn btn-ghost btn-sm" href="tel:+<?= e(support_phone()) ?>" title="UniGo connects you to your Pilot" data-i18n="bv.callUnigo">📞 Call UniGo</a><?php endif; ?>
     </div>
     <?php if ($carImg = $p['car_photo'] ?: setting('car_photo_' . (str_contains(strtolower($p['vehicle_type']), 'suv') ? 'suv' : 'sedan'))): ?>
       <figure class="car-photo"><img src="<?= e(photo_url($carImg)) ?>" alt="Your car" loading="lazy"><figcaption><?= e(trim($p['vehicle_model'] . ' ' . $p['vehicle_color'])) ?> <strong><?= e($p['vehicle_no']) ?></strong><?= $p['car_photo'] ? '' : ' <span class="small">(sample photo)</span>' ?></figcaption></figure>
@@ -222,7 +224,7 @@ page_head('Booking ' . $b['ref'], ['noindex' => true]);
       <dt data-i18n="bv.type">Type</dt><dd data-i18n="bk.<?= e($b['trip_type']) ?>"><?= e(TRIP_TYPES[$b['trip_type']]) ?></dd>
       <dt data-i18n="bk.from">From</dt><dd><?= e($b['from_place']) ?></dd>
       <dt data-i18n="bk.to">To</dt><dd><?= e($b['to_place']) ?></dd>
-      <dt data-i18n="bv.pickup">Pickup</dt><dd><?= e(date('D, d M Y', strtotime($b['travel_date']))) ?> · ~<?= e(date('g:i A', strtotime($b['travel_time']))) ?> <span class="small" data-i18n="bv.approx">(approx. ±1 hour)</span><br><span class="small"><?= e($b['pickup_address']) ?></span></dd>
+      <dt data-i18n="bv.pickup">Pickup</dt><dd><?= e(date('D, d M Y', strtotime($b['travel_date']))) ?> · ~<?= e(date('g:i A', strtotime($b['travel_time']))) ?> <span class="small" data-i18n="bv.approx">(approx. — may be earlier)</span><br><span class="small"><?= e($b['pickup_address']) ?></span></dd>
       <?php if ($b['drop_address']): ?><dt data-i18n="bv.drop">Drop</dt><dd class="small"><?= e($b['drop_address']) ?></dd><?php endif; ?>
       <?php if ($b['trip_type'] === 'airport'): ?><dt data-i18n="bv.flight">Flight</dt><dd><?= e(flight_line($b)) ?></dd><?php endif; ?>
       <dt><?= $b['trip_type'] === 'full' ? '<span data-i18n="bf.passengers">Passengers</span>' : '<span data-i18n="bk.seats">Seats</span>' ?></dt>

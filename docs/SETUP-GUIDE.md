@@ -372,6 +372,22 @@ Customers can still book **any** place. If no route exists, they choose:
 
 ---
 
+### G6. Rides, prices & privacy switches (Admin → Site settings)
+
+These work on the website **and** in both apps at once. Defaults are in brackets.
+
+| Switch | What it does |
+|---|---|
+| **UniGo commission** (₹0) | ₹ per seat or % of the Pilot's price, added on top of Pilot rides and Pilot quotes. Passengers never see the word "commission" — only one price. |
+| **Launch offer** (on) | Waives the commission. If a commission is set, passengers see the regular price crossed out next to the offer price. Off = only the full price, no breakdown. |
+| **Auto-confirm bookings on Pilot rides** (off) | A booking on a Pilot's ride is matched to that Pilot at once, and both get each other's trip details. |
+| **Show the Pilot's mobile number** (off) | Off = passengers see "Call UniGo" everywhere (site, app, e-ticket, emails, WhatsApp). |
+| **Seat selection** (off) | Pilots can set a price per seat; passengers pick their seats. |
+
+Other ride rules: Sedan rides take up to 4 passengers, SUV up to 7. Passengers can join a Pilot's ride **on the way**
+(e.g. a town between Lalpet and Chennai Airport): the price is per km in the same proportion as the full ride,
+and the Pilot accepts or changes it (Pilot app → My rides, or you can do it on the booking page in admin).
+
 ## Part H — Go-live test
 
 Do this once with real phones before announcing UniGo. Use **two phone numbers** (one as Pilot, one as customer)

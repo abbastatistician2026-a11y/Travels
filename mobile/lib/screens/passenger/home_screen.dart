@@ -116,10 +116,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Card(
                   child: ListTile(
                     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    isThreeLine: true,
                     leading: const CircleAvatar(backgroundColor: Brand.cream, child: Text('🧑‍✈️')),
                     title: Text('${r['from']} → ${r['to']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: Text('${niceDate(r['date'])}${r['time'] != null ? ' · ${niceTime(r['time'])}' : ''} · ${r['seats_left']} ${context.tr('seats left', 'சீட் உள்ளது')}'),
-                    trailing: Text(rupees(r['fare']), style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.navy, fontSize: 16)),
+                    subtitle: Text('${niceDate(r['date'])}${r['time'] != null ? ' · ${niceTime(r['time'])}' : ''} · ${r['max_seats'] ?? r['seats_left']} ${context.tr('seats left', 'சீட் உள்ளது')}\n${context.tr('Pickup on the way possible', 'வழியிலும் ஏறலாம்')}'),
+                    trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                      if (r['list'] != null) Text(rupees(r['list']), style: const TextStyle(color: Brand.muted, decoration: TextDecoration.lineThrough, fontSize: 12)),
+                      Text(rupees(r['fare']), style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.navy, fontSize: 16)),
+                    ]),
                     onTap: () => _book(BookingStart(type: 'shared', ride: Map<String, dynamic>.from(r))),
                   ),
                 ),

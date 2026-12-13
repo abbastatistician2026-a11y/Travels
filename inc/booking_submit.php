@@ -16,10 +16,11 @@ function booking_submit(array &$v, ?array $ride, callable $emailOk, callable $re
         if ($v['type'] === 'airport') $v['dir'] = $v['share_kind'];
     }
     $type = array_key_exists($v['type'], TRIP_TYPES) ? $v['type'] : 'shared';
-    if ($ride) {   // ride details are fixed by the ride, not by the form
-        $type = 'shared'; $v['from'] = $ride['from_place']; $v['to'] = $ride['to_place']; $v['date'] = $ride['ride_date'];
+    if ($ride) {   // date & time come from the ride; From/To may be a part of the route (joining on the way)
+        $type = 'shared'; $v['date'] = $ride['ride_date'];
+        if (trim($v['from']) === '') $v['from'] = $ride['from_place'];
+        if (trim($v['to']) === '') $v['to'] = $ride['to_place'];
         if ($ride['ride_time']) $v['time'] = $ride['ride_time'];
-        if ($v['seats'] > (int) $ride['seats_left']) $errors['seats'] = 'Only ' . $ride['seats_left'] . ' seat(s) left on this ride';
     }
 
 
@@ -51,6 +52,7 @@ function booking_submit(array &$v, ?array $ride, callable $emailOk, callable $re
     if (!valid_time($v['time'])) $errors['time'] = 'Choose a pickup time';
     if (!$errors && strtotime($v['date'] . ' ' . $v['time']) < time() + 3600) $errors['time'] = 'Pickup must be at least 1 hour from now';
     if ($v['seats'] < 1 || $v['seats'] > 7) $errors['seats'] = 'Seats must be between 1 and 7';
+    elseif ($type === 'full' && $v['vehicle'] !== 'suv' && $v['seats'] > 4) $errors['seats'] = 'A sedan takes up to 4 passengers. Choose SUV for 5 to 7.';
     // Airport: pickup must be BEFORE departure (drop) or AFTER arrival (pickup).
     if ($type === 'airport' && !array_intersect_key($errors, array_flip(['time', 'date', 'flight_date', 'flight_time']))
         && valid_date($v['date']) && valid_time($v['time']) && valid_date($v['flight_date']) && valid_time($v['flight_time'])) {
@@ -88,7 +90,14 @@ function booking_submit(array &$v, ?array $ride, callable $emailOk, callable $re
     $unit = in_array($tp['mode'], ['fixed', 'estimate'], true) ? $tp['pay'] : null;
     $listFare = $tp['mode'] === 'fixed' && ($tp['saving'] ?? 0) >= 10 ? $tp['list'] : null;
     $pilotFare = route_pilot_fare($tp['route'] ?? null, $type);
-    if ($ride) { $unit = (int) $ride['fare_per_seat']; $pilotFare = (int) $ride['pilot_fare']; $listFare = null; $tp['mode'] = 'fixed'; }
+    $rq = null;
+    if ($ride) {
+        // Whole ride or a part on the way: price per km in the same proportion as the whole ride.
+        $rq = ride_quote($ride, $from, $to, $v['seats'], [$fLat, $fLng, $tLat, $tLng], (string) ($v['seat_codes'] ?? ''));
+        if (!$rq['ok']) $errors[$rq['field'] ?: 'form'] = $rq['error'];
+        else { $from = $rq['from']; $to = $rq['to']; $v['seats'] = $rq['seats']; unset($errors['seats']); }
+        $unit = (int) $rq['unit']; $pilotFare = (int) $rq['pilot']; $listFare = $rq['list'] ?? null; $tp['mode'] = 'fixed'; $tp['km'] = $rq['km'];
+    }
     $extra = max(0, min(5000, (int) $v['extra']));
     // Passengers may name their own price instead of an ESTIMATE (or when there is no price);
     // fixed fares (airport fixed fares, packages, Pilot rides) stay fixed.
@@ -152,10 +161,26 @@ function booking_submit(array &$v, ?array $ride, callable $emailOk, callable $re
             'coupon_code' => $coupon['code'] ?? null, 'notes' => mb_substr($v['notes'], 0, 500), 'pay_choice' => $payChoice,
             'status' => 'requested', 'created_at' => now(), 'updated_at' => now(),
         ]);
+        if ($rq) update('bookings', $id, ['seg_status' => $rq['part'] ? 'pending' : null, 'seg_km' => $rq['part'] ? $rq['km'] : null,
+            'seat_codes' => $rq['seat_codes'], 'seats_fare' => $rq['seats_fare'], 'seats_pilot' => $rq['seats_pilot']]);
+        // Two passengers picked the same seat at the same moment: the later booking gives way.
+        $clash = false;
+        if ($rq && $rq['seat_codes']) foreach (rows("SELECT seat_codes FROM bookings WHERE ride_id = ? AND id < ? AND status <> 'cancelled' AND seat_codes IS NOT NULL", [$ride['id'], $id]) as $o) {
+            if (array_intersect(explode(',', (string) $o['seat_codes']), explode(',', $rq['seat_codes']))) $clash = true;
+        }
+        if ($clash) {
+            q('DELETE FROM bookings WHERE id = ?', [$id]);
+            q('UPDATE rides SET seats_left = seats_left + ? WHERE id = ?', [$v['seats'], $ride['id']]);
+            return [['seats' => 'Sorry, that seat was just taken. Please choose another.'], null];
+        }
         if ($coupon) coupon_use($coupon['code'], -1);
         $b = booking_recalc($id);
-        booking_log($id, 'requested', 'Booking placed (' . $mode . ')' . ($ride ? " on Pilot {$ride['pilot_name']}'s ride #{$ride['id']}" : ''), 'customer');
+        booking_log($id, 'requested', 'Booking placed (' . $mode . ')' . ($ride ? " on Pilot {$ride['pilot_name']}'s ride #{$ride['id']}" : '')
+            . ($rq && $rq['part'] ? " — joins on the way ({$rq['km']} km), waiting for the Pilot to accept the price" : '')
+            . ($rq && $rq['seat_codes'] ? " — seats {$rq['seat_codes']}" : ''), 'customer');
         notify_new_booking($b);
+        if ($rq && $rq['part']) notify_seg_request($b, $ride);
+        else $b = ride_auto_match($b);
     }
     return [[], $b];
 }

@@ -139,7 +139,8 @@ class _PilotShellState extends State<PilotShell> with WidgetsBindingObserver {
           NavigationDestination(
               icon: Badge(isLabelVisible: _list('requests').any((r) => r['my_quote'] == null), child: const Icon(Icons.campaign_outlined)),
               label: context.tr('Requests', 'கோரிக்கைகள்')),
-          NavigationDestination(icon: const Icon(Icons.alt_route), label: context.tr('My rides', 'என் ரைடுகள்')),
+          NavigationDestination(
+              icon: Badge(isLabelVisible: _list('seg_requests').isNotEmpty, child: const Icon(Icons.alt_route)), label: context.tr('My rides', 'என் ரைடுகள்')),
           NavigationDestination(icon: const Icon(Icons.currency_rupee), label: context.tr('Earnings', 'வருமானம்')),
           NavigationDestination(icon: const Icon(Icons.person_outline), selectedIcon: const Icon(Icons.person), label: context.tr('Account', 'கணக்கு')),
         ],
@@ -206,8 +207,9 @@ class _PilotShellState extends State<PilotShell> with WidgetsBindingObserver {
           if (t['flight_no'] != null && '${t['flight_no']}'.isNotEmpty) Text('✈️ ${t['flight_no']} ${t['flight_time'] ?? ''}'),
           if ('${t['notes'] ?? ''}'.isNotEmpty) Text('📝 ${t['notes']}'),
           const SizedBox(height: 6),
+          if ('${t['seat_codes'] ?? ''}'.isNotEmpty) Text('💺 ${context.tr('Seats', 'இருக்கைகள்')}: ${t['seat_codes']}'),
           if (t['pilot_fare'] != null)
-            Text('${context.tr('Your fare', 'உங்க கட்டணம்')}: ${rupees(t['pilot_fare'])} ${t['unit'] ?? ''} × ${t['units']}',
+            Text('${context.tr('You get', 'உங்களுக்கு')}: ${rupees(t['pilot_total'] ?? t['pilot_fare'])}',
                 style: const TextStyle(fontWeight: FontWeight.w700)),
           if (t['cash'] == true && (t['collect'] ?? 0) > 0)
             Text('💵 ${context.tr('Collect cash', 'பணம் வசூலிக்கவும்')}: ${rupees(t['collect'])}', style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.red)),
@@ -342,12 +344,21 @@ class _PilotShellState extends State<PilotShell> with WidgetsBindingObserver {
                 'காலி இருக்கைகளுடன் போறீங்களா? ரைடு வழங்குங்க; UniGo ஒப்புதலுக்குப் பின் பயணிகள் புக் செய்யலாம்.'),
             style: const TextStyle(color: Brand.muted)),
         const SizedBox(height: 8),
+        if (_list('seg_requests').isNotEmpty) ...[
+          SectionTitle(context.tr('Passengers joining on the way', 'வழியில் சேரும் பயணிகள்')),
+          Text(context.tr('Price worked out per km in the same proportion as your full-ride price. Accept it or change it.',
+                  'முழு பயண விலையின் அதே விகிதத்தில் கி.மீ கணக்கில் விலை. ஏற்கவும் அல்லது மாற்றவும்.'),
+              style: const TextStyle(color: Brand.muted)),
+          for (final b in _list('seg_requests')) _segCard(b),
+          SectionTitle(context.tr('Your rides', 'உங்க ரைடுகள்')),
+        ],
         if (rides.isEmpty) _empty('No rides offered yet.', 'இன்னும் ரைடு இல்லை.'),
         for (final r in rides)
           Card(
             child: ListTile(
               title: Text('${r['from']} → ${r['to']}', style: const TextStyle(fontWeight: FontWeight.w800)),
-              subtitle: Text('${_when(r)}\n${rupees(r['fare'])}/${context.tr('person', 'நபர்')} · ${r['seats_left']}/${r['seats_total']} ${context.tr('seats left', 'இருக்கை மீதம்')}'),
+              subtitle: Text('${_when(r)}\n${rupees(r['fare'])}/${context.tr('person', 'நபர்')} · ${r['seats_left']}/${r['seats_total']} ${context.tr('seats left', 'இருக்கை மீதம்')}'
+                  '${r['seat_prices'] is Map ? '\n💺 ${(r['seat_prices'] as Map).entries.map((e) => '${e.key} ${rupees(e.value)}').join(' · ')}' : ''}'),
               isThreeLine: true,
               trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
                 StatusChip('${r['status']}', const {'pending': 'Waiting approval', 'published': 'Live', 'closed': 'Closed'}['${r['status']}'] ?? '${r['status']}'),
@@ -361,6 +372,56 @@ class _PilotShellState extends State<PilotShell> with WidgetsBindingObserver {
     );
   }
 
+  Widget _segCard(Map<String, dynamic> b) => Card(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${b['from']} → ${b['to']}  (~${b['seg_km']} km)', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            Text('${context.tr('On your ride', 'உங்க ரைடு')} ${b['ride_from']} → ${b['ride_to']} · ${_when(b)} · ${b['seats']} ${context.tr('seat(s)', 'இருக்கை')}',
+                style: const TextStyle(color: Brand.muted)),
+            const SizedBox(height: 6),
+            Text('${context.tr('Suggested for you', 'உங்களுக்கான பரிந்துரை')}: ${rupees(b['suggested'])}/${context.tr('seat', 'இருக்கை')} '
+                '(${context.tr('full ride', 'முழு ரைடு')} ${rupees(b['ride_fare'])}) · ${context.tr('Total', 'மொத்தம்')} ${rupees(b['suggested_total'])}',
+                style: const TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              FilledButton(onPressed: () => _seg(b, 'accept'), child: Text(context.tr('Accept', 'ஏற்கிறேன்'))),
+              OutlinedButton(onPressed: () => _segEdit(b), child: Text(context.tr('Change price', 'விலை மாற்று'))),
+              TextButton(style: TextButton.styleFrom(foregroundColor: Brand.red), onPressed: () => _seg(b, 'decline'), child: Text(context.tr("Can't pick up", 'ஏற்ற முடியாது'))),
+            ]),
+          ]),
+        ),
+      );
+
+  Future<void> _seg(Map b, String what, [int? fare]) async {
+    if (what == 'decline' && (!await _confirm(context.tr("Can't pick up this passenger?", 'இந்த பயணியை ஏற்ற முடியாதா?'), '${b['from']} → ${b['to']}') || !mounted)) return;
+    final r = await guard(context, () => Api.instance.post('pilot.seg_price', {'id': b['id'], 'do': what, 'fare': ?fare}));
+    if (r != null && mounted) {
+      toast(context, '${r['message']}');
+      _load();
+    }
+  }
+
+  Future<void> _segEdit(Map b) async {
+    final fare = TextEditingController(text: '${b['suggested'] ?? ''}');
+    final ok = await showDialog<bool>(
+        context: context,
+        builder: (_) => AlertDialog(
+              title: Text('${b['from']} → ${b['to']}'),
+              content: TextField(
+                  controller: fare,
+                  autofocus: true,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(labelText: context.tr('Your price per seat', 'ஒரு இருக்கைக்கு உங்க விலை'), prefixText: '₹ ')),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(context, false), child: Text(context.tr('Cancel', 'வேண்டாம்'))),
+                FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(context.tr('Confirm', 'உறுதி'))),
+              ],
+            ));
+    if (ok != true || !mounted) return;
+    await _seg(b, 'accept', int.tryParse(fare.text.trim()) ?? 0);
+  }
+
   Future<void> _closeRide(Map r) async {
     if (!await _confirm(context.tr('Close this ride?', 'இந்த ரைடை மூடவா?'), '${r['from']} → ${r['to']}') || !mounted) return;
     final x = await guard(context, () => Api.instance.post('pilot.ride_close', {'id': r['id']}));
@@ -368,7 +429,10 @@ class _PilotShellState extends State<PilotShell> with WidgetsBindingObserver {
   }
 
   Future<void> _offerRide() async {
-    final sent = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const _OfferRideScreen()));
+    final layout = _data?['seat_layout'] is Map ? Map<String, dynamic>.from(_data!['seat_layout'] as Map) : <String, dynamic>{};
+    final sent = await Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (_) => _OfferRideScreen(
+            maxSeats: (_data?['max_seats'] as num?)?.toInt() ?? 7, seatSelect: _data?['seat_select'] == true, layout: layout.map((k, v) => MapEntry(k, '$v')))));
     if (sent == true) _load();
   }
 
@@ -402,7 +466,10 @@ class _PilotShellState extends State<PilotShell> with WidgetsBindingObserver {
 }
 
 class _OfferRideScreen extends StatefulWidget {
-  const _OfferRideScreen();
+  const _OfferRideScreen({this.maxSeats = 7, this.seatSelect = false, this.layout = const {}});
+  final int maxSeats;
+  final bool seatSelect;
+  final Map<String, String> layout;
   @override
   State<_OfferRideScreen> createState() => _OfferRideScreenState();
 }
@@ -411,7 +478,8 @@ class _OfferRideScreenState extends State<_OfferRideScreen> {
   final _from = TextEditingController(), _to = TextEditingController(), _fare = TextEditingController(), _note = TextEditingController();
   DateTime _date = DateTime.now();
   TimeOfDay? _time;
-  int _seats = 3;
+  late int _seats = widget.maxSeats < 3 ? widget.maxSeats : 3;
+  late final Map<String, TextEditingController> _seatPrice = {for (final k in widget.layout.keys) k: TextEditingController()};
   Map<String, String> _err = {};
 
   Future<void> _submit() async {
@@ -425,6 +493,8 @@ class _OfferRideScreenState extends State<_OfferRideScreen> {
         'fare': int.tryParse(_fare.text.trim()) ?? 0,
         'seats': _seats,
         'note': _note.text.trim(),
+        if (widget.seatSelect)
+          'seat_prices': {for (final e in _seatPrice.entries) if ((int.tryParse(e.value.text.trim()) ?? 0) > 0) e.key: int.parse(e.value.text.trim())},
       });
       if (!mounted) return;
       toast(context, '${r['message']}');
@@ -470,11 +540,35 @@ class _OfferRideScreenState extends State<_OfferRideScreen> {
               decoration: InputDecoration(labelText: context.tr('Your minimum fare per person', 'ஒரு நபருக்கு குறைந்தபட்ச கட்டணம்'), prefixText: '₹ ', errorText: _err['fare'])),
           const SizedBox(height: 12),
           Row(children: [
-            Expanded(child: Text(context.tr('Seats available', 'காலி இருக்கைகள்'), style: const TextStyle(fontWeight: FontWeight.w700))),
+            Expanded(
+                child: Text('${context.tr('Seats available', 'காலி இருக்கைகள்')} (max ${widget.maxSeats})', style: const TextStyle(fontWeight: FontWeight.w700))),
             IconButton(onPressed: _seats > 1 ? () => setState(() => _seats--) : null, icon: const Icon(Icons.remove_circle_outline)),
             Text('$_seats', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-            IconButton(onPressed: _seats < 12 ? () => setState(() => _seats++) : null, icon: const Icon(Icons.add_circle_outline)),
+            IconButton(onPressed: _seats < widget.maxSeats ? () => setState(() => _seats++) : null, icon: const Icon(Icons.add_circle_outline)),
           ]),
+          if (_err['seats'] != null) Text(_err['seats']!, style: const TextStyle(color: Brand.red)),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+                context.tr('Passengers can also join on the way (a town between From and To). You confirm their price first.',
+                    'From, To இடையே உள்ள ஊரில் பயணிகள் வழியில் சேரலாம். அவர்கள் விலையை நீங்கள் முதலில் உறுதி செய்வீர்கள்.'),
+                style: const TextStyle(color: Brand.muted)),
+          ),
+          if (widget.seatSelect && widget.layout.isNotEmpty)
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              title: Text(context.tr('Different price for each seat? (optional)', 'ஒவ்வொரு இருக்கைக்கும் வேறு விலை? (விருப்பம்)')),
+              children: [
+                for (final e in widget.layout.entries)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: TextField(
+                        controller: _seatPrice[e.key],
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(labelText: e.value, prefixText: '₹ ')),
+                  ),
+              ],
+            ),
           TextField(controller: _note, decoration: InputDecoration(labelText: context.tr('Note (optional)', 'குறிப்பு'))),
           const SizedBox(height: 20),
           BigButton(context.tr('Send to UniGo', 'UniGo-க்கு அனுப்பு'), onPressed: _submit),

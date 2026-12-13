@@ -11,7 +11,7 @@ $v = [
     'vehicle' => get('vehicle') === 'suv' ? 'suv' : 'sedan', 'ret' => get('ret') === '1' ? '1' : '',
     'from_lat' => get('flat'), 'from_lng' => get('flng'), 'to_lat' => get('tlat'), 'to_lng' => get('tlng'),
     'price_choice' => 'request', 'pay_choice' => pay_mode() === 'both' ? 'advance' : 'online', 'offer' => '', 'extra' => '', 'coupon' => get('coupon'), 'utt_ref' => mb_substr(get('utt_ref'), 0, 30),
-    'name' => $me['name'] ?? '', 'phone' => $me ? substr($me['phone'], 2) : '', 'email' => $me['email'] ?? '', 'notes' => '',
+    'name' => $me['name'] ?? '', 'phone' => $me ? substr($me['phone'], 2) : '', 'email' => $me['email'] ?? '', 'notes' => '', 'seat_codes' => '',
 ];
 if (!array_key_exists($v['type'], TRIP_TYPES)) $v['type'] = 'shared';
 // Airport drop / pickup are SHARED-seat trips: they live under the "Share" tab.
@@ -26,7 +26,11 @@ if (($rideId = (int) (post('ride') ?: get('ride'))) > 0) {
     if (!$ride) { flash('Sorry, that ride is full or no longer available.', 'err'); redirect(url('#rides')); }
     $v['type'] = 'shared'; $v['from'] = $ride['from_place']; $v['to'] = $ride['to_place']; $v['date'] = $ride['ride_date'];
     if ($ride['ride_time']) $v['time'] = $ride['ride_time'];
-    $v['seats'] = min(max(1, $v['seats']), (int) $ride['seats_left']);
+    $rideMax = min((int) $ride['seats_left'], vehicle_max_seats((string) $ride['vehicle_type']));
+    $v['seats'] = min(max(1, $v['seats']), $rideMax);
+    $seatPrices = ride_seat_prices($ride);
+    $seatLayout = $seatPrices ? seat_layout((string) $ride['vehicle_type']) : null;
+    $seatTaken = $seatPrices ? ride_taken_seats((int) $ride['id']) : [];
 }
 
 if (is_post()) {
@@ -60,7 +64,7 @@ page_head('Book a ride', ['body' => 'page-book']);
 
 <div class="container book-layout">
   <?php $ao = adv_offer(); ?>
-  <form method="post" id="bookForm" class="book-main" novalidate<?= $ride ? ' data-ride-fare="' . (int) $ride['fare_per_seat'] . '"' : '' ?><?= $ao ? ' data-adv-type="' . e($ao['type']) . '" data-adv-val="' . (int) $ao['value'] . '" data-adv-max="' . (int) $ao['max'] . '"' : '' ?>>
+  <form method="post" id="bookForm" class="book-main" novalidate<?= $ride ? ' data-ride-fare="' . (int) $ride['fare_per_seat'] . '" data-ride-id="' . (int) $ride['id'] . '"' : '' ?><?= $ao ? ' data-adv-type="' . e($ao['type']) . '" data-adv-val="' . (int) $ao['value'] . '" data-adv-max="' . (int) $ao['max'] . '"' : '' ?>>
     <?= csrf_field() ?>
     <?php if ($ride): ?><input type="hidden" name="ride" value="<?= (int) $ride['id'] ?>"><?php endif; ?>
     <input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
@@ -80,7 +84,25 @@ page_head('Book a ride', ['body' => 'page-book']);
             <p class="small"><?= e(date('D, d M Y', strtotime($ride['ride_date']))) ?><?= $ride['ride_time'] ? ' · ' . e(date('g:i A', strtotime($ride['ride_time']))) : '' ?> · 🧑‍✈️ <?= e($ride['pilot_name']) ?> · <?= e($ride['vehicle_type']) ?></p></div>
           <div class="price"><strong><?= money($ride['fare_per_seat']) ?></strong><span data-i18n="rt.perseat">per seat</span><span class="seats"><?= (int) $ride['seats_left'] ?> <span data-i18n="rd.left">seats left</span></span></div>
         </div>
-        <input type="hidden" name="from" value="<?= e($ride['from_place']) ?>"><input type="hidden" name="to" value="<?= e($ride['to_place']) ?>">
+        <div class="row">
+          <div class="field"><label for="rideFrom" data-i18n="rd.pickTown">Pickup town</label>
+            <input id="rideFrom" name="from" list="places" value="<?= e($v['from']) ?>" autocomplete="off"><?= err($errors, 'from') ?></div>
+          <div class="field"><label for="rideTo" data-i18n="rd.dropTown">Drop town</label>
+            <input id="rideTo" name="to" list="places" value="<?= e($v['to']) ?>" autocomplete="off"><?= err($errors, 'to') ?></div>
+        </div>
+        <p class="small" data-i18n="rd.onway">Going only part of the way? Change the pickup / drop to a town on this route. The price is worked out per km and the Pilot confirms it.</p>
+        <p class="field-msg hidden" id="rideMsg"></p>
+        <?php if ($seatLayout): ?>
+          <div class="field" id="seatMap"><label data-i18n="rd.pickSeats">Choose your seat(s)</label>
+            <div class="seat-map seat-map-<?= e(vehicle_class((string) $ride['vehicle_type'])) ?>">
+              <span class="seat driver" aria-hidden="true">🛞</span>
+              <?php $picked = explode(',', strtoupper((string) $v['seat_codes'])); foreach ($seatLayout as $code => $lbl): if (!isset($seatPrices[$code])) continue; $tk = in_array($code, $seatTaken, true); ?>
+                <label class="seat seat-<?= e($code) ?><?= $tk ? ' taken' : '' ?>"><input type="checkbox" value="<?= e($code) ?>"<?= $tk ? ' disabled' : (in_array($code, $picked, true) ? ' checked' : '') ?>>
+                  <span><?= e($lbl) ?><b><?= $tk ? '—' : money(ride_customer_price($ride, $seatPrices[$code])) ?></b></span></label>
+              <?php endforeach; ?>
+            </div>
+            <input type="hidden" name="seat_codes" id="seat_codes" value="<?= e($v['seat_codes']) ?>"><?= err($errors, 'seats') ?></div>
+        <?php endif; ?>
       <?php else: ?>
       <div class="type-pick">
         <?php $curTab = in_array($v['type'], ['shared', 'airport'], true) ? 'share' : $v['type'];
@@ -160,7 +182,7 @@ page_head('Book a ride', ['body' => 'page-book']);
       </div>
       <div class="row">
         <div class="field"><label for="seats"><span data-hide="full" data-i18n="bk.seats">Seats</span><span data-show="full" data-i18n="bf.passengers">Passengers</span></label>
-          <div class="stepper"><button type="button" data-step="-1" aria-label="Less">−</button><input id="seats" name="seats" type="number" min="1" max="<?= $ride ? (int) $ride['seats_left'] : 7 ?>" value="<?= (int) $v['seats'] ?>" inputmode="numeric"><button type="button" data-step="1" aria-label="More">+</button></div>
+          <div class="stepper"><button type="button" data-step="-1" aria-label="Less">−</button><input id="seats" name="seats" type="number" min="1" max="<?= $ride ? $rideMax : 7 ?>" value="<?= (int) $v['seats'] ?>" inputmode="numeric"<?= !empty($seatLayout) ? ' readonly' : '' ?>><button type="button" data-step="1" aria-label="More">+</button></div>
           <?= err($errors, 'seats') ?></div>
         <div class="field"><label for="address"><span data-addr="pickup" data-i18n="bf.address2">Pickup point (street / landmark)</span><span data-addr="drop" class="hidden" data-i18n="bf.dropAddrHome">Drop address / landmark (where we take you)</span></label>
           <div class="inline-btn"><input id="address" name="address" data-ac="1" value="<?= e($v['address']) ?>" placeholder="Street, landmark" data-i18n-ph="bf.addrPh"><button type="button" class="btn btn-ghost btn-sm map-btn" data-map="address" data-i18n="bf.onMap">📍 Map</button></div>
@@ -174,7 +196,7 @@ page_head('Book a ride', ['body' => 'page-book']);
           <input type="hidden" name="drop_lat" id="drop_address_lat" value="<?= e($v['drop_lat']) ?>"><input type="hidden" name="drop_lng" id="drop_address_lng" value="<?= e($v['drop_lng']) ?>">
           <span class="field-msg ok map-set<?= $v['drop_lat'] !== '' ? '' : ' hidden' ?>" id="drop_address_pin" data-i18n="bf.pinSet">✓ Location pinned on map</span></div>
       </details>
-      <p class="small time-note" data-i18n="bf.timeVary">⏱ Pickup time is approximate and may vary by about ±1 hour (route, traffic and other passengers). Your Pilot will call you before pickup.</p>
+      <p class="small time-note" data-i18n="bf.timeVary">⏱ This is a share taxi: pickup and drop times may vary — mostly <b>earlier</b> than planned. Plan early and be ready ahead of time. The Pilot waits at most 10 minutes after reaching the pickup point.</p>
     </div>
 
     <!-- 2. Price -->

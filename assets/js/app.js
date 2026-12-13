@@ -227,7 +227,7 @@ function initBook() {
     w.textContent = msg; w.classList.toggle('hidden', !msg);
   }
   function places() {
-    if (isRide) return [$('input[name=from]', f).value, $('input[name=to]', f).value];
+    if (isRide) return [$('#rideFrom').value.trim(), $('#rideTo').value.trim()];
     if (mode === 'airport') {
       const place = $('#airport').selectedOptions[0].dataset.place, town = $('#town').value.trim();
       return dir() === 'drop' ? [town, place] : [place, town];
@@ -250,8 +250,20 @@ function initBook() {
       $$('#offerBox input').forEach(i => i.disabled = true);
       calc(); return;
     }
-    if (isRide) fare = { fixed: true, unit: +f.dataset.rideFare, duration: '' };
-    else {
+    if (isRide) {
+      // Whole ride or a part of it on the way (price per km, the Pilot confirms), and picked seats.
+      const q = await rideQuote(from, to);
+      const msg = $('#rideMsg');
+      if (q && q.ok) {
+        fare = { fixed: true, unit: q.unit, list: q.list, km: q.part ? q.km : null, duration: '', total: q.seat_codes ? q.total : null, seats: q.seats };
+        msg.textContent = q.part ? t('rd.partNote', 'You join this ride on the way (~{km} km). The Pilot confirms this price.').replace('{km}', q.km) : '';
+        msg.className = 'field-msg ok' + (q.part ? '' : ' hidden');
+      } else {
+        fare = q && q.error ? null : { fixed: true, unit: +f.dataset.rideFare, duration: '' };
+        msg.textContent = q && q.error ? q.error : ''; msg.className = 'field-msg bad' + (msg.textContent ? '' : ' hidden');
+        if (!fare) { show('#fixedBox', false); show('#needPlaces', false); calc(); return; }
+      }
+    } else {
       await locate();
       fare = await fetchFare({
         type: mode, from, to, pkg: mode === 'tour' ? $('#pkg').value : '', airport: mode === 'airport' ? $('#airport').value : '',
@@ -280,6 +292,10 @@ function initBook() {
     calc();
   });
 
+  async function rideQuote(from, to) {
+    const p = { a: 'ride.quote', ride: f.dataset.rideId, from, to, seats: $('#seats').value || 1, seat_codes: $('#seat_codes')?.value || '' };
+    try { return await (await fetch(`${BASE}api/app.php?` + new URLSearchParams(p))).json(); } catch { return null; }
+  }
   function calc() {
     const units = mode === 'full' ? 1 : Math.max(1, +$('#seats').value || 1);
     const priced = fare && (fare.fixed || (fare.estimate && !offering()));
@@ -294,7 +310,7 @@ function initBook() {
       bar.textContent = fare ? t('bk.quote', 'Price on request') : '—';
       return;
     }
-    const sub = (unit + extra) * units;
+    const sub = (fare && fare.total != null ? fare.total : unit * units) + extra * units;   // picked seats can have different prices
     let disc = 0;
     if (coupon && sub >= coupon.min) {
       disc = coupon.kind === 'percent' ? Math.floor(sub * coupon.value / 100) : coupon.value;
@@ -392,7 +408,12 @@ function initBook() {
       e.preventDefault(); w.scrollIntoView({ block: 'center' });
     }
   });
-  ['#from', '#to', '#town', '#tourFrom'].forEach(s => $(s)?.addEventListener('input', refresh));
+  ['#from', '#to', '#town', '#tourFrom', '#rideFrom', '#rideTo'].forEach(s => $(s)?.addEventListener('input', refresh));
+  $$('#seatMap input[type=checkbox]').forEach(c => c.addEventListener('change', () => {
+    const codes = $$('#seatMap input:checked').map(x => x.value);
+    $('#seat_codes').value = codes.join(','); $('#seats').value = Math.max(1, codes.length); refresh();
+  }));
+  if (isRide) document.addEventListener('stepper', refresh);
   ['#airport', '#pkg'].forEach(s => $(s)?.addEventListener('change', refresh));
   document.addEventListener('pinchange', refresh);
   $('#offerToggle')?.addEventListener('change', refresh);

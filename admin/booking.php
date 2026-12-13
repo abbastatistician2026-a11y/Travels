@@ -16,6 +16,9 @@ if (is_post()) {
         $fare = $intOrNull('fare');
         $upd = ['seats' => max(1, min(7, (int) post('seats'))), 'pilot_fare' => $intOrNull('pilot_fare')];
         if ($fare !== null) $upd['fare_per_seat'] = $fare;
+        if ($fare !== null && $fare !== (int) $b['fare_per_seat']) $upd['seats_fare'] = null;
+        if ($upd['pilot_fare'] !== (($b['pilot_fare'] ?? null) === null ? null : (int) $b['pilot_fare'])) $upd['seats_pilot'] = null;
+        if ($upd['seats'] !== (int) $b['seats']) $upd += ['seats_fare' => null, 'seats_pilot' => null];
         update('bookings', $id, $upd);
         $b = booking_recalc($id);
         // Fare is optional here: you can confirm now and set the fare later (Edit details).
@@ -24,12 +27,18 @@ if (is_post()) {
         flash('Booking confirmed. Customer notified.');
     }
 
+    if (in_array($a, ['seg_ok', 'seg_no'], true) && ($b['seg_status'] ?? '') === 'pending' && $b['ride_id']) {
+        $rp = row('SELECT p.* FROM rides r JOIN pilots p ON p.id = r.pilot_id WHERE r.id = ?', [$b['ride_id']]);
+        if ($rp && $a === 'seg_ok') { seg_price_set($b, $rp, $intOrNull('seg_pilot')); flash('On-the-way price accepted for the Pilot. Customer told.'); }
+        if ($rp && $a === 'seg_no') { seg_decline($b, $rp); flash('On-the-way booking cancelled. Customer told.'); }
+    }
+
     if ($a === 'quote_accept' && in_array($b['status'], ['requested', 'confirmed'], true)) {
         $qt = row('SELECT * FROM quotes WHERE id = ? AND booking_id = ?', [(int) post('quote_id'), $id]);
         if ($qt) {
             $upd = ['pilot_fare' => (int) $qt['fare_per_seat']];
             if ($b['fare_mode'] !== 'offer' || $b['fare_per_seat'] === null) {
-                $upd['fare_per_seat'] = customer_price_for((int) $qt['fare_per_seat'], (float) post('pct', (string) cfg('default_commission', 10)));
+                $upd['fare_per_seat'] = customer_price_for((int) $qt['fare_per_seat']);
             }
             update('bookings', $id, $upd);
             $b = booking_recalc($id);
@@ -40,11 +49,12 @@ if (is_post()) {
 
     if ($a === 'assign' && in_array($b['status'], ['requested', 'confirmed'], true)) {
         $pl = row("SELECT * FROM pilots WHERE id = ? AND status = 'approved'", [(int) post('pilot_id')]);
-        if (post('pilot_fare') !== '') update('bookings', $id, ['pilot_fare' => (int) post('pilot_fare')]);
-        if (post('fare') !== '') { update('bookings', $id, ['fare_per_seat' => (int) post('fare')]); }
+        if (post('pilot_fare') !== '' && (int) post('pilot_fare') !== (int) $b['pilot_fare']) update('bookings', $id, ['pilot_fare' => (int) post('pilot_fare'), 'seats_pilot' => null]);
+        if (post('fare') !== '' && (int) post('fare') !== (int) $b['fare_per_seat']) update('bookings', $id, ['fare_per_seat' => (int) post('fare'), 'seats_fare' => null]);
         $b = booking_recalc($id);
         if (!$pl) flash('Choose an approved Pilot.', 'err');
         else {
+            if (($b['seg_status'] ?? '') === 'pending') { update('bookings', $id, ['seg_status' => 'approved']); $b = booking_get($id); }
             $b = booking_set_status($b, 'matched', ['pilot_id' => $pl['id']], 'Matched with Pilot ' . $pl['name'], 'owner');
             notify_matched($b);
             if (is_cash($b) && $b['total_amount'] !== null) { $b = confirm_cash($b); flash('Pilot assigned. Cash trip confirmed — customer and Pilot notified.'); }
@@ -111,6 +121,10 @@ if (is_post()) {
         $upd['pilot_fare'] = $intOrNull('pilot_fare');
         $upd['extra_per_seat'] = max(0, (int) post('extra'));
         if (in_array($b['status'], ['paid', 'payment_review', 'completed'], true)) unset($upd['fare_per_seat'], $upd['extra_per_seat'], $upd['seats']);
+        // A typed fare replaces the seat-map sums (seats picked with different prices).
+        if (array_key_exists('fare_per_seat', $upd) && $upd['fare_per_seat'] !== (($b['fare_per_seat'] ?? null) === null ? null : (int) $b['fare_per_seat'])) $upd['seats_fare'] = null;
+        if ($upd['pilot_fare'] !== (($b['pilot_fare'] ?? null) === null ? null : (int) $b['pilot_fare'])) $upd['seats_pilot'] = null;
+        if (isset($upd['seats']) && $upd['seats'] !== (int) $b['seats']) $upd += ['seats_fare' => null, 'seats_pilot' => null];
         update('bookings', $id, $upd);
         $nb = booking_recalc($id);
         booking_log($id, $b['status'], 'Details edited', 'owner');
@@ -133,7 +147,6 @@ $pilots = rows("SELECT * FROM pilots WHERE status = 'approved' ORDER BY online D
 $route = route_fare($b['from_place'], $b['to_place']);
 $profit = booking_profit($b);
 $sugPilot = $b['pilot_fare'] ?? route_pilot_fare($route, $b['trip_type']);
-$defPct = (float) cfg('default_commission', 10);
 $ride = $b['ride_id'] ? ride_get((int) $b['ride_id']) : null;
 $ridePilot = $ride ? (int) $ride['pilot_id'] : 0;
 admin_head('Booking ' . $b['ref']);
@@ -160,9 +173,17 @@ admin_head('Booking ' . $b['ref']);
         <?php foreach (booking_rows($b, $c, $p) as $k => $v): if (in_array($k, ['Customer', 'Booking'], true)) continue; ?>
           <dt><?= e($k) ?></dt><dd><?= nl2br(e($v)) ?></dd>
         <?php endforeach; ?>
-        <?php if ($ride): ?><dt>Pilot ride</dt><dd>Booked on ride #<?= (int) $ride['id'] ?> (<a href="rides.php">Pilot rides</a>) — its Pilot is pre-selected below</dd><?php endif; ?>
+        <?php if ($ride): ?><dt>Pilot ride</dt><dd>Booked on ride #<?= (int) $ride['id'] ?> (<?= e($ride['from_place'] . ' → ' . $ride['to_place']) ?>, <a href="rides.php">Pilot rides</a>) — its Pilot is pre-selected below</dd><?php endif; ?>
+        <?php if (!empty($b['seat_codes'])): ?><dt>Seats picked</dt><dd><?= e(implode(', ', array_map(fn($x) => SEAT_LAYOUTS[vehicle_class((string) ($ride['vehicle_type'] ?? ''))][$x] ?? $x, explode(',', $b['seat_codes'])))) ?></dd><?php endif; ?>
+        <?php if (!empty($b['seg_status'])): ?><dt>Joins on the way</dt><dd>~<?= (int) $b['seg_km'] ?> km of the ride · <?= $b['seg_status'] === 'pending' ? '<b>waiting for the Pilot to accept the price</b>' : 'price accepted by the Pilot' ?>
+          <?php if ($b['seg_status'] === 'pending'): ?>
+          <form method="post" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><?= csrf_field() ?>
+            <input type="number" name="seg_pilot" min="0" placeholder="Pilot ₹/seat (<?= (int) $b['pilot_fare'] ?>)" style="width:170px">
+            <button class="btn btn-gold btn-sm" name="action" value="seg_ok">Accept for the Pilot</button>
+            <button class="btn btn-ghost btn-sm" name="action" value="seg_no" onclick="return confirm('Cancel this on-the-way booking?')">Pilot can't</button></form>
+          <?php endif; ?></dd><?php endif; ?>
         <dt>Fare mode</dt><dd><?= e(['fixed' => 'Fixed route / package fare', 'estimate' => 'Estimate from map distance' . ($b['est_km'] ? ' (~' . $b['est_km'] . ' km)' : '') . ' — confirm the final fare', 'request' => 'Enquire for price — call the customer', 'offer' => 'Customer offered a price'][$b['fare_mode']] ?? $b['fare_mode']) ?></dd>
-        <dt>Pilot gets</dt><dd><?= $b['pilot_fare'] !== null ? money((int) $b['pilot_fare'] * units($b)) . ' <span class="small">(' . money($b['pilot_fare']) . ' ' . e(unit_label($b)) . ')</span>' : '—' ?></dd>
+        <dt>Pilot gets</dt><dd><?= $b['pilot_fare'] !== null ? money(pilot_total($b)) . ' <span class="small">(' . money($b['pilot_fare']) . ' ' . e(unit_label($b)) . ')</span>' : '—' ?></dd>
         <dt>UniGo profit</dt><dd><strong style="color:<?= $profit !== null && $profit < 0 ? '#B91C1C' : 'var(--green)' ?>"><?= $profit === null ? '—' : money($profit) ?></strong></dd>
         <?php if ($b['payment_method']): ?><dt>Payment</dt><dd><?= e(strtoupper($b['payment_method'])) ?> · <?= e($b['payment_ref']) ?></dd><?php endif; ?>
         <?php if ($b['status'] === 'cancelled'): ?><dt>Refund</dt><dd><?= (int) $b['refund_percent'] ?>% = <?= money($b['refund_amount']) ?> · <?= e($b['refund_status'] ?? '—') ?></dd><?php endif; ?>
@@ -194,7 +215,7 @@ admin_head('Booking ' . $b['ref']);
             <td class="small"><?= e($qt['note']) ?></td>
             <td><?php if (in_array($b['status'], ['requested', 'confirmed'], true)): ?>
               <form method="post" class="inline-btn"><?= csrf_field() ?><input type="hidden" name="action" value="quote_accept"><input type="hidden" name="quote_id" value="<?= (int) $qt['id'] ?>">
-                <?php if ($b['fare_mode'] !== 'offer' || $b['fare_per_seat'] === null): ?><input name="pct" type="number" step="0.5" value="<?= e($defPct) ?>" title="Commission %" style="max-width:70px">%<?php endif; ?>
+                <?php if ($b['fare_mode'] !== 'offer' || $b['fare_per_seat'] === null): ?><small class="small">Customer pays <?= money(customer_price_for((int) $qt['fare_per_seat'])) ?></small><?php endif; ?>
                 <button class="btn btn-gold btn-sm">Accept & assign</button></form>
             <?php endif; ?></td></tr>
         <?php endforeach; ?>

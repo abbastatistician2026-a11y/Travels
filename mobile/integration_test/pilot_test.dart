@@ -21,13 +21,13 @@ void main() {
     await login(t, reviewEmail, code: reviewCode);
 
     // First login: the "Become a Pilot" form.
-    await waitFor(t, find.text('Send application'));
+    // Only name + mobile are required; the other details are optional.
+    await waitFor(t, find.text('Full name'));
     await type(t, 'Full name', 'Review Pilot');
     await type(t, 'Mobile number', '9000011122');
-    await type(t, 'Your town', 'Puducherry');
-    await type(t, 'Vehicle number (TN31AB1234)', 'TN31AB9999');
-    await type(t, 'Driving licence number', 'TN3120200001234');
-    await type(t, 'Driving experience (years)', '6');
+    await type(t, 'Your town (optional)', 'Puducherry');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await scrollTo(t, find.text('Send application'));
     await tap(t, find.text('Send application'));
     await waitFor(t, find.text('Your account is ready. Log in again with the same email.'));
     await tap(t, find.text('OK'));
