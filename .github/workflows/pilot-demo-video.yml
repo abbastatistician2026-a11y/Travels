@@ -1,0 +1,97 @@
+# Records the UniGo Pilot demo video for Google Play's "Foreground service: location" declaration
+# (Online → "UniGo Pilot is online" notification → Offline) on a real Android emulator,
+# and saves it in the repository as docs/play-store/pilot/online-demo.mp4.
+# Runs when the recording script changes, or by hand: GitHub → Actions → "Pilot demo video" → Run workflow.
+name: Pilot demo video
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'mobile/tool/record_pilot_demo.sh'
+      - 'mobile/integration_test/pilot_demo_test.dart'
+      - '.github/workflows/pilot-demo-video.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pilot-demo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            mobile/android/*.gradle*
+            mobile/android/gradle/wrapper/gradle-wrapper.properties
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite, mbstring, curl, openssl, gd
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.2
+          cache: true
+
+      - name: Enable KVM (fast emulator)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Get packages
+        working-directory: mobile
+        run: flutter pub get
+
+      - name: Record on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash mobile/tool/record_pilot_demo.sh
+
+      - name: Small previews in the log (to check the video without downloading it)
+        if: always()
+        working-directory: mobile/emu-out
+        run: |
+          for f in check-notification check-offline; do
+            [ -f $f.png ] && ffmpeg -y -loglevel error -i $f.png -vf scale=300:-2 -q:v 6 $f.jpg && echo "PREVIEW $f $(base64 -w0 $f.jpg)"
+          done
+          if [ -f pilot-online-demo.mp4 ]; then
+            for s in 3 9 16 24; do
+              ffmpeg -y -loglevel error -ss $s -i pilot-online-demo.mp4 -frames:v 1 -vf scale=240:-2 -q:v 7 v$s.jpg && echo "PREVIEW video-${s}s $(base64 -w0 v$s.jpg)"
+            done
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pilot-demo-${{ github.run_number }}
+          path: mobile/emu-out/
+          retention-days: 14
+
+      - name: Save the video in the repository
+        run: |
+          mkdir -p docs/play-store/pilot
+          cp mobile/emu-out/pilot-online-demo.mp4 docs/play-store/pilot/online-demo.mp4
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/play-store/pilot/online-demo.mp4
+          git commit -m "Pilot demo video for the Play foreground-service declaration [skip ci]" || exit 0
+          for i in 1 2 3 4; do git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && break; sleep $((i * 5)); done
