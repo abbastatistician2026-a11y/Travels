@@ -3,7 +3,7 @@ import json, subprocess, sys
 import numpy as np
 
 SR = 48000
-LEAD, GAP, TAIL = 0.35, 0.22, 1.7
+LEAD, GAP, TAIL = 0.35, 0.32, 1.7
 rng = np.random.default_rng(7)
 
 def load(path):

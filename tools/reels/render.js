@@ -19,7 +19,7 @@ tl.scenes.forEach(s => s.say = sc.lines.find(l => l.id === s.id).say);
     const N = Math.round(tl.total * 30);
     for (let i = 0; i < N; i++) {
       await p.evaluate(t => render(t), i / 30);
-      await p.screenshot({ path: `${dir}/f${String(i).padStart(5, '0')}.jpg`, type: 'jpeg', quality: 93 });
+      await p.screenshot({ path: `${dir}/f${String(i).padStart(5, '0')}.jpg`, type: 'jpeg', quality: 98 });
       if (i % 300 === 0) console.log(name, i, '/', N);
     }
   }
