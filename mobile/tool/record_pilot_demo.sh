@@ -69,7 +69,7 @@ if wait_for DEMO_START 900; then
   if wait_for DEMO_ONLINE 60; then
     s=$SECONDS
     until adb shell dumpsys notification --noredact 2>/dev/null | grep -q "UniGo Pilot is online"; do
-      [ $((SECONDS - s)) -gt 12 ] && { echo "notification not found"; ok=0; break; }
+      [ $((SECONDS - s)) -gt 12 ] && { echo "notification not found; notifications listed:"; adb shell dumpsys notification --noredact | grep -E "NotificationRecord|android.title|android.text" | head -20; ok=0; break; }
       sleep 0.5
     done
     sleep 2
