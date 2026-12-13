@@ -9,7 +9,7 @@ Replace anything in **[square brackets]**.
 
 | Field | Value |
 |---|---|
-| App name (max 30) | `UniGo – Share Taxi & Airport Cab` |
+| App name (max 30) | `UniGo – Share Taxi & Cab` |
 | Package | `com.unicorntravelandtourism.unigo` |
 | Category | Travel & Local |
 | Tags | Taxi, Carpool, Airport transfer, Travel |
@@ -17,6 +17,9 @@ Replace anything in **[square brackets]**.
 | Contact phone | [support phone] |
 | Website | https://unigo.unicorntravelandtourism.com |
 | Privacy policy | https://unigo.unicorntravelandtourism.com/privacy.php |
+| App icon | `passenger/icon-512.png` |
+| Feature graphic | `passenger/feature-graphic.png` |
+| Phone screenshots | `passenger/screenshot-1.png` … `screenshot-4.png` |
 
 **Short description (max 80):**
 ```
@@ -34,18 +37,19 @@ WHAT YOU CAN BOOK
 • Airport drop and pickup – Chennai and other airports, fixed seat fares
 • Full cab – Sedan or SUV, one way or return
 • Tour packages – temples, hill stations and more
-• Pilot rides – seats offered by Pilots already going your way
+• Pilot rides – seats offered by Pilots already going your way, even from a town on the way
 
 WHY UNIGO
 • Verified Pilots – licence and vehicle checked by our team
-• See the fare before you book – no surge pricing
-• Name your own price – Pilots reply with theirs, and you decide
+• See the normal price before you book – no surge pricing
+• Name your own price for any trip – the Pilot accepts or replies with theirs
 • Live tracking of your Pilot once your trip is confirmed
 • SOS button on every trip – call 112 or UniGo in one tap
 • Share your trip with family
+• Your phone number stays private – UniGo connects you and the Pilot
 • Pay online (UPI/cards) or cash, as offered for your trip
 • Easy cancellation with clear refund rules
-• Tamil and English
+• Tamil and English, light and dark mode
 
 HOW IT WORKS
 1. Log in with your email or Google account
@@ -57,7 +61,9 @@ All over Tamil Nadu, Puducherry and neighbouring states.
 A service of Unicorn Travel and Tourism.
 ```
 
-**Tamil (ta-IN) short description:**
+**Tamil (ta-IN). App name:** `UniGo – ஷேர் டாக்ஸி & கேப்`
+
+**Tamil short description:**
 ```
 ஷேர் டாக்ஸி சீட் அல்லது முழு கேப் – ஊருக்கு ஊர், ஏர்போர்ட் பயணம்.
 ```
@@ -66,17 +72,19 @@ A service of Unicorn Travel and Tourism.
 ```
 UniGo – நம்ம ஊரு ஷேர் டாக்ஸி.
 
-ஒரு சீட் மட்டும் புக் பண்ணி உங்க சீட்டுக்கு மட்டும் பணம் கட்டுங்க, அல்லது குடும்பத்துக்கு முழு கேப் புக் பண்ணுங்க. ஒவ்வொரு பயணமும் சரிபார்க்கப்பட்ட UniGo பைலட் ஓட்டுவார்.
+ஒரு சீட் மட்டும் புக் பண்ணி உங்க சீட்டுக்கு மட்டும் காசு கட்டுங்க, இல்லனா குடும்பத்துக்கு முழு கேப் புக் பண்ணுங்க. எல்லா பயணத்தையும் செக் பண்ண UniGo பைலட் தான் ஓட்டுவாங்க.
 
 • ஷேர் சீட் – ஊருக்கு ஊர்
-• ஏர்போர்ட் டிராப் & பிக்கப் – நிலையான கட்டணம்
+• ஏர்போர்ட் டிராப் & பிக்கப் – fixed கட்டணம்
 • முழு கேப் – செடான் அல்லது SUV
-• டூர் பேக்கேஜ்கள்
-• லைவ் டிராக்கிங், SOS பட்டன், குடும்பத்துடன் பயணத்தை பகிருங்க
+• டூர் பேக்கேஜ்
+• நார்மல் விலை முன்னாடியே தெரியும் – நீங்களே உங்க விலையும் சொல்லலாம்
+• லைவ் டிராக்கிங், SOS பட்டன், குடும்பத்துக்கு பயணத்தை ஷேர் பண்ணலாம்
+• உங்க நம்பர் பைலட்டுக்கு தெரியாது – UniGo கனெக்ட் பண்ணும்
 • ஆன்லைன் அல்லது கேஷ் பேமெண்ட்
-• தமிழ் & ஆங்கிலம்
+• தமிழ் & இங்கிலீஷ், லைட் & டார்க் மோட்
 
-தமிழ்நாடு, புதுச்சேரி மற்றும் அருகிலுள்ள மாநிலங்கள் முழுவதும்.
+தமிழ்நாடு, புதுச்சேரி, பக்கத்து மாநிலங்கள் எல்லா இடத்துலயும்.
 ```
 
 ---
@@ -88,29 +96,68 @@ UniGo – நம்ம ஊரு ஷேர் டாக்ஸி.
 | App name (max 30) | `UniGo Pilot – Drive & Earn` |
 | Package | `com.unicorntravelandtourism.unigo.pilot` |
 | Category | Travel & Local |
+| Tags | Taxi, Driver, Carpool, Travel |
+| Contact email | [support email] |
+| Contact phone | [support phone] |
+| Website | https://unigo.unicorntravelandtourism.com/pilot-register.php |
 | Privacy policy | https://unigo.unicorntravelandtourism.com/privacy.php |
+| App icon | `pilot/icon-512.png` |
+| Feature graphic | `pilot/feature-graphic.png` |
+| Phone screenshots | `pilot/screenshot-1.png` … `screenshot-4.png` |
 
 **Short description (max 80):**
 ```
-For UniGo Pilots: get trips, send your price, share live location and earn.
+For UniGo Pilots: get trips, set your price, track your earnings and profit.
 ```
 
 **Full description:**
 ```
 UniGo Pilot is the driver app for UniGo, the shared taxi and airport cab service in Tamil Nadu and Puducherry.
 
-• Register as a Pilot with your licence and vehicle details
-• See what passengers offer and reply with your own price
-• Get confirmed trips with passenger name, pickup point and phone
-• One-tap call and Google Maps navigation to the pickup
+GET TRIPS
+• Register as a Pilot – only your name and phone are needed to start; the UniGo team verifies you
+• See passenger requests with the amount you get in your hand, plus the normal price for reference
+• Accept a passenger's own price or reply with yours
+• Offer your empty seats as a ride on your route; your last prices are saved for next time
+• Accept passengers joining on the way
+
+ON THE TRIP
+• Pickup point and Google Maps navigation in one tap
 • Go Online to share your live location with your paid passengers
-• Offer your empty seats as a ride on your route
-• See your completed trips and earnings
-• Tamil and English
+• Passenger details stay private – call UniGo and we connect you
+
+YOUR MONEY
+• Rides done, passengers picked, total earned and your rating
+• Add costs like diesel, toll or service (optional) and see your profit
+• Rate your passengers after each trip
+
+Tamil and English, light and dark mode.
 
 Live location is shared only while you switch Online, and a notification is always shown while it is on. Go Offline at any time to stop.
+```
 
-New Pilots are approved by the UniGo team before they can take trips.
+**Tamil (ta-IN). App name:** `UniGo Pilot`
+
+**Tamil short description:**
+```
+UniGo பைலட்டுக்கு: டிரிப் எடுங்க, உங்க விலை சொல்லுங்க, லாபத்தை பாருங்க.
+```
+
+**Tamil full description:**
+```
+UniGo Pilot – UniGo ஷேர் டாக்ஸி டிரைவர்களுக்கான ஆப்.
+
+• பெயர், போன் நம்பர் மட்டும் போதும் – UniGo டீம் செக் பண்ணிடுவாங்க
+• பயணிகள் ரிக்வெஸ்ட் – உங்க கைக்கு எவ்ளோ வரும்னு நேரா தெரியும், நார்மல் விலையும் காட்டும்
+• பயணி சொன்ன விலைய ஏத்துக்கலாம், இல்லனா உங்க விலை சொல்லலாம்
+• காலி சீட் இருந்தா ரைட் போடுங்க – முன்னாடி போட்ட விலை சேவ் ஆகி இருக்கும்
+• ஒரே டேப்ல Google Maps வழி
+• ஆன்லைன் போட்டா உங்க லைவ் லொகேஷன் உங்க பயணிகளுக்கு மட்டும் தெரியும்
+• பயணி விவரம் பிரைவேட் – UniGo-க்கு கால் பண்ணுங்க, நாங்க கனெக்ட் பண்றோம்
+• எத்தனை ரைட், எத்தனை பேர், எவ்ளோ சம்பாதிச்சீங்க, உங்க ரேட்டிங் – எல்லாம் ஒரே இடத்துல
+• டீசல், டோல், சர்வீஸ் செலவு போட்டா லாபம் தெரியும் (விருப்பம்)
+• ஒவ்வொரு பயணத்துக்கு அப்புறம் பயணிக்கு ரேட்டிங் குடுக்கலாம்
+• தமிழ் & இங்கிலீஷ், லைட் & டார்க் மோட்
 ```
 
 ---
@@ -128,7 +175,7 @@ Set these in website Admin → Site settings → 📱 Mobile apps → "Google Pl
 
 **Ads:** No ads.
 
-**Content rating questionnaire:** Category "All other app types". Answer *No* to violence, sexual content, language, controlled substances and gambling. Answer **Yes** to "Users can interact or exchange information" (passengers and Pilots get each other's phone numbers) and **Yes** to "Shares user's location with other users" (Pilot app).
+**Content rating questionnaire:** Category "All other app types". Answer *No* to violence, sexual content, language, controlled substances and gambling. Answer **Yes** to "Users can interact or exchange information" (passengers and Pilots meet for the trip and may be connected by phone through UniGo) and **Yes** to "Shares user's location with other users" (the Pilot app shares the Pilot's live location with that trip's passengers).
 
 **Target audience:** 18 and over. Not designed for children.
 
@@ -138,9 +185,9 @@ Set these in website Admin → Site settings → 📱 Mobile apps → "Google Pl
 
 | Data type | Collected | Shared | Why | Optional? |
 |---|---|---|---|---|
-| Name | Yes | Yes (with the trip's Pilot/passenger) | App functionality, account | Required |
+| Name | Yes | Pilot's name is shown to that trip's passengers; passenger names are not shown to Pilots | App functionality, account | Required |
 | Email address | Yes | No | Account, login, booking emails | Required |
-| Phone number | Yes | Yes (with the trip's Pilot/passenger) | App functionality | Required |
+| Phone number | Yes | No (UniGo connects the passenger and the Pilot) | App functionality | Required |
 | Precise location | Yes | Yes (Pilot app: with that trip's passengers) | App functionality | Optional (passenger app); required to go Online (Pilot app) |
 | Purchase history (bookings) | Yes | No | App functionality | Required |
 | User IDs | Yes (Google account ID if Google login is used) | No | Account | Optional |
@@ -156,3 +203,16 @@ UniGo Pilot uses a location foreground service only while the Pilot switches "On
 Attach a short video (screen recording) of: Pilot app → switch Online → notification appears → switch Offline.
 
 **Pilot app only: Location permission (if asked):** foreground location only, used for live trip tracking as above.
+
+**Precise location (ACCESS_FINE_LOCATION) declaration**
+
+*UniGo Pilot:* tick **Live tracking** and **Navigation**. Reason:
+```
+UniGo Pilot is the driver app for our shared-taxi service. When the driver switches "Online", the app shares the driver's live location so booked passengers can see the car approaching on a map and know exactly when and where to board, and so families can follow the trip for safety. Approximate location (up to ~3 km off) would show the car in the wrong street or village, making pickups fail and arrival times wrong. Location is shared only while the driver is Online, with a visible notification, and stops when they go Offline. It is also used to start navigation to the passenger's pickup point.
+```
+
+*UniGo (passengers):* tick **One-time location sharing** and **Location tagging by user**. Reason:
+```
+When booking, the passenger can tap "Use my location" on the map to set their exact pickup point (their house or street), only once, at that moment. Our drivers pick passengers up at their door, so the point must be accurate to a few metres; approximate location (up to ~3 km off) would put the pickup in the wrong street or village and the driver could not find the passenger. Location is not tracked in the background, and the passenger can instead move the map pin or type an address.
+```
+Neither app targets Android 17 (API 37) yet, so the "location button" question does not apply.
