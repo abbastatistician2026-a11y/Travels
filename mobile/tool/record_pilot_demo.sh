@@ -45,6 +45,7 @@ LOG=$OUT/demo-test.log; : > "$LOG"
     fi; sleep 2; done ) &
 GRANTS=$!
 
+adb logcat -c
 flutter test integration_test/pilot_demo_test.dart --flavor pilot -d emulator-5554 \
   --dart-define=API=http://10.0.2.2:8097 --dart-define=REVIEW_EMAIL=$REVIEW_EMAIL --dart-define=REVIEW_CODE=$REVIEW_CODE > "$LOG" 2>&1 &
 TPID=$!
@@ -69,7 +70,10 @@ if wait_for DEMO_START 900; then
   if wait_for DEMO_ONLINE 60; then
     s=$SECONDS
     until adb shell dumpsys notification --noredact 2>/dev/null | grep -q "UniGo Pilot is online"; do
-      [ $((SECONDS - s)) -gt 12 ] && { echo "notification not found; notifications listed:"; adb shell dumpsys notification --noredact | grep -E "NotificationRecord|android.title|android.text" | head -20; ok=0; break; }
+      [ $((SECONDS - s)) -gt 12 ] && { echo "notification not found; notifications listed:"; adb shell dumpsys notification --noredact | grep -E "NotificationRecord|android.title|android.text" | head -20;
+        echo "--- permissions ---"; adb shell dumpsys package $PKG | grep -E "POST_NOTIFICATIONS|LOCATION|FOREGROUND" | head -12;
+        echo "--- services ---"; adb shell dumpsys activity services $PKG | grep -E "ServiceRecord|isForeground|foregroundId|foregroundNoti" | head -12;
+        echo "--- logcat ---"; adb logcat -d | grep -iE "geolocator|GeolocatorLocationService|ForegroundService|FGS|startForeground|notification" | grep -v "NotificationService.*android" | tail -40; ok=0; break; }
       sleep 0.5
     done
     sleep 2
