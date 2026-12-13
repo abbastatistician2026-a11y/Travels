@@ -77,6 +77,8 @@ flutter:
 flutter_launcher_icons:
   android: true
   ios: false
+  # Launcher icons are drawn by hand per app (android/app/src/main/res = UniGo, src/pilot/res = UniGo Pilot).
+  # Do not run flutter_launcher_icons: it would overwrite them with one shared icon.
   image_path: assets/icon-512.png
   adaptive_icon_background: "#14213D"
   adaptive_icon_foreground: assets/icon-maskable-512.png
