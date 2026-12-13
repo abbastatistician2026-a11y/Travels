@@ -91,6 +91,7 @@ fi
 wait $TPID 2>/dev/null
 kill $GRANTS $GEO 2>/dev/null
 grep -E "DEMO_|✅|❌|EXCEPTION|Error" "$LOG" | head -30
+[ $ok = 1 ] || { echo "--- test output (last 80 lines) ---"; grep -v '^\[ *[=]* *\]' "$LOG" | tail -80; }
 
 # If the screen recorder did not work, build the video from the still frames.
 if [ ! -s "$OUT/pilot-online-demo.mp4" ] || [ "$(stat -c %s "$OUT/pilot-online-demo.mp4")" -lt 50000 ]; then
