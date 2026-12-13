@@ -34,6 +34,25 @@ function applyLang(lang = getLang()) {
   document.dispatchEvent(new CustomEvent('langchange'));
 }
 
+/* ---------- Theme: same as device (default) → light → dark ---------- */
+const THEME_KEY = 'unigo.theme';
+const THEMES = { system: ['🌓', 'Theme: same as device', 'தீம்: போன் மாதிரியே'], light: ['☀️', 'Theme: light', 'தீம்: லைட்'], dark: ['🌙', 'Theme: dark', 'தீம்: டார்க்'] };
+function applyTheme(mode) {
+  if (!THEMES[mode]) mode = 'system';
+  try { mode === 'system' ? localStorage.removeItem(THEME_KEY) : localStorage.setItem(THEME_KEY, mode); } catch {}
+  if (mode === 'system') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = mode;
+  $$('.theme-btn').forEach(b => { const [ic, en, ta] = THEMES[mode]; b.textContent = ic; b.title = getLang() === 'ta' ? ta : en; b.setAttribute('aria-label', b.title); b.dataset.mode = mode; });
+}
+function initTheme() {
+  if (document.body.classList.contains('admin')) return;
+  let cur = 'system';
+  try { cur = localStorage.getItem(THEME_KEY) || 'system'; } catch {}
+  applyTheme(cur);
+  const order = ['system', 'light', 'dark'];
+  $$('.theme-btn').forEach(b => b.addEventListener('click', () => applyTheme(order[(order.indexOf(b.dataset.mode || 'system') + 1) % 3])));
+  document.addEventListener('langchange', () => applyTheme(document.querySelector('.theme-btn')?.dataset.mode || 'system'));
+}
+
 function initHeader() {
   $$('.lang-toggle button').forEach(b => b.addEventListener('click', () => applyLang(b.dataset.lang)));
   const btn = $('.menu-btn'), nav = $('.nav');
@@ -274,7 +293,7 @@ function initBook() {
     }
     routeKm = fare && fare.km ? +fare.km : null;
     const priced = !!(fare && (fare.fixed || fare.estimate));
-    const offerable = !isRide && !(fare && fare.fixed);   // own price allowed unless the fare is fixed
+    const offerable = true;   // passengers can name their own price for any trip; the normal price is shown as a reference
     show('#needPlaces', false); show('#fixedBox', priced); show('#openBox', !priced); show('#offerBox', offerable);
     $$('#offerBox input').forEach(i => i.disabled = !offerable);
     const per = mode === 'full' ? t('bf.perCab', 'for the cab') : mode === 'tour' ? t('bf.perPerson', 'per person') : t('bf.perSeat', 'per seat');
@@ -287,6 +306,8 @@ function initBook() {
     const wn = $('#waitNote');
     if (wn) { wn.textContent = mode === 'full' && fare && fare.wait ? '⏳ ' + fare.wait : ''; show('#waitNote', !!wn.textContent); }
     $('#offerPer').textContent = '(' + per + ')';
+    const ref = $('#offerRef');
+    if (ref) { ref.innerHTML = priced ? t('bf.normalPrice', 'Normal price:') + ' <b>' + rupee(fare.unit) + '</b> ' + per + ' · ' + t('bf.totalPay', 'total payable') : ''; show('#offerRef', priced); }
     show('#offerField', offerable && offering());
     show('#extraBox', !isRide && !offering());
     calc();
@@ -298,7 +319,7 @@ function initBook() {
   }
   function calc() {
     const units = mode === 'full' ? 1 : Math.max(1, +$('#seats').value || 1);
-    const priced = fare && (fare.fixed || (fare.estimate && !offering()));
+    const priced = fare && (fare.fixed || fare.estimate) && !offering();
     const offer = !priced && offering() ? +$('#offer').value || 0 : 0;
     const unit = priced ? fare.unit : (offer || null);
     const extra = offer ? 0 : Math.max(0, +$('#extra').value || 0);
@@ -310,7 +331,7 @@ function initBook() {
       bar.textContent = fare ? t('bk.quote', 'Price on request') : '—';
       return;
     }
-    const sub = (fare && fare.total != null ? fare.total : unit * units) + extra * units;   // picked seats can have different prices
+    const sub = (priced && fare.total != null ? fare.total : unit * units) + extra * units;   // picked seats can have different prices
     let disc = 0;
     if (coupon && sub >= coupon.min) {
       disc = coupon.kind === 'percent' ? Math.floor(sub * coupon.value / 100) : coupon.value;
@@ -476,7 +497,7 @@ function initMisc() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  initHeader(); initPlaces(); initSteppers(); initQuick(); initBook(); initRazorpay(); initMisc();
+  initHeader(); initTheme(); initPlaces(); initSteppers(); initQuick(); initBook(); initRazorpay(); initMisc();
   applyLang(); initApp();
 });
 

@@ -149,8 +149,8 @@ function email_code_send(string $email): array {
     [$ok, $err] = send_email($email, 'UniGo email code / இமெயில் கோடு: ' . $code, email_layout('Check your email / இமெயில் சரிபார்ப்பு',
         '<p>Enter this code on the UniGo booking page to confirm your email:</p><p style="font-size:30px;letter-spacing:6px"><b>' . $code . '</b></p>'
         . '<p>Valid for 10 minutes. Never share this code with anyone.</p>'
-        . '<p>UniGo புக்கிங் பக்கத்தில் இந்த கோடை போடுங்கள். 10 நிமிடம் மட்டும் வேலை செய்யும். யாரிடமும் சொல்லாதீர்கள்.</p>'
-        . '<p class="small">Did not ask for this? Just ignore this email. / நீங்கள் கேட்கவில்லை என்றால் இதை விட்டுவிடுங்கள்.</p>'));
+        . '<p>UniGo புக்கிங் பக்கத்தில் இந்த கோடை போடுங்க. 10 நிமிடம் மட்டும் வேலை செய்யும். யாரிடமும் சொல்லாதீர்கள்.</p>'
+        . '<p class="small">Did not ask for this? Just ignore this email. / நீங்க கேட்கல என்றால் இதை விட்டுவிடுங்க.</p>'));
     if ($ok) return [true, 'Code sent to ' . mask_email($email) . '. Check Inbox and Spam.', null];
     error_log('UniGo email check failed: ' . $err);
     return [false, 'Could not send the email right now. Please check the address or try again shortly.', null];

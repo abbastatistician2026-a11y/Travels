@@ -10,7 +10,7 @@ if (is_post()) {
         else {
             $c = issue_utt_coupon($phone, mb_substr(post('utt_ref'), 0, 30));
             notify_whatsapp(null, $phone, 'customer', bi("Thank you for booking your flight with Unicorn Travel & Tourism! Here is your UniGo airport taxi coupon: {$c['code']} — " . coupon_describe($c) . '.',
-                "Unicorn Travel & Tourism-ல் விமான டிக்கெட் புக் செய்ததற்கு நன்றி! உங்கள் UniGo ஏர்போர்ட் டாக்ஸி கூப்பன்: {$c['code']} — " . coupon_describe($c) . '.') . "\nBook / புக் செய்ய: " . url('book.php?type=airport&coupon=' . $c['code']));
+                "Unicorn Travel & Tourism-ல் விமான டிக்கெட் புக் செய்ததற்கு நன்றி! உங்க UniGo ஏர்போர்ட் டாக்ஸி கூப்பன்: {$c['code']} — " . coupon_describe($c) . '.') . "\nBook / புக் செய்ய: " . url('book.php?type=airport&coupon=' . $c['code']));
             flash("UTT coupon {$c['code']} created and sent to the customer.");
         }
     }

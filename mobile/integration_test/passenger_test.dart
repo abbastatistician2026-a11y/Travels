@@ -45,8 +45,8 @@ void main() {
     await tap(t, find.text('OK'));
 
     await waitFor(t, find.text('My trips'));
-    await waitFor(t, find.textContaining('Pondicherry'));
-    await tap(t, find.textContaining('Pondicherry'));
+    await waitFor(t, find.textContaining(' → Chennai'));
+    await tap(t, find.textContaining(' → Chennai'));
     await waitFor(t, find.text('Cancel booking'));
     await t.pageBack();
     await t.pump(const Duration(seconds: 1));

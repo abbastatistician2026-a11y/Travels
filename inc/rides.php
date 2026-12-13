@@ -37,7 +37,7 @@ function pilot_contact_en(array $p): string {
     return show_pilot_phone() && $p['phone'] ? show_phone($p['phone']) : 'call UniGo on ' . show_phone(support_phone()) . ' to reach your Pilot';
 }
 function pilot_contact_ta(array $p): string {
-    return show_pilot_phone() && $p['phone'] ? show_phone($p['phone']) : 'பைலட்டை தொடர்பு கொள்ள UniGo-வை ' . show_phone(support_phone()) . ' அழைக்கவும்';
+    return show_pilot_phone() && $p['phone'] ? show_phone($p['phone']) : 'பைலட்டை தொடர்பு கொள்ள UniGo-வை ' . show_phone(support_phone()) . ' கூப்பிடுங்க';
 }
 
 /* ---------------- Vehicles & seats ---------------- */
@@ -222,9 +222,17 @@ function notify_seg_request(array $b, array $ride): void {
     $pl = row('SELECT * FROM pilots WHERE id = ?', [$ride['pilot_id']]);
     if (!$pl) return;
     $per = money((int) $b['pilot_fare']) . ' per seat';
+    $ref = booking_ref_in_hand($b);
+    $refEn = $ref ? ' (normal: ' . money($ref) . ')' : ''; $refTa = $ref ? ' (சாதாரண விலை: ' . money($ref) . ')' : '';
+    $own = $b['fare_mode'] === 'offer';
+    $part = !empty($b['seg_km']);
     notify_whatsapp((int) $b['id'], $pl['phone'], 'pilot', bi(
-        "A passenger wants to join your ride {$ride['from_place']} → {$ride['to_place']} on the way: {$b['from_place']} → {$b['to_place']} (~{$b['seg_km']} km), {$b['seats']} seat(s). Suggested price for you: $per. Please accept or change the price in the Pilot app.",
-        "உங்கள் பயணம் {$ride['from_place']} → {$ride['to_place']}-ல் வழியில் ஒரு பயணி சேர விரும்புகிறார்: {$b['from_place']} → {$b['to_place']} (~{$b['seg_km']} கி.மீ), {$b['seats']} இருக்கை. உங்களுக்கான கட்டணம்: $per. பைலட் ஆப்பில் ஏற்கவும் அல்லது மாற்றவும்."
+        ($part ? "A passenger wants to join your ride {$ride['from_place']} → {$ride['to_place']} on the way: {$b['from_place']} → {$b['to_place']} (~{$b['seg_km']} km)"
+               : "A passenger wants your ride {$ride['from_place']} → {$ride['to_place']}") . ", {$b['seats']} seat(s). "
+            . ($own ? "They offer: $per in your hand$refEn." : "Price for you: $per in hand.") . ' Please accept or change the price in the Pilot app.',
+        ($part ? "உங்க ட்ரிப் {$ride['from_place']} → {$ride['to_place']}-ல வழியில ஒருத்தர் ஏறணும்னு கேக்குறாங்க: {$b['from_place']} → {$b['to_place']} (~{$b['seg_km']} கி.மீ)"
+               : "உங்க ட்ரிப் {$ride['from_place']} → {$ride['to_place']}-க்கு ஒருத்தர் கேக்குறாங்க") . ", {$b['seats']} சீட். "
+            . ($own ? "அவங்க சொல்ற விலை: உங்க கையில $per$refTa." : "உங்களுக்கு: கையில $per.") . ' பைலட் ஆப்ல ஓகே பண்ணுங்க இல்லன்னா விலையை மாத்துங்க.'
     ) . "\n" . url('pilot/?tab=rides'), $b['ref']);
 }
 
@@ -240,8 +248,8 @@ function seg_price_set(array $b, array $pilot, ?int $pilotFare): array {
     update('bookings', (int) $b['id'], $upd);
     $b = booking_recalc((int) $b['id']);
     booking_log((int) $b['id'], $b['status'], 'Pilot ' . $pilot['name'] . ($pilotFare !== null ? ' set the price to ' . money($pilotFare) . ' per seat' : ' accepted the price'), 'pilot');
-    notify_customer($b, bi("Good news: the Pilot accepted your pickup on the way for {$b['ref']} (" . trip_line($b) . '). Fare: ' . money($b['total_amount']) . '.',
-        "நல்ல செய்தி: வழியில் உங்களை ஏற்றிக்கொள்ள பைலட் ஒப்புக்கொண்டார் ({$b['ref']}). கட்டணம்: " . money($b['total_amount']) . '.') . "\n" . booking_link($b),
+    notify_customer($b, bi("Good news: the Pilot accepted your booking {$b['ref']} (" . trip_line($b) . '). Fare: ' . money($b['total_amount']) . '.',
+        "நல்ல செய்தி: பைலட் ஓகே சொல்லிட்டாங்க ({$b['ref']}). கட்டணம்: " . money($b['total_amount']) . '.') . "\n" . booking_link($b),
         'Pilot accepted / பைலட் ஒப்புக்கொண்டார்');
     notify_whatsapp((int) $b['id'], (string) cfg('owner.phone'), 'owner', "Pilot {$pilot['name']} accepted on-the-way booking {$b['ref']} at " . money($b['total_amount']) . '. ' . admin_link($b), $b['ref']);
     return ride_auto_match($b);
@@ -313,4 +321,190 @@ function notify_pilot_application(array $row, string $email, string $via): void 
         ], fn($x) => $x !== '')) . '<p><a href="' . e(url('admin/pilots.php')) . '">Verify and approve in admin</a></p>'));
     notify_whatsapp(null, (string) cfg('owner.phone'), 'owner', "New Pilot application ($via): {$row['name']}, " . show_phone($row['phone'])
         . ($row['vehicle_no'] ? ", {$row['vehicle_no']}" : '') . '. Verify: ' . url('admin/pilots.php'));
+}
+
+/* ---------------- Prices both ways (customer "total payable" ⇄ Pilot "in hand") ---------------- */
+/**
+ * What the Pilot gets in hand for a price the customer pays (the reverse of customer_price_for()).
+ * Launch offer on → the same amount. Otherwise UniGo's share is taken off. Pilots never see the word "commission".
+ */
+function pilot_amount_for(int $customerAmount): int {
+    if ($customerAmount <= 0) return 0;
+    if (promo_on()) return $customerAmount;
+    $c = commission_setting();
+    if ($c['value'] <= 0) return $customerAmount;
+    $n = $c['type'] === 'pct' ? (int) floor($customerAmount / (1 + min(100, $c['value']) / 100) + 1e-6) : $customerAmount - (int) round($c['value']);
+    return max(0, $n);
+}
+/**
+ * The normal (reference) price for a trip: 'pay' = total payable per seat/cab for the passenger,
+ * 'pilot' = in hand for the Pilot. Null values when there is no normal price for this trip.
+ */
+function ref_prices(string $type, string $from, string $to, array $pts = [], ?string $airport = null, string $veh = 'sedan', bool $ret = false, string $pkg = ''): array {
+    $tp = trip_price($type, $from, $to, $pkg, $pts, $airport, $veh, $ret);
+    $pay = in_array($tp['mode'], ['fixed', 'estimate'], true) ? (int) $tp['pay'] : null;
+    $pilot = route_pilot_fare($tp['route'] ?? null, $type);
+    if ($pay !== null) $pilot = $pilot === null ? pilot_amount_for($pay) : min($pilot, $pay);
+    return ['pay' => $pay, 'pilot' => $pilot, 'km' => $tp['km'] ?? null, 'mode' => $tp['mode']];
+}
+/** In hand per seat/cab for the Pilot on a booking (what the customer pays, without UniGo's share). */
+function booking_in_hand(array $b): ?int {
+    if ($b['pilot_fare'] !== null && $b['pilot_fare'] !== '') return (int) $b['pilot_fare'] + pilot_amount_for((int) $b['extra_per_seat']);
+    if ($b['fare_per_seat'] === null || $b['fare_per_seat'] === '') return null;
+    return pilot_amount_for((int) $b['fare_per_seat'] + (int) $b['extra_per_seat']);
+}
+/** Normal price for a booking, for the Pilot (in hand). */
+function booking_ref_in_hand(array $b): ?int {
+    if (empty($b['ref_fare'])) return null;
+    if ($b['ride_id'] && ($r = ride_get((int) $b['ride_id']))) {   // on a ride: the Pilot's own price, in proportion for a part
+        $pf = (int) $r['pilot_fare']; $cf = (int) ($r['fare_per_seat'] ?: customer_price_for($pf));
+        if ($pf > 0 && $cf > 0) return round10((int) $b['ref_fare'] * $pf / $cf);
+    }
+    return pilot_amount_for((int) $b['ref_fare']);
+}
+
+/* ---------------- More switches ---------------- */
+/** Pilots see the passenger's name and number (off = hidden; the Pilot calls UniGo). */
+function show_passenger_details(): bool { return setting('show_passenger_details', '0') === '1'; }
+/** How a Pilot reaches the passenger: name + number when allowed, otherwise through UniGo. */
+function passenger_contact_en(array $c): string {
+    return show_passenger_details() ? "Passenger: {$c['name']}, " . show_phone($c['phone']) : 'Passenger details are private — call UniGo on ' . show_phone(support_phone()) . ' to reach them';
+}
+function passenger_contact_ta(array $c): string {
+    return show_passenger_details() ? "பயணி: {$c['name']}, " . show_phone($c['phone']) : 'பயணியை கூப்பிடணும்னா UniGo-க்கு ' . show_phone(support_phone()) . ' கால் பண்ணுங்க';
+}
+/** "Guide me" price tips for Pilots (hidden until the admin turns it on). */
+function pilot_guide_on(): bool { return setting('pilot_guide', '0') === '1'; }
+
+/* ---------------- Pilot money: stats, expenses, profit ---------------- */
+const EXPENSE_KINDS = ['diesel' => 'Diesel / fuel', 'maintenance' => 'Service / repair', 'toll' => 'Toll / parking', 'food' => 'Food', 'other' => 'Other'];
+const EXPENSE_KINDS_TA = ['diesel' => 'டீசல் / பெட்ரோல்', 'maintenance' => 'சர்வீஸ் / ரிப்பேர்', 'toll' => 'டோல் / பார்க்கிங்', 'food' => 'சாப்பாடு', 'other' => 'மத்தது'];
+
+/** Trips done, passengers picked, earnings, overall rating, expenses and profit. $since = 'Y-m-d' or null for all time. */
+function pilot_stats(int $pid, ?string $since = null): array {
+    $w = $since ? ' AND b.completed_at >= ?' : '';
+    $args = $since ? [$pid, $since . ' 00:00:00'] : [$pid];
+    $done = rows("SELECT b.* FROM bookings b WHERE b.pilot_id = ? AND b.status = 'completed'$w", $args);
+    $trips = []; $pax = 0; $earn = 0;
+    foreach ($done as $b) {
+        $trips[$b['ride_id'] ? 'r' . $b['ride_id'] : 'b' . $b['id']] = true;
+        $pax += $b['trip_type'] === 'full' ? max(1, (int) $b['seats']) : units($b);
+        $earn += pilot_total($b);
+    }
+    $exp = (int) val('SELECT COALESCE(SUM(amount),0) FROM pilot_expenses WHERE pilot_id = ?' . ($since ? ' AND spent_on >= ?' : ''), $since ? [$pid, $since] : [$pid]);
+    $rt = row('SELECT AVG(pilot_rating) AS a, COUNT(*) AS n FROM feedback WHERE pilot_id = ?', [$pid]);
+    return ['rides' => count($trips), 'passengers' => $pax, 'earned' => $earn, 'expenses' => $exp, 'profit' => $earn - $exp,
+        'rating' => $rt && $rt['a'] !== null ? round((float) $rt['a'], 1) : null, 'ratings' => (int) ($rt['n'] ?? 0)];
+}
+function pilot_expenses_list(int $pid, int $limit = 40): array {
+    return array_map(fn($x) => ['id' => (int) $x['id'], 'kind' => $x['kind'], 'label' => EXPENSE_KINDS[$x['kind']] ?? $x['kind'],
+        'label_ta' => EXPENSE_KINDS_TA[$x['kind']] ?? $x['kind'], 'amount' => (int) $x['amount'], 'note' => $x['note'], 'date' => $x['spent_on'],
+        'booking_id' => $x['booking_id'] ? (int) $x['booking_id'] : null],
+        rows("SELECT * FROM pilot_expenses WHERE pilot_id = ? ORDER BY spent_on DESC, id DESC LIMIT $limit", [$pid]));
+}
+/** Add an expense. @return string error or '' */
+function pilot_expense_add(int $pid, array $in): string {
+    $kind = array_key_exists($in['kind'] ?? '', EXPENSE_KINDS) ? $in['kind'] : '';
+    $amt = (int) ($in['amount'] ?? 0);
+    $date = (string) ($in['date'] ?? '') ?: date('Y-m-d');
+    if ($kind === '') return 'Choose what you spent on';
+    if ($amt < 1 || $amt > 500000) return 'Enter the amount';
+    if (!valid_date($date) || $date > date('Y-m-d') || $date < date('Y-m-d', strtotime('-1 year'))) return 'Choose a date in the last year';
+    $bid = (int) ($in['booking_id'] ?? 0);
+    if ($bid && !val('SELECT 1 FROM bookings WHERE id = ? AND pilot_id = ?', [$bid, $pid])) $bid = 0;
+    if (rate_limited('pexp:' . $pid, 60, 86400)) return 'Too many entries today';
+    insert('pilot_expenses', ['pilot_id' => $pid, 'booking_id' => $bid ?: null, 'kind' => $kind, 'amount' => $amt,
+        'note' => mb_substr(trim((string) ($in['note'] ?? '')), 0, 150), 'spent_on' => $date, 'created_at' => now()]);
+    return '';
+}
+function pilot_expense_delete(int $pid, int $id): void { q('DELETE FROM pilot_expenses WHERE id = ? AND pilot_id = ?', [$id, $pid]); }
+
+/** Pilot rates the passenger(s) of a completed trip (only UniGo sees it). @return string error or '' */
+function pilot_rate_passenger(int $pid, int $bookingId, int $stars, string $note): string {
+    $b = row("SELECT * FROM bookings WHERE id = ? AND pilot_id = ? AND status = 'completed'", [$bookingId, $pid]);
+    if (!$b) return 'You can rate after the trip is completed.';
+    if ($b['passenger_rating'] !== null) return 'Already rated. Thank you!';
+    if ($stars < 1 || $stars > 5) return 'Choose 1 to 5 stars';
+    update('bookings', $bookingId, ['passenger_rating' => $stars, 'passenger_note' => mb_substr(trim($note), 0, 255)]);
+    if ($stars <= 2) notify_whatsapp($bookingId, (string) cfg('owner.phone'), 'owner', "Pilot gave a low passenger rating ($stars★) on {$b['ref']}: " . mb_substr($note, 0, 150) . '. ' . admin_link($b), $b['ref']);
+    return '';
+}
+/** Average passenger rating of a customer (admin only). */
+function customer_rating(int $customerId): ?float {
+    $v = val('SELECT AVG(passenger_rating) FROM bookings WHERE customer_id = ? AND passenger_rating IS NOT NULL', [$customerId]);
+    return $v === null ? null : round((float) $v, 1);
+}
+
+/** Completed trips the Pilot can still rate / add expenses to (no passenger names). */
+function pilot_done_list(int $pid, int $limit = 20): array {
+    return array_map(fn($b) => ['id' => (int) $b['id'], 'ref' => $b['ref'], 'from' => $b['from_place'], 'to' => $b['to_place'], 'date' => $b['travel_date'],
+        'seats' => (int) $b['seats'], 'earned' => pilot_total($b), 'can_rate' => $b['passenger_rating'] === null && strtotime((string) $b['completed_at']) > time() - 14 * 86400,
+        'rated' => $b['passenger_rating'] !== null ? (int) $b['passenger_rating'] : null],
+        rows("SELECT * FROM bookings WHERE pilot_id = ? AND status = 'completed' ORDER BY completed_at DESC LIMIT $limit", [$pid]));
+}
+
+/** The Pilot's last prices per route (to reuse and edit when offering a new ride). */
+function pilot_saved_prices(int $pid): array {
+    $out = [];
+    foreach (rows('SELECT from_place, to_place, pilot_fare, seat_prices, seats_total FROM rides WHERE pilot_id = ? ORDER BY id DESC LIMIT 60', [$pid]) as $r) {
+        $k = place_key($r['from_place']) . '>' . place_key($r['to_place']);
+        if (isset($out[$k])) continue;
+        $out[$k] = ['from' => $r['from_place'], 'to' => $r['to_place'], 'fare' => (int) $r['pilot_fare'], 'seats' => (int) $r['seats_total'],
+            'seat_prices' => $r['seat_prices'] ? json_decode($r['seat_prices'], true) : null];
+        if (count($out) >= 10) break;
+    }
+    return array_values($out);
+}
+
+/**
+ * "Guide me": a suggested price per seat (in hand) for a ride, from the Pilot's own income and expenses
+ * and what similar trips were done for. Shown only when the admin turns it on.
+ */
+function pilot_guide(int $pid, string $from, string $to, int $seats = 4): array {
+    $ref = ref_prices('shared', $from, $to);
+    $km = $ref['km'];
+    $lines = []; $costP = null; $market = null;
+    // 1) the Pilot's cost per km (last 90 days of expenses ÷ km driven on UniGo trips)
+    $since = date('Y-m-d', strtotime('-90 days'));
+    $exp = (int) val('SELECT COALESCE(SUM(amount),0) FROM pilot_expenses WHERE pilot_id = ? AND spent_on >= ?', [$pid, $since]);
+    $kmDone = 0; $seen = [];
+    foreach (rows("SELECT id, ride_id, seats, trip_type, est_km, seg_km FROM bookings WHERE pilot_id = ? AND status = 'completed' AND completed_at >= ?", [$pid, $since . ' 00:00:00']) as $b) {
+        $k = $b['ride_id'] ? 'r' . $b['ride_id'] : 'b' . $b['id'];
+        $seen[$k] = max($seen[$k] ?? 0, (int) ($b['est_km'] ?: $b['seg_km'] ?: (($b['ride_id'] && ($r = ride_get((int) $b['ride_id']))) ? ride_km($r) : 0)));
+    }
+    $kmDone = array_sum($seen);
+    $trips = count($seen);
+    $avgPax = $trips ? max(1.0, (float) val("SELECT COALESCE(SUM(seats),0) FROM bookings WHERE pilot_id = ? AND status = 'completed' AND completed_at >= ?", [$pid, $since . ' 00:00:00']) / $trips) : 3.0;
+    $enough = $exp > 0 && $kmDone >= 200 && $trips >= 3;
+    $costKm = $enough ? $exp / $kmDone : null;
+    if ($costKm && $km) {
+        $seatsUse = max(1, min($seats, (int) round($avgPax)));
+        $cost = $costKm * $km;   // all your costs (return drive included) per km of UniGo trips
+        $p = round10(($cost * 1.35) / $seatsUse);   // ~35% profit over your cost
+        $costP = $p;
+        $lines[] = ['en' => 'Your cost is about ₹' . number_format($costKm, 1) . "/km. With about $seatsUse passenger(s), ₹" . number_format($p) . ' per seat gives you a good profit.',
+            'ta' => 'உங்க செலவு கி.மீ-க்கு சுமார் ₹' . number_format($costKm, 1) . ". சுமார் $seatsUse பேர் வந்தா, ஒரு சீட்டுக்கு ₹" . number_format($p) . ' வெச்சா நல்ல லாபம் கிடைக்கும்.'];
+    }
+    // 2) what similar trips were done for (all Pilots, last 180 days)
+    $fk = place_key($from); $tk = place_key($to); $fares = [];
+    foreach (rows("SELECT from_place, to_place, pilot_fare FROM bookings WHERE status = 'completed' AND pilot_fare IS NOT NULL AND trip_type <> 'full' AND completed_at >= ?", [date('Y-m-d', strtotime('-180 days')) . ' 00:00:00']) as $b) {
+        if (place_key($b['from_place']) === $fk && place_key($b['to_place']) === $tk) $fares[] = (int) $b['pilot_fare'];
+    }
+    if (count($fares) >= 3) {
+        sort($fares); $mid = $fares[intdiv(count($fares), 2)];
+        $market = $mid;
+        $lines[] = ['en' => 'Similar trips were done for about ₹' . number_format($mid) . ' per seat (in hand).', 'ta' => 'இதே ரூட்டுல சுமார் ₹' . number_format($mid) . ' ஒரு சீட்டுக்கு (கையில) போயிருக்கு.'];
+    }
+    // 3) the normal price
+    if ($ref['pilot']) {
+        $lines[] = ['en' => 'Normal price: ₹' . number_format($ref['pilot']) . ' per seat in hand.', 'ta' => 'சாதாரண விலை: ஒரு சீட்டுக்கு கையில ₹' . number_format($ref['pilot']) . '.'];
+    }
+    if (!$enough) $lines[] = ['en' => 'Add your diesel and other costs after each trip — the tips get better with more data.', 'ta' => 'ஒவ்வொரு ட்ரிப்புக்கும் டீசல், மத்த செலவுகளை போடுங்க — டேட்டா அதிகமானா டிப்ஸ் இன்னும் சரியா வரும்.'];
+    // what passengers really pay on this route (or the normal price), but never below your cost + profit
+    $s = $market ?: $ref['pilot'];
+    if ($costP) $s = $s ? max($s, $costP) : $costP;
+    if (!$s) return ['ok' => false, 'lines' => $lines ?: [['en' => 'Not enough data for this route yet.', 'ta' => 'இந்த ரூட்டுக்கு இன்னும் போதுமான டேட்டா இல்ல.']], 'km' => $km];
+    $s = round10($s);
+    return ['ok' => true, 'suggest' => $s, 'low' => round10($s * 0.9), 'high' => round10($s * 1.1), 'km' => $km,
+        'passenger_pays' => customer_price_for($s), 'cost_km' => $costKm ? round($costKm, 1) : null, 'lines' => $lines, 'enough' => $enough];
 }

@@ -91,7 +91,7 @@ class _BookScreenState extends State<BookScreen> {
           setState(() {
             _fare = {'mode': 'fixed', 'unit': r['unit'], 'list': r['list'], 'per': 'seat', 'total': _seatCodes.isNotEmpty ? r['total'] : null};
             _rideMsg = r['part'] == true
-                ? context.tr('You join this ride on the way (~${r['km']} km). The Pilot confirms this price.', 'நீங்க வழியில் இந்த ரைடில் சேர்கிறீங்க (~${r['km']} கி.மீ). இந்த விலையை பைலட் உறுதி செய்வார்.')
+                ? context.tr('You join this ride on the way (~${r['km']} km). The Pilot confirms this price.', 'நீங்க வழியில் இந்த ரைடில் சேர்கிறீங்க (~${r['km']} கி.மீ). இந்த விலையை பைலட் உறுதி செய்வாங்க.')
                 : null;
           });
         } on ApiError catch (e) {
@@ -182,7 +182,7 @@ class _BookScreenState extends State<BookScreen> {
         builder: (_) => AlertDialog(
           icon: const Icon(Icons.check_circle, color: Brand.green, size: 56),
           title: Text(context.tr('Booking received!', 'புக்கிங் கிடைத்தது!')),
-          content: Text('${r['booking']['ref']}\n\n${r['booking']['seg_status'] == 'pending' ? context.tr('The Pilot will confirm the price for your part of the route. You can follow it in My trips.', 'உங்க பகுதிக்கான விலையை பைலட் உறுதி செய்வார். "என் பயணங்கள்"-இல் பார்க்கலாம்.') : context.tr('Our team will call you shortly to confirm. You can follow it in My trips.', 'உறுதி செய்ய எங்கள் குழு விரைவில் அழைக்கும். "என் பயணங்கள்"-இல் பார்க்கலாம்.')}',
+          content: Text('${r['booking']['ref']}\n\n${r['booking']['seg_status'] == 'pending' ? context.tr('The Pilot is checking your price. You can follow it in My trips.', 'பைலட் உங்க விலையை பாத்துட்டு இருக்காங்க. "என் பயணங்கள்"-ல பாக்கலாம்.') : context.tr('Our team will call you shortly to confirm. You can follow it in My trips.', 'கன்பார்ம் பண்ண எங்க டீம் சீக்கிரம் கால் பண்ணுவாங்க. "என் பயணங்கள்"-ல பாக்கலாம்.')}',
               textAlign: TextAlign.center),
           actions: [FilledButton(onPressed: () => Navigator.of(context).pop(), child: Text(context.tr('OK', 'சரி')))],
         ),
@@ -211,7 +211,7 @@ class _BookScreenState extends State<BookScreen> {
         borderRadius: BorderRadius.circular(12),
         child: InputDecorator(
           decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon), errorText: error),
-          child: Text(value.isEmpty ? context.tr('Choose', 'தேர்வு செய்க') : value, style: TextStyle(color: value.isEmpty ? Brand.muted : null)),
+          child: Text(value.isEmpty ? context.tr('Choose', 'தேர்வு பண்ணுங்க') : value, style: TextStyle(color: value.isEmpty ? Brand.muted : null)),
         ),
       );
 
@@ -223,8 +223,8 @@ class _BookScreenState extends State<BookScreen> {
     final airportPickup = _type == 'airport' && _dir == 'pickup';
     final mode = '${_fare?['mode'] ?? ''}';
     final hasPrice = (mode == 'fixed' || mode == 'estimate') && _fare?['unit'] != null;
-    // Passengers can name their own price unless the fare is fixed (airport fixed fares, packages, Pilot rides).
-    final canOffer = _ride == null && _fare != null && mode != 'fixed';
+    // Passengers can name their own price for any trip; the normal price stays as a reference.
+    final canOffer = _fare != null;
     final offering = canOffer && _priceChoice == 'offer';
     return Scaffold(
       appBar: AppBar(title: Text(_ride != null ? context.tr('Book a Pilot ride', 'பைலட் ரைட் புக்') : context.tr('Book your ride', 'உங்க பயணத்தை புக் பண்ணுங்க'))),
@@ -424,14 +424,14 @@ class _BookScreenState extends State<BookScreen> {
                     child: Text(_fare!['per'] == 'cab' ? context.tr('for the cab', 'காருக்கு') : _fare!['per'] == 'person' ? context.tr('per person', 'ஒருவருக்கு') : context.tr('per seat', 'ஒரு சீட்'),
                         style: const TextStyle(color: Colors.white70))),
               ]),
-              if (mode == 'estimate') Text(context.tr('Estimate — the Pilot confirms the final fare.', 'மதிப்பீடு — இறுதி கட்டணத்தை பைலட் உறுதி செய்வார்.'), style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
+              if (mode == 'estimate') Text(context.tr('Estimate — the Pilot confirms the final fare.', 'மதிப்பீடு — இறுதி கட்டணத்தை பைலட் உறுதி செய்வாங்க.'), style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
               if (_type != 'full' && (_seats > 1 || _fare?['total'] != null) && mode == 'fixed')
                 Text('${context.tr('Total', 'மொத்தம்')}: ${rupees(_fare?['total'] ?? (num.tryParse('${_fare!['unit']}') ?? 0) * _seats)}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
               if ('${_fare?['wait'] ?? ''}'.isNotEmpty) Text('${_fare!['wait']}', style: const TextStyle(color: Colors.white60, fontSize: 12)),
             ] else if (_ride != null)
               Text(_rideMsg ?? '—', style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700))
             else
-              Text(context.tr('Our Pilots will quote a price', 'எங்கள் பைலட்ஸ் விலை சொல்வார்கள்'), style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700)),
+              Text(context.tr('Our Pilots will quote a price', 'எங்க பைலட்ஸ் விலை சொல்வாங்க'), style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700)),
             if (canOffer) ...[
               const SizedBox(height: 10),
               Wrap(spacing: 8, runSpacing: 6, children: [
@@ -441,7 +441,7 @@ class _BookScreenState extends State<BookScreen> {
                     onSelected: (_) => setState(() => _priceChoice = 'request')),
                 ChoiceChip(
                     avatar: const Icon(Icons.local_offer_outlined, size: 18),
-                    label: Text(context.tr('Name my price', 'நான் விலை சொல்கிறேன்')),
+                    label: Text(context.tr('Name my price', 'நான் விலை சொல்குறேன்')),
                     selected: _priceChoice == 'offer',
                     onSelected: (_) => setState(() => _priceChoice = 'offer')),
               ]),
@@ -453,9 +453,19 @@ class _BookScreenState extends State<BookScreen> {
                 TextField(controller: _offer, keyboardType: TextInputType.number,
                     style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                     decoration: InputDecoration(hintText: context.tr('e.g. 300', 'உதா. 300'), prefixText: '₹ ', errorText: _err['offer'])),
+                if (hasPrice)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text('${context.tr('Normal price', 'சாதாரண விலை')}: ${rupees(_fare!['unit'])} · ${context.tr('total payable', 'மொத்தம் கட்ட வேண்டியது')}',
+                        style: const TextStyle(color: Brand.gold2, fontWeight: FontWeight.w700)),
+                  ),
                 const SizedBox(height: 6),
-                Text(context.tr('Pilots see your price and reply with theirs. We confirm with you before anything is final.',
-                        'உங்க விலையை பைலட்ஸ் பார்த்து அவங்க விலையை சொல்வாங்க. உறுதி செய்வதற்கு முன் உங்களிடம் கேட்போம்.'),
+                Text(
+                    _ride != null
+                        ? context.tr('The Pilot sees your price and accepts it or tells you theirs. Nothing to pay now.',
+                            'பைலட் உங்க விலையை பாத்து ஓகே சொல்லுவாங்க, இல்லன்னா அவங்க விலையை சொல்லுவாங்க. இப்போ எதுவும் கட்ட வேணாம்.')
+                        : context.tr('Pilots see your price and reply with theirs. We confirm with you before anything is final.',
+                            'பைலட்ஸ் உங்க விலையை பாத்து அவங்க விலையை சொல்லுவாங்க. கன்பார்ம் பண்றதுக்கு முன்னாடி உங்ககிட்ட கேப்போம்.'),
                     style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
               ],
             ],
@@ -501,7 +511,7 @@ class _BookScreenState extends State<BookScreen> {
           value: _agree,
           activeColor: Brand.navy,
           onChanged: (v) => setState(() => _agree = v ?? false),
-          title: Text(context.tr('I agree to the Terms, passenger rules and cancellation policy', 'விதிமுறைகள், பயணி விதிகள், ரத்து கொள்கையை ஏற்கிறேன்')),
+          title: Text(context.tr('I agree to the Terms, passenger rules and cancellation policy', 'விதிமுறைகள், பயணி விதிகள், ரத்து கொள்கையை ஏற்குறேன்')),
           subtitle: _err['agree'] != null ? Text(_err['agree']!, style: const TextStyle(color: Brand.red)) : null,
           secondary: IconButton(icon: const Icon(Icons.open_in_new, size: 20), onPressed: () => openUrl('${s.config['terms']}')),
         ),

@@ -180,6 +180,9 @@ CREATE TABLE IF NOT EXISTS bookings (
   seat_codes VARCHAR(60) NULL,
   seats_fare INT NULL,
   seats_pilot INT NULL,
+  ref_fare INT NULL,
+  passenger_rating INT NULL,
+  passenger_note VARCHAR(255) NOT NULL DEFAULT '',
   created_at DATETIME NOT NULL,
   updated_at DATETIME NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -256,6 +259,19 @@ CREATE TABLE IF NOT EXISTS rides (
   updated_at DATETIME NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE INDEX idx_rides_status ON rides (status, ride_date);
+
+-- A Pilot's own costs (diesel, maintenance, toll, ...) so the Pilot can see the profit. Optional.
+CREATE TABLE IF NOT EXISTS pilot_expenses (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  pilot_id INT NOT NULL,
+  booking_id INT NULL,
+  kind VARCHAR(20) NOT NULL,
+  amount INT NOT NULL,
+  note VARCHAR(150) NOT NULL DEFAULT '',
+  spent_on DATE NOT NULL,
+  created_at DATETIME NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE INDEX idx_pexp_pilot ON pilot_expenses (pilot_id, spent_on);
 
 -- Owner-editable website settings (texts, ad, toggles) and contact cards.
 CREATE TABLE IF NOT EXISTS settings (

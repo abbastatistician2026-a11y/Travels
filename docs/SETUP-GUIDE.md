@@ -416,9 +416,26 @@ If everything works, the site is ready. Share `https://YOUR-ADDRESS` and `https:
 
 ---
 
+### G7. Own prices, Pilot money, "Guide me" and themes
+
+**Prices both ways.** Passengers can name their own price for **any** trip (also fixed fares and Pilot rides). Pilots see every price **in their hand** — UniGo's share (Site settings → Rides, prices & privacy) is taken off first. When a Pilot sends a price, the passenger sees it **with** the share added. During the launch offer both amounts are the same. Both sides always see the **normal price** as a guide: passengers see the total payable, Pilots see the in-hand amount. An own price on a Pilot ride waits for that Pilot to accept or change it (Pilot app → My rides).
+
+**Passenger privacy.** Pilots never see the passenger's name or number unless you tick **Show the passenger's name and number to Pilots** (off by default). Pilots get the pickup / drop points and a "Call UniGo" button instead. WhatsApp texts to Pilots follow the same switch.
+
+**Pilot money (Pilot app → My money, website Pilot panel → My money).** Rides done, passengers picked, total earned and the overall rating (never per passenger). After a trip a Pilot can add costs (diesel, service, toll, food, other) — optional — to see the profit for this month and all time. Only the Pilot sees these numbers.
+
+**Rating passengers.** After a trip the Pilot can give the passenger 1–5 stars. Only you see it: on the booking page ("Pilot rated passenger") and as "⭐ x from Pilots" next to the customer. A rating of 1–2 stars also sends you a WhatsApp alert.
+
+**Saved prices.** When a Pilot offers a ride on a route they used before, their last price per seat (and seat prices) are filled in; they can change them.
+
+**"Guide me" (hidden).** Tick **"Guide me" price tips for Pilots** in Site settings → Rides, prices & privacy when enough trips and costs are recorded. Pilots then get a suggested price per seat from what similar trips were done for and the normal price, never below their own cost per km plus a profit.
+
+**Theme.** The website and both apps follow the phone's light / dark setting by default. People can switch: website — the 🌓 button at the top; apps — Account → Theme (Same as phone / Light / Dark). The admin pages stay light.
+
 ## Part I — Messages: free mode
 
 This is how UniGo works out of the box.
+
 
 ### I1. What gets sent automatically
 

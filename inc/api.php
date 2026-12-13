@@ -139,6 +139,7 @@ function booking_json(array $b, string $for = 'customer'): array {
         $p = in_array($b['status'], ['matched', 'payment_review', 'paid', 'completed'], true) ? pilot_of($b) : null;
         $j += [
             'fare_mode' => $b['fare_mode'], 'fare' => $b['fare_per_seat'] !== null ? (int) $b['fare_per_seat'] + (int) $b['extra_per_seat'] : null,
+            'ref_fare' => !empty($b['ref_fare']) ? (int) $b['ref_fare'] : null,
             'unit' => unit_label($b), 'total' => $b['total_amount'] !== null ? (int) $b['total_amount'] : null,
             'discount' => (int) $b['discount'] + (int) $b['offer_discount'] + (int) $b['adv_discount'],
             'pay_choice' => $b['pay_choice'], 'pay_mode' => pay_mode(), 'paid' => (bool) $b['paid_at'],

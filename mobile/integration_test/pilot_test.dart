@@ -40,7 +40,7 @@ void main() {
     await tap(t, find.byType(Switch));
     await waitFor(t, find.text('You are online'));
 
-    for (final tab in ['Requests', 'My rides', 'Earnings', 'Account']) {
+    for (final tab in ['Requests', 'My rides', 'My money', 'Account']) {
       await tap(t, find.text(tab).last);
       await t.pump(const Duration(seconds: 2));
     }

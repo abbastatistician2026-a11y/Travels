@@ -102,7 +102,7 @@ class _TripScreenState extends State<TripScreen> with WidgetsBindingObserver {
           TextField(controller: reason, decoration: InputDecoration(labelText: context.tr('Reason (optional)', 'காரணம் (விருப்பம்)'))),
         ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(context.tr('Keep booking', 'வேண்டாம்'))),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(context.tr('Keep booking', 'வேணாம்'))),
           FilledButton(style: FilledButton.styleFrom(backgroundColor: Brand.red, foregroundColor: Colors.white), onPressed: () => Navigator.pop(context, true),
               child: Text(context.tr('Yes, cancel', 'ஆம், ரத்து'))),
         ],
@@ -178,7 +178,7 @@ class _TripScreenState extends State<TripScreen> with WidgetsBindingObserver {
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(leading: const Icon(Icons.local_police, color: Brand.red), title: Text(context.tr('Call 112 (Police / Emergency)', '112 அழைக்க (காவல் / அவசரம்)')), onTap: () => callPhone('112')),
-          ListTile(leading: const Icon(Icons.support_agent, color: Brand.navy), title: Text(context.tr('Call UniGo', 'UniGo-வை அழைக்க')), onTap: () => callPhone('${s.config['support_phone']}')),
+          ListTile(leading: Icon(Icons.support_agent, color: context.head), title: Text(context.tr('Call UniGo', 'UniGo-வை அழைக்க')), onTap: () => callPhone('${s.config['support_phone']}')),
           if ('${_b!['track_url']}'.isNotEmpty)
             ListTile(leading: const Icon(Icons.share_location, color: Brand.green), title: Text(context.tr('Share my live trip with family', 'குடும்பத்துடன் லைவ் பயணத்தை பகிர்')),
                 onTap: () => SharePlus.instance.share(ShareParams(text: '${context.tr('Track my UniGo ride live', 'என் UniGo பயணத்தை லைவாக பாருங்க')}: ${_b!['track_url']}'))),
@@ -211,16 +211,16 @@ class _TripScreenState extends State<TripScreen> with WidgetsBindingObserver {
     return ListView(padding: const EdgeInsets.all(16), children: [
       Row(children: [StatusChip('${b['status']}', '${b['status_label']}'), const Spacer(), Text('${b['type_label']}', style: const TextStyle(color: Brand.muted))]),
       const SizedBox(height: 12),
-      Text('${b['from']} → ${b['to']}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Brand.navy)),
+      Text('${b['from']} → ${b['to']}', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: context.head)),
       const SizedBox(height: 6),
       Text('📅 ${niceDate(b['date'])} · ⏰ ${niceTime(b['time'])}${b['type'] != 'full' ? ' · 💺 ${b['seats']}' : ''}', style: const TextStyle(fontSize: 15)),
       if ('${b['seat_codes'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text('💺 ${context.tr('Seats', 'சீட்கள்')}: ${b['seat_codes']}')),
       if (b['seg_status'] == 'pending')
         Padding(
           padding: const EdgeInsets.only(top: 8),
-          child: Text(context.tr("You are joining a Pilot's ride on the way. The Pilot will check the price for your part of the route — we tell you as soon as they accept.",
-                  'நீங்க வழியில் ஒரு பைலட்டின் ரைடில் சேர்கிறீங்க. உங்க பகுதிக்கான விலையை பைலட் சரிபார்ப்பார் — ஏற்றதும் சொல்வோம்.'),
-              style: const TextStyle(color: Brand.navy, fontWeight: FontWeight.w600)),
+          child: Text(context.tr('The Pilot is checking your price — we tell you as soon as they say OK.',
+                  'பைலட் உங்க விலையை பாத்துட்டு இருக்காங்க — ஓகே சொன்னதும் சொல்றோம்.'),
+              style: TextStyle(color: context.head, fontWeight: FontWeight.w600)),
         ),
       Padding(
         padding: const EdgeInsets.only(top: 4),
@@ -237,13 +237,13 @@ class _TripScreenState extends State<TripScreen> with WidgetsBindingObserver {
         child: Row(children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(context.tr('Fare', 'கட்டணம்'), style: const TextStyle(color: Brand.muted)),
-            Text(b['fare'] != null ? '${b['fare_mode'] == 'offer' && b['status'] == 'requested' ? '${context.tr('Your offer', 'உங்க விலை')}: ' : ''}${rupees(b['fare'])} ${b['unit']}' : context.tr('Waiting for Pilot quotes', 'பைலட் விலைக்காக காத்திருக்கிறோம்'),
+            Text(b['fare'] != null ? '${b['fare_mode'] == 'offer' && b['status'] == 'requested' ? '${context.tr('Your offer', 'உங்க விலை')}: ' : ''}${rupees(b['fare'])} ${b['unit']}' : context.tr('Waiting for Pilot quotes', 'பைலட் விலைக்காக காத்திருக்குறோம்'),
                 style: const TextStyle(fontWeight: FontWeight.w700)),
             if ((b['discount'] as num? ?? 0) > 0) Text('${context.tr('Discount', 'தள்ளுபடி')}: −${rupees(b['discount'])}', style: const TextStyle(color: Brand.green)),
           ])),
           if (total != null) Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Text(context.tr('Total', 'மொத்தம்'), style: const TextStyle(color: Brand.muted)),
-            Text(rupees(total), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Brand.navy)),
+            Text(rupees(total), style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: context.head)),
             Text(b['pay_choice'] == 'cash' ? context.tr('Cash to Pilot', 'பைலட்டிடம் பணம்') : (b['paid'] == true ? context.tr('Paid ✓', 'செலுத்தப்பட்டது ✓') : context.tr('Pay online', 'ஆன்லைன்')),
                 style: const TextStyle(fontSize: 12, color: Brand.muted)),
           ]),
@@ -263,7 +263,7 @@ class _TripScreenState extends State<TripScreen> with WidgetsBindingObserver {
           padding: const EdgeInsets.all(14),
           child: Column(children: [
             Row(children: [
-              CircleAvatar(radius: 28, backgroundColor: Brand.cream,
+              CircleAvatar(radius: 28, backgroundColor: context.soft,
                   backgroundImage: '${pilot['photo']}'.isNotEmpty ? NetworkImage('${pilot['photo']}') : null,
                   child: '${pilot['photo']}'.isEmpty ? const Text('🧑‍✈️', style: TextStyle(fontSize: 26)) : null),
               const SizedBox(width: 12),

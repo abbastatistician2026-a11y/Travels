@@ -29,11 +29,11 @@ if (is_post()) {
         $line = "{$r2['from_place']} → {$r2['to_place']}, " . date('d M', strtotime($r2['ride_date'])) . ($r2['ride_time'] ? ' ' . date('g:i A', strtotime($r2['ride_time'])) : '');
         if ($a === 'publish' && $r['status'] !== 'published') {
             notify_whatsapp(null, $pl['phone'], 'pilot', bi("Your UniGo ride $line is approved and live on the website. You get " . money($r2['pilot_fare']) . " per person for {$r2['seats_total']} seats." . ($r2['admin_note'] ? " Note: {$r2['admin_note']}" : ''),
-                "உங்கள் UniGo பயணம் $line ஏற்கப்பட்டது, இப்போ வெப்சைட்டில் இருக்கு. ஒருவருக்கு " . money($r2['pilot_fare']) . ", {$r2['seats_total']} இருக்கைகள்.") . "\n" . url('pilot/?tab=rides'));
+                "உங்க UniGo பயணம் $line ஏற்கப்பட்டது, இப்போ வெப்சைட்டில் இருக்கு. ஒருவருக்கு " . money($r2['pilot_fare']) . ", {$r2['seats_total']} சீட்டுகள்.") . "\n" . url('pilot/?tab=rides'));
             flash('Ride published on the website.');
         } elseif ($a === 'reject') {
             notify_whatsapp(null, $pl['phone'], 'pilot', bi("Your UniGo ride offer $line was not approved." . (post('admin_note') ? ' Reason: ' . post('admin_note') : ''),
-                "உங்கள் UniGo பயணம் $line ஏற்கப்படவில்லை." . (post('admin_note') ? ' காரணம்: ' . post('admin_note') : '')));
+                "உங்க UniGo பயணம் $line ஏற்கப்படல." . (post('admin_note') ? ' காரணம்: ' . post('admin_note') : '')));
             flash('Ride rejected. Pilot informed.');
         } else flash('Ride saved.');
     }

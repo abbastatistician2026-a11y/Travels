@@ -9,7 +9,7 @@ if (is_post()) {
         update('pilots', (int) $pl['id'], ['status' => $to, 'online' => $to === 'approved' ? $pl['online'] : 0]);
         if ($to === 'approved' && $pl['status'] !== 'approved') {
             notify_whatsapp(null, $pl['phone'], 'pilot', bi("Welcome to UniGo, {$pl['name']}! You are now an approved Pilot. Log in with your mobile number, email or username and your password:",
-                "UniGo-க்கு வரவேற்கிறோம், {$pl['name']}! நீங்கள் இப்போது அங்கீகரிக்கப்பட்ட பைலட். உங்கள் மொபைல் எண் / இமெயில் / யூசர்நேம் மற்றும் பாஸ்வேர்டு கொண்டு உள்நுழையுங்கள்:") . "\n" . url('login.php?role=pilot'));
+                "UniGo-க்கு வரவேற்குறோம், {$pl['name']}! நீங்க இப்போது அங்கீகரிக்கப்பட்ட பைலட். உங்க மொபைல் எண் / இமெயில் / யூசர்நேம் மற்றும் பாஸ்வேர்டு கொண்டு உள்நுழையுங்க:") . "\n" . url('login.php?role=pilot'));
         }
         flash("{$pl['name']} is now $to.");
     }

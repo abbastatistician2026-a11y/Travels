@@ -99,14 +99,16 @@ function booking_submit(array &$v, ?array $ride, callable $emailOk, callable $re
         $unit = (int) $rq['unit']; $pilotFare = (int) $rq['pilot']; $listFare = $rq['list'] ?? null; $tp['mode'] = 'fixed'; $tp['km'] = $rq['km'];
     }
     $extra = max(0, min(5000, (int) $v['extra']));
-    // Passengers may name their own price instead of an ESTIMATE (or when there is no price);
-    // fixed fares (airport fixed fares, packages, Pilot rides) stay fixed.
-    $canOffer = !$ride && $tp['mode'] !== 'fixed';
-    if ($unit !== null && !($canOffer && $v['price_choice'] === 'offer')) {
+    // Passengers may name their own price for any trip (also fixed fares and Pilot rides).
+    // The normal price is kept as a reference for both sides (ref_fare = total payable per seat / cab).
+    $refFare = $unit;
+    $offer = $v['price_choice'] === 'offer';
+    if ($unit !== null && !$offer) {
         $mode = $tp['mode']; $fare = $unit;
-    } elseif ($canOffer && $v['price_choice'] === 'offer') {
+    } elseif ($offer) {
         $mode = 'offer'; $fare = (int) $v['offer']; $extra = 0;
         if ($fare < 100 || $fare > 100000) $errors['offer'] = 'Enter the amount you want to offer (₹100 or more)';
+        if ($rq && $rq['ok']) $pilotFare = pilot_amount_for($fare);   // the Pilot sees it in hand and accepts or changes it
     } else {
         $mode = 'request'; $fare = null;
     }
@@ -156,13 +158,16 @@ function booking_submit(array &$v, ?array $ride, callable $emailOk, callable $re
             'travel_date' => $v['date'], 'travel_time' => $v['time'], 'seats' => $v['seats'],
             'fare_mode' => $mode, 'fare_per_seat' => $fare, 'list_fare' => $mode === 'fixed' ? $listFare : null, 'est_km' => $tp['km'] ?? null,
             'vehicle' => $type === 'full' ? $veh : null, 'round_trip' => $ret ? 1 : 0,
-            'pilot_fare' => in_array($mode, ['fixed', 'estimate'], true) ? $pilotFare : null, 'extra_per_seat' => $extra,
+            'pilot_fare' => in_array($mode, ['fixed', 'estimate'], true) || ($ride && $mode === 'offer') ? $pilotFare : null, 'extra_per_seat' => $extra,
+            'ref_fare' => $refFare,
             'ride_id' => $ride['id'] ?? null,
             'coupon_code' => $coupon['code'] ?? null, 'notes' => mb_substr($v['notes'], 0, 500), 'pay_choice' => $payChoice,
             'status' => 'requested', 'created_at' => now(), 'updated_at' => now(),
         ]);
-        if ($rq) update('bookings', $id, ['seg_status' => $rq['part'] ? 'pending' : null, 'seg_km' => $rq['part'] ? $rq['km'] : null,
-            'seat_codes' => $rq['seat_codes'], 'seats_fare' => $rq['seats_fare'], 'seats_pilot' => $rq['seats_pilot']]);
+        // On a ride: a part on the way, or the passenger's own price, waits for the Pilot to accept (or change) the price.
+        $segWait = $rq && ($rq['part'] || $mode === 'offer');
+        if ($rq) update('bookings', $id, ['seg_status' => $segWait ? 'pending' : null, 'seg_km' => $rq['part'] ? $rq['km'] : null,
+            'seat_codes' => $rq['seat_codes'], 'seats_fare' => $mode === 'offer' ? null : $rq['seats_fare'], 'seats_pilot' => $mode === 'offer' ? null : $rq['seats_pilot']]);
         // Two passengers picked the same seat at the same moment: the later booking gives way.
         $clash = false;
         if ($rq && $rq['seat_codes']) foreach (rows("SELECT seat_codes FROM bookings WHERE ride_id = ? AND id < ? AND status <> 'cancelled' AND seat_codes IS NOT NULL", [$ride['id'], $id]) as $o) {
@@ -176,10 +181,10 @@ function booking_submit(array &$v, ?array $ride, callable $emailOk, callable $re
         if ($coupon) coupon_use($coupon['code'], -1);
         $b = booking_recalc($id);
         booking_log($id, 'requested', 'Booking placed (' . $mode . ')' . ($ride ? " on Pilot {$ride['pilot_name']}'s ride #{$ride['id']}" : '')
-            . ($rq && $rq['part'] ? " — joins on the way ({$rq['km']} km), waiting for the Pilot to accept the price" : '')
+            . ($rq && $rq['part'] ? " — joins on the way ({$rq['km']} km)" : '') . ($segWait ? ', waiting for the Pilot to accept the price' : '')
             . ($rq && $rq['seat_codes'] ? " — seats {$rq['seat_codes']}" : ''), 'customer');
         notify_new_booking($b);
-        if ($rq && $rq['part']) notify_seg_request($b, $ride);
+        if ($segWait) notify_seg_request($b, $ride);
         else $b = ride_auto_match($b);
     }
     return [[], $b];

@@ -121,7 +121,7 @@ page_head('Booking ' . $b['ref'], ['noindex' => true]);
     case 'requested': ?>
       <h3 data-i18n="bv.reqT">We have your booking 🎉</h3>
       <p><span data-i18n="bv.reqD">Our team will call you shortly on</span> <strong><?= e(show_phone($c['phone'])) ?></strong> <span data-i18n="bv.reqD2">to confirm the details.</span></p>
-      <?php if (($b['seg_status'] ?? '') === 'pending'): ?><p class="alert alert-info" data-i18n="bv.segWait">You are joining a Pilot's ride on the way. The Pilot will check the price for your part of the route — we tell you as soon as they accept.</p><?php endif; ?>
+      <?php if (($b['seg_status'] ?? '') === 'pending'): ?><p class="alert alert-info" data-i18n="bv.segWait2">The Pilot is checking your price — we tell you as soon as they say OK.</p><?php endif; ?>
       <?php if ($b['fare_mode'] === 'request'): ?><p class="small" data-i18n="bv.reqPrice">You asked for a price — we are collecting the best price from our Pilots.</p><?php endif; ?>
       <?php break;
     case 'confirmed': ?>

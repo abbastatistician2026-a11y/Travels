@@ -29,6 +29,9 @@ DirectoryIndex index.php
   ExpiresByType image/svg+xml "access plus 30 days"
   ExpiresByType image/png "access plus 30 days"
   ExpiresByType image/webp "access plus 30 days"
+  ExpiresByType image/jpeg "access plus 30 days"
+  ExpiresByType image/x-icon "access plus 30 days"
+  ExpiresByType font/woff2 "access plus 1 year"
 </IfModule>
 AddType application/manifest+json .webmanifest
 <Files "sw.js">
@@ -36,5 +39,11 @@ AddType application/manifest+json .webmanifest
   Header set Service-Worker-Allowed "/"
 </Files>
 <IfModule mod_deflate.c>
-  AddOutputFilterByType DEFLATE text/html text/css application/javascript image/svg+xml application/json application/manifest+json
+  AddOutputFilterByType DEFLATE text/html text/css text/javascript application/javascript image/svg+xml application/json application/manifest+json
+</IfModule>
+# Versioned CSS / JS / images (?v=…) can be cached for long: a new upload changes the URL.
+<IfModule mod_headers.c>
+  <FilesMatch "\.(css|js|png|webp|jpg|jpeg|svg|woff2)$">
+    Header set Cache-Control "public, max-age=2592000"
+  </FilesMatch>
 </IfModule>

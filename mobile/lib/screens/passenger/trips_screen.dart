@@ -71,7 +71,7 @@ class TripsScreenState extends State<TripsScreen> {
                                       StatusChip('${b['status']}', '${b['status_label']}'),
                                     ]),
                                     const SizedBox(height: 8),
-                                    Text('${b['from']} → ${b['to']}', style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: Brand.navy)),
+                                    Text('${b['from']} → ${b['to']}', style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: context.head)),
                                     const SizedBox(height: 4),
                                     Text('${niceDate(b['date'])} · ${niceTime(b['time'])} · ${b['type_label']}${b['type'] != 'full' ? ' · ${b['seats']} ${context.tr('seat(s)', 'சீட்')}' : ''}',
                                         style: const TextStyle(color: Brand.muted)),

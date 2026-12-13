@@ -13,13 +13,17 @@ class Session extends ChangeNotifier {
   Map<String, dynamic>? user;
   bool ready = false;
   bool tamil = false;
+  /// 'system' (same as the phone, default), 'light' or 'dark'.
+  String theme = 'system';
   String? startupError;
 
   bool get loggedIn => user != null;
 
   Future<void> start() async {
     try {
-      tamil = (await SharedPreferences.getInstance()).getBool('tamil') ?? false;
+      final prefs = await SharedPreferences.getInstance();
+      tamil = prefs.getBool('tamil') ?? false;
+      theme = prefs.getString('theme') ?? 'system';
     } catch (_) {}
     Api.instance.onLoggedOut = () {
       user = null;
@@ -80,6 +84,12 @@ class Session extends ChangeNotifier {
     await Api.instance.clearToken();
     user = null;
     notifyListeners();
+  }
+
+  Future<void> setTheme(String v) async {
+    theme = const ['light', 'dark'].contains(v) ? v : 'system';
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setString('theme', theme);
   }
 
   Future<void> setTamil(bool v) async {

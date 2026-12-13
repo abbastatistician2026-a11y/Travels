@@ -21,8 +21,8 @@ if (is_post()) {
         if ($b && $fare >= 100) {
             q('DELETE FROM quotes WHERE booking_id = ? AND pilot_id = ?', [$b['id'], $pid]);
             insert('quotes', ['booking_id' => $b['id'], 'pilot_id' => $pid, 'fare_per_seat' => $fare, 'note' => mb_substr(post('note'), 0, 200), 'created_at' => now()]);
-            notify_whatsapp((int) $b['id'], (string) cfg('owner.phone'), 'owner', "Pilot {$me['name']} quoted " . money($fare) . ' ' . unit_label($b) . " for {$b['ref']} (" . trip_line($b) . '). ' . admin_link($b), $b['ref']);
-            flash('Your price was sent to UniGo.', 'ok');
+            notify_whatsapp((int) $b['id'], (string) cfg('owner.phone'), 'owner', "Pilot {$me['name']} quoted " . money($fare) . ' in hand ' . unit_label($b) . ' (passenger pays ' . money(customer_price_for($fare)) . ") for {$b['ref']} (" . trip_line($b) . '). ' . admin_link($b), $b['ref']);
+            flash('Your price was sent to UniGo. Passenger pays ' . money(customer_price_for($fare)) . '.', 'ok');
         } else flash('Enter a price of ₹100 or more.', 'err');
         $tab = 'requests';
     }
@@ -83,6 +83,18 @@ if (is_post()) {
         $tab = 'rides';
     }
 
+    if ($a === 'expense_add') {
+        $err = pilot_expense_add($pid, ['kind' => post('kind'), 'amount' => (int) post('amount'), 'note' => post('note'), 'date' => post('date'), 'booking_id' => (int) post('booking_id')]);
+        flash($err ?: 'Saved.', $err ? 'err' : 'ok');
+        $tab = 'money';
+    }
+    if ($a === 'expense_del') { pilot_expense_delete($pid, (int) post('id')); flash('Deleted.'); $tab = 'money'; }
+    if ($a === 'rate') {
+        $err = pilot_rate_passenger($pid, (int) post('booking_id'), (int) post('rating'), post('note'));
+        flash($err ?: 'Thank you!', $err ? 'err' : 'ok');
+        $tab = 'money';
+    }
+
     if ($a === 'close_ride') {
         q("UPDATE rides SET status = 'closed', updated_at = ? WHERE id = ? AND pilot_id = ?", [now(), (int) post('ride_id'), $pid]);
         flash('Ride closed.'); $tab = 'rides';
@@ -93,15 +105,18 @@ if (is_post()) {
 $me = current_pilot();
 $trips = rows("SELECT b.*, c.name AS cname, c.phone AS cphone FROM bookings b JOIN customers c ON c.id = b.customer_id
     WHERE b.pilot_id = ? AND b.status IN ('matched','payment_review','paid') ORDER BY b.travel_date, b.travel_time", [$pid]);
-$done = rows("SELECT b.*, f.pilot_rating FROM bookings b LEFT JOIN feedback f ON f.booking_id = b.id WHERE b.pilot_id = ? AND b.status = 'completed' ORDER BY b.completed_at DESC LIMIT 20", [$pid]);
+$done = pilot_done_list($pid);
+// Any open request: Pilots can send their own price. Prices are shown IN HAND for the Pilot.
 $requests = rows("SELECT b.*, (SELECT fare_per_seat FROM quotes q WHERE q.booking_id = b.id AND q.pilot_id = ?) AS my_quote FROM bookings b
-    WHERE b.status IN ('requested','confirmed') AND b.pilot_id IS NULL AND b.fare_mode IN ('request','offer','estimate') AND b.travel_date >= ? ORDER BY b.travel_date LIMIT 50", [$pid, date('Y-m-d')]);
+    WHERE b.status IN ('requested','confirmed') AND b.pilot_id IS NULL AND b.ride_id IS NULL AND b.travel_date >= ? ORDER BY b.travel_date LIMIT 50", [$pid, date('Y-m-d')]);
+$stats = pilot_stats($pid);
+$month = pilot_stats($pid, date('Y-m-01'));
+$showPax = show_passenger_details();
+$saved = pilot_saved_prices($pid);
 $myRides = rows('SELECT * FROM rides WHERE pilot_id = ? ORDER BY ride_date DESC, id DESC LIMIT 30', [$pid]);
 $segs = seg_requests($pid);
 $maxSeats = vehicle_max_seats((string) $me['vehicle_type']);
 $layout = seat_layout((string) $me['vehicle_type']);
-$earned = 0; foreach ($done as $d) $earned += pilot_total($d);
-$rating = pilot_rating($pid);
 page_head('Pilot app', ['noindex' => true]);
 ?>
 <section class="page-top"><div class="container" style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap">
@@ -117,15 +132,16 @@ page_head('Pilot app', ['noindex' => true]);
 <div class="container" style="padding-bottom:60px">
   <?= flashes() ?>
   <div class="kpis">
-    <div class="kpi"><span data-i18n="pa.trips">My trips</span><strong><?= count($trips) ?></strong></div>
-    <div class="kpi"><span data-i18n="pa.done">Completed trips</span><strong><?= count($done) ?></strong></div>
-    <div class="kpi"><span data-i18n="pa.earned">Earned (last 20 trips)</span><strong><?= money($earned) ?></strong></div>
-    <div class="kpi"><span data-i18n="pa.rating">Your rating</span><strong><?= $rating ? '⭐ ' . $rating : '—' ?></strong></div>
+    <div class="kpi"><span data-i18n="pa.kRides">Rides done</span><strong><?= $stats['rides'] ?></strong></div>
+    <div class="kpi"><span data-i18n="pa.kPax">Passengers picked</span><strong><?= $stats['passengers'] ?></strong></div>
+    <div class="kpi"><span data-i18n="pa.kEarned">Total earned</span><strong><?= money($stats['earned']) ?></strong></div>
+    <div class="kpi"><span data-i18n="pa.rating">Your rating</span><strong><?= $stats['rating'] ? '⭐ ' . $stats['rating'] : '—' ?></strong></div>
   </div>
   <div class="filters">
     <a class="<?= $tab === 'trips' ? 'on' : '' ?>" href="?tab=trips" data-i18n="pa.trips">My trips</a>
     <a class="<?= $tab === 'rides' ? 'on' : '' ?>" href="?tab=rides"><span data-i18n="pa.rides2">Request passengers</span> <?= $segs ? '<span class="count">' . count($segs) . '</span>' : '' ?></a>
     <a class="<?= $tab === 'requests' ? 'on' : '' ?>" href="?tab=requests"><span data-i18n="pa.requests">Price requests</span> <?= $requests ? '<span class="count">' . count($requests) . '</span>' : '' ?></a>
+    <a class="<?= $tab === 'money' ? 'on' : '' ?>" href="?tab=money"><span data-i18n="pa.money">My money</span> <?= ($n = count(array_filter($done, fn($d) => $d['can_rate']))) ? '<span class="count">' . $n . '</span>' : '' ?></a>
   </div>
 
   <?php if ($tab === 'trips'): ?>
@@ -143,7 +159,7 @@ page_head('Pilot app', ['noindex' => true]);
             <div class="small"><?= e($b['ref']) ?> · <?= e(date('D d M, g:i A', strtotime($b['travel_date'] . ' ' . $b['travel_time']))) ?> · <?= (int) $b['seats'] ?> seat(s) · <span data-i18n="pa.youGet">You get</span> <?= money(pilot_total($b)) ?></div>
             <?php if (is_cash($b) && $b['total_amount'] !== null): ?><div class="cash-due small">💵 <span data-i18n="pa.collect">Cash trip — collect from customer:</span> <strong><?= money($b['total_amount']) ?></strong></div><?php endif; ?>
             <?php if ($fl = flight_line($b)): ?><div class="small">✈️ <?= e($fl) ?></div><?php endif; ?>
-            <div class="small">👤 <?= e($b['cname']) ?> · <a href="tel:+<?= e($b['cphone']) ?>"><?= e(show_phone($b['cphone'])) ?></a> · 📍 <?= e($b['pickup_address']) ?>
+            <div class="small"><?php if ($showPax): ?>👤 <?= e($b['cname']) ?> · <a href="tel:+<?= e($b['cphone']) ?>"><?= e(show_phone($b['cphone'])) ?></a><?php else: ?>📞 <a href="tel:+<?= e(support_phone()) ?>" data-i18n="pa.callUnigo">Call UniGo to reach the passenger</a><?php endif; ?> · 📍 <?= e($b['pickup_address']) ?>
               <?php if ($l = gmaps_link($b['pickup_lat'], $b['pickup_lng'], true)): ?> · <a href="<?= e($l) ?>" target="_blank" rel="noopener" data-i18n="pa.navPickup">Navigate to pickup</a><?php endif; ?></div>
             <?php if ($b['drop_address'] || $b['drop_lat']): ?><div class="small">🏁 <?= e($b['drop_address']) ?><?php if ($l = gmaps_link($b['drop_lat'], $b['drop_lng'], true)): ?> · <a href="<?= e($l) ?>" target="_blank" rel="noopener" data-i18n="pa.navDrop">Navigate to drop</a><?php endif; ?></div><?php endif; ?>
           </div>
@@ -163,19 +179,17 @@ page_head('Pilot app', ['noindex' => true]);
         </div>
       <?php endforeach; ?>
     </div>
-    <?php if ($done): ?><div class="panel"><h3 data-i18n="pa.done">Completed trips</h3>
-      <?php foreach ($done as $b): ?><div class="trip"><div><strong><?= e($b['from_place']) ?> → <?= e($b['to_place']) ?></strong><div class="small"><?= e($b['ref']) ?> · <?= e(date('d M', strtotime($b['travel_date']))) ?> · <?= money(pilot_total($b)) ?></div></div><span><?= $b['pilot_rating'] ? '⭐ ' . (int) $b['pilot_rating'] : '' ?></span></div><?php endforeach; ?>
-    </div><?php endif; ?>
 
   <?php elseif ($tab === 'rides'): ?>
     <?php if ($segs): ?>
-    <div class="panel" id="onway"><h3 data-i18n="pa.segT">Passengers joining on the way — please confirm the price</h3>
+    <div class="panel" id="onway"><h3 data-i18n="pa.segT2">Passengers waiting for your OK</h3>
       <p class="small" data-i18n="pa.segD">The price is worked out per km in the same proportion as your full-ride price. Accept it, or type your price per seat.</p>
       <?php foreach ($segs as $b): ?>
         <div class="trip">
-          <div><strong><?= e($b['from_place']) ?> → <?= e($b['to_place']) ?></strong> <span class="small">(~<?= (int) $b['seg_km'] ?> km)</span>
+          <div><strong><?= e($b['from_place']) ?> → <?= e($b['to_place']) ?></strong> <?php if ($b['seg_km']): ?><span class="small">(~<?= (int) $b['seg_km'] ?> km)</span><?php endif; ?>
             <div class="small"><span data-i18n="pa.onRide">On your ride</span> <?= e($b['ride_from'] . ' → ' . $b['ride_to']) ?> · <?= e(date('D d M', strtotime($b['travel_date']))) ?> · <?= (int) $b['seats'] ?> seat(s)</div>
-            <div class="small"><span data-i18n="pa.suggested">Suggested for you:</span> <strong><?= money((int) $b['pilot_fare']) ?></strong>/seat (<span data-i18n="pa.fullRide">full ride</span> <?= money((int) $b['ride_pilot_fare']) ?>) · <span data-i18n="pa.youGet">You get</span> <?= money(pilot_total($b)) ?></div></div>
+            <?php if ($b['fare_mode'] === 'offer'): ?><div class="small">💰 <span data-i18n="pa.paxOffers">Passenger's own price, in your hand:</span> <strong><?= money((int) $b['pilot_fare']) ?></strong>/seat<?php if ($rf = booking_ref_in_hand($b)): ?> · <span data-i18n="pa.normal">Normal</span> <?= money($rf) ?><?php endif; ?> · <span data-i18n="pa.youGet">You get</span> <?= money(pilot_total($b)) ?></div>
+            <?php else: ?><div class="small"><span data-i18n="pa.suggested">Suggested for you:</span> <strong><?= money((int) $b['pilot_fare']) ?></strong>/seat (<span data-i18n="pa.fullRide">full ride</span> <?= money((int) $b['ride_pilot_fare']) ?>) · <span data-i18n="pa.youGet">You get</span> <?= money(pilot_total($b)) ?></div><?php endif; ?></div>
           <form method="post" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><?= csrf_field() ?><input type="hidden" name="booking_id" value="<?= (int) $b['id'] ?>">
             <div class="money-input" style="width:130px"><span>₹</span><input name="fare" type="number" min="50" step="10" placeholder="<?= (int) $b['pilot_fare'] ?>"></div>
             <button class="btn btn-gold btn-sm" name="action" value="seg_ok" data-i18n="pa.segOk">Accept</button>
@@ -184,7 +198,7 @@ page_head('Pilot app', ['noindex' => true]);
       <?php endforeach; ?>
     </div>
     <?php endif; ?>
-    <form method="post" class="panel">
+    <form method="post" class="panel" id="offerForm" data-saved="<?= e(json_encode($saved)) ?>" data-guide="<?= pilot_guide_on() ? '1' : '0' ?>">
       <?= csrf_field() ?><input type="hidden" name="action" value="offer_ride">
       <h3 data-i18n="pa.offerT2">Request passengers — post your trip, seats &amp; price per seat</h3>
       <p class="small" style="margin-bottom:12px" data-i18n="pa.offerD">Tell us your trip and the minimum you expect per person. UniGo checks it, adds it to the website and customers book your seats.</p>
@@ -197,9 +211,11 @@ page_head('Pilot app', ['noindex' => true]);
         <div class="field"><label data-i18n="pa.timeOpt">Time (optional)</label><input name="time" type="time"></div>
       </div>
       <div class="row">
-        <div class="field"><label data-i18n="pa.pricePerSeat">Your price per seat (₹)</label><div class="money-input"><span>₹</span><input name="fare" type="number" min="100" step="10" required placeholder="800"></div></div>
+        <div class="field"><label data-i18n="pa.pricePerSeat2">Your price per seat — in your hand (₹)</label><div class="money-input"><span>₹</span><input name="fare" type="number" min="100" step="10" required placeholder="800"></div>
+          <p class="small" id="priceHint" aria-live="polite"></p></div>
         <div class="field"><label><span data-i18n="pa.seatsAvail">Seats available</span> (max <?= $maxSeats ?>)</label><input name="seats" type="number" min="1" max="<?= $maxSeats ?>" value="<?= min(4, $maxSeats) ?>" required></div>
       </div>
+      <?php if (pilot_guide_on()): ?><div class="guide-box"><button type="button" class="btn btn-navy btn-sm" id="guideBtn" data-i18n="pa.guide">🧭 Guide me</button><div id="guideOut" class="small" aria-live="polite"></div></div><?php endif; ?>
       <p class="small" data-i18n="pa.onwayNote">Passengers can also join on the way (a town between From and To). You confirm their price first.</p>
       <?php if (seat_select_on() && $layout): ?>
         <details class="field"><summary data-i18n="pa.seatPricesT">Different price for each seat? (optional)</summary>
@@ -227,22 +243,55 @@ page_head('Pilot app', ['noindex' => true]);
       <?php endforeach; ?>
     </div>
 
+  <?php elseif ($tab === 'money'): ?>
+    <div class="panel">
+      <h3 data-i18n="pa.moneyT">My money</h3>
+      <div class="money-grid">
+        <div><span class="small" data-i18n="pa.thisMonth">This month</span><strong><?= money($month['earned']) ?></strong><small><span data-i18n="pa.spent">Spent</span> <?= money($month['expenses']) ?> · <span data-i18n="pa.profit">Profit</span> <b class="<?= $month['profit'] < 0 ? 'neg' : 'pos' ?>"><?= money($month['profit']) ?></b></small></div>
+        <div><span class="small" data-i18n="pa.allTime">All time</span><strong><?= money($stats['earned']) ?></strong><small><span data-i18n="pa.spent">Spent</span> <?= money($stats['expenses']) ?> · <span data-i18n="pa.profit">Profit</span> <b class="<?= $stats['profit'] < 0 ? 'neg' : 'pos' ?>"><?= money($stats['profit']) ?></b></small></div>
+      </div>
+      <p class="small" data-i18n="pa.moneyD">Adding your costs is optional — it only helps you see your real profit. Only you can see it.</p>
+    </div>
+    <form method="post" class="panel"><?= csrf_field() ?><input type="hidden" name="action" value="expense_add">
+      <h3 data-i18n="pa.addExp">➕ Add a cost</h3>
+      <div class="chip-pick"><?php $i = 0; foreach (EXPENSE_KINDS as $k => $lbl): ?><label><input type="radio" name="kind" value="<?= e($k) ?>" <?= $i++ ? '' : 'checked' ?>><span data-i18n="pa.exp.<?= e($k) ?>"><?= e($lbl) ?></span></label><?php endforeach; ?></div>
+      <div class="row">
+        <div class="field"><label data-i18n="pa.amount">Amount (₹)</label><div class="money-input"><span>₹</span><input name="amount" type="number" min="1" required inputmode="numeric"></div></div>
+        <div class="field"><label data-i18n="bk.date">Date</label><input name="date" type="date" value="<?= date('Y-m-d') ?>" max="<?= date('Y-m-d') ?>"></div>
+      </div>
+      <div class="field"><label data-i18n="bf.notes">Note (optional)</label><input name="note" maxlength="150"></div>
+      <button class="btn btn-gold" data-i18n="pa.save">Save</button>
+    </form>
+    <?php if ($done): ?><div class="panel"><h3 data-i18n="pa.done">Completed trips</h3>
+      <p class="small" data-i18n="pa.rateD">Rate your passengers — only UniGo sees it.</p>
+      <?php foreach ($done as $d): ?><div class="trip"><div><strong><?= e($d['from']) ?> → <?= e($d['to']) ?></strong><div class="small"><?= e(date('d M', strtotime($d['date']))) ?> · <?= (int) $d['seats'] ?> <span data-i18n="pa.seatsW">seat(s)</span> · <?= money($d['earned']) ?></div></div>
+        <div style="text-align:right"><?php if ($d['rated']): ?><span class="small">⭐ <?= (int) $d['rated'] ?></span>
+        <?php elseif ($d['can_rate']): ?><form method="post" class="rate-pax"><?= csrf_field() ?><input type="hidden" name="action" value="rate"><input type="hidden" name="booking_id" value="<?= (int) $d['id'] ?>">
+          <span class="stars"><?php for ($i = 5; $i >= 1; $i--): ?><input type="radio" id="r<?= (int) $d['id'] . '_' . $i ?>" name="rating" value="<?= $i ?>" required><label for="r<?= (int) $d['id'] . '_' . $i ?>" title="<?= $i ?>">★</label><?php endfor; ?></span>
+          <button class="btn btn-ghost btn-sm" data-i18n="pa.rate">Rate passenger</button></form><?php endif; ?></div></div><?php endforeach; ?>
+    </div><?php endif; ?>
+    <?php $exps = pilot_expenses_list($pid); if ($exps): ?><div class="panel"><h3 data-i18n="pa.costs">My costs</h3>
+      <?php foreach ($exps as $x): ?><div class="trip"><div><strong><?= e($x['label']) ?></strong> <?= money($x['amount']) ?><div class="small"><?= e(date('d M Y', strtotime($x['date']))) ?><?= $x['note'] !== '' ? ' · ' . e($x['note']) : '' ?></div></div>
+        <form method="post" data-confirm="Delete this cost?"><?= csrf_field() ?><input type="hidden" name="action" value="expense_del"><input type="hidden" name="id" value="<?= (int) $x['id'] ?>"><button class="link small" data-i18n="pa.del">Delete</button></form></div><?php endforeach; ?>
+    </div><?php endif; ?>
+
   <?php else: ?>
     <div class="panel">
-      <p class="small" style="margin-bottom:10px" data-i18n="pa.reqD">Quote your price for these trips. UniGo picks the best one.</p>
+      <p class="small" style="margin-bottom:10px" data-i18n="pa.reqD2">Send your price (what you want in your hand) for any trip. UniGo picks the best one.</p>
       <?php if (!$requests): ?><p data-i18n="pa.none">Nothing right now.</p><?php endif; ?>
       <?php foreach ($requests as $b): ?>
         <div class="trip">
           <div><strong><?= e($b['from_place']) ?> → <?= e($b['to_place']) ?></strong>
             <div class="small"><?= e(TRIP_TYPES[$b['trip_type']]) ?> · <?= e(date('D d M, g:i A', strtotime($b['travel_date'] . ' ' . $b['travel_time']))) ?> · <?= (int) $b['seats'] ?> seat(s)</div>
-            <?php if ($b['fare_mode'] === 'offer'): ?><div class="small">💰 Customer offers <?= money($b['fare_per_seat']) ?> <?= e(unit_label($b)) ?></div><?php endif; ?>
-            <?php if ($b['fare_mode'] === 'estimate'): ?><div class="small">📏 Website estimate <?= money($b['fare_per_seat']) ?> <?= e(unit_label($b)) ?><?= $b['est_km'] ? ' · ~' . (int) $b['est_km'] . ' km' : '' ?> — send your final price</div><?php endif; ?>
+            <?php $ih = booking_in_hand($b); ?>
+            <?php if ($b['fare_mode'] === 'offer'): ?><div class="small">💰 <span data-i18n="pa.paxOffers">Passenger's own price, in your hand:</span> <strong><?= money($ih) ?></strong> <?= e(unit_label($b)) ?><?php if ($rf = booking_ref_in_hand($b)): ?> · <span data-i18n="pa.normal">Normal</span> <?= money($rf) ?><?php endif; ?></div>
+            <?php elseif ($ih !== null): ?><div class="small">📏 <span data-i18n="pa.inHand">In your hand:</span> <strong><?= money($ih) ?></strong> <?= e(unit_label($b)) ?><?= $b['est_km'] ? ' · ~' . (int) $b['est_km'] . ' km' : '' ?></div><?php endif; ?>
             <?php if ((int) $b['extra_per_seat'] > 0): ?><div class="small"><span class="badge green">+<?= money($b['extra_per_seat']) ?> extra</span> <?= e(unit_label($b)) ?> from the customer</div><?php endif; ?>
             <?php if ($b['trip_type'] === 'full' && $b['vehicle']): ?><div class="small">🚘 <?= e(VEHICLES[$b['vehicle']] ?? $b['vehicle']) ?><?= $b['round_trip'] ? ' · Return trip' : ' · One way' ?></div><?php endif; ?>
             <?php if ($b['my_quote']): ?><div class="small"><span data-i18n="pa.yourQuote">Your price</span>: <strong><?= money($b['my_quote']) ?></strong></div><?php endif; ?>
           </div>
           <form method="post" class="inline-btn" style="max-width:260px"><?= csrf_field() ?><input type="hidden" name="action" value="quote"><input type="hidden" name="booking_id" value="<?= (int) $b['id'] ?>">
-            <input name="fare" type="number" min="100" step="10" placeholder="₹ <?= e(unit_label($b)) ?>" required><button class="btn btn-gold btn-sm" data-i18n="pa.quote">Send price</button></form>
+            <input name="fare" type="number" min="100" step="10" placeholder="₹ <?= e(unit_label($b)) ?>" value="<?= $b['my_quote'] ? (int) $b['my_quote'] : '' ?>" required><button class="btn btn-gold btn-sm" data-i18n="pa.quote">Send price</button></form>
         </div>
       <?php endforeach; ?>
     </div>
@@ -250,6 +299,52 @@ page_head('Pilot app', ['noindex' => true]);
 </div>
 <?= places_datalist() ?>
 <script>
+(() => {   // ride offer: reuse saved prices, show the normal price and what passengers pay, "Guide me"
+  const f = document.getElementById('offerForm'); if (!f) return;
+  const saved = JSON.parse(f.dataset.saved || '[]'), key = s => (s || '').toLowerCase().replace(/[^a-z]/g, '');
+  const base = (document.querySelector('meta[name=base]')?.content || '/') + 'api/pilot-price.php';
+  const fare = f.elements.fare, hint = document.getElementById('priceHint'), T = (k, d) => (window.t ? t(k, d) : d);
+  const rs = n => '₹' + Number(n).toLocaleString('en-IN');
+  let timer = null;
+  function fill() {
+    const s = saved.find(x => key(x.from) === key(f.elements.from.value) && key(x.to) === key(f.elements.to.value));
+    if (!s) return;
+    if (!fare.value) fare.value = s.fare;
+    if (s.seat_prices) for (const [c, v] of Object.entries(s.seat_prices)) { const i = f.elements['seat_price[' + c + ']']; if (i && !i.value) i.value = v; }
+    hint.dataset.saved = '1';
+  }
+  async function info(guide) {
+    const q = new URLSearchParams({ from: f.elements.from.value, to: f.elements.to.value, fare: fare.value || '', seats: f.elements.seats.value, guide: guide ? '1' : '' });
+    const r = await fetch(base + '?' + q).then(r => r.json()).catch(() => null);
+    if (!r || !r.ok) return null;
+    const parts = [];
+    if (hint.dataset.saved) parts.push('💾 ' + T('pa.savedUsed', 'Your last price for this route is filled in — change it if you like.'));
+    if (r.in_hand) parts.push(T('pa.normalHand', 'Normal price in hand:') + ' ' + rs(r.in_hand) + ' · ' + T('pa.paxPays', 'passenger pays') + ' ' + rs(r.passenger_pays));
+    if (r.pays_for) parts.push(T('pa.yourPays', 'For your price, passengers pay') + ' ' + rs(r.pays_for));
+    hint.textContent = parts.join(' · ');
+    return r;
+  }
+  const later = () => { clearTimeout(timer); timer = setTimeout(() => { fill(); info(false); }, 400); };
+  ['from', 'to'].forEach(n => f.elements[n].addEventListener('change', later));
+  fare.addEventListener('input', later);
+  const gb = document.getElementById('guideBtn');
+  gb?.addEventListener('click', async () => {
+    const out = document.getElementById('guideOut');
+    if (f.elements.from.value.length < 2 || f.elements.to.value.length < 2) { out.textContent = T('pa.fromToFirst', 'Enter From and To first.'); return; }
+    out.textContent = '…';
+    const r = await info(true), g = r && r.guide, ta = document.documentElement.lang === 'ta';
+    if (!g) { out.textContent = T('pa.noData', 'Not enough data yet.'); return; }
+    out.innerHTML = '';
+    if (g.ok) {
+      const b = document.createElement('div'); b.className = 'guide-pick';
+      b.textContent = T('pa.suggest', 'Suggested:') + ' ' + rs(g.suggest) + ' (' + rs(g.low) + ' – ' + rs(g.high) + ')';
+      const use = document.createElement('button'); use.type = 'button'; use.className = 'btn btn-gold btn-sm'; use.textContent = T('pa.usePrice', 'Use this price');
+      use.onclick = () => { fare.value = g.suggest; later(); };
+      b.append(' ', use); out.append(b);
+    }
+    for (const l of g.lines || []) { const p = document.createElement('p'); p.textContent = ta ? l.ta : l.en; out.append(p); }
+  });
+})();
 (() => {
   const btn = document.getElementById('liveBtn'); if (!btn) return;
   const st = document.getElementById('liveStatus'), csrf = document.querySelector('meta[name=csrf]').content;

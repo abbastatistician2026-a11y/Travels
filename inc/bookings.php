@@ -3,7 +3,7 @@
 
 /** Shown to customers wherever a pickup time is mentioned. */
 const TIME_NOTE = 'This is a share taxi: pickup and drop times may vary from the plan (mostly EARLIER), so please be ready early. The Pilot calls before pickup and waits at most 10 minutes at the pickup point.';
-const TIME_NOTE_TA = 'இது ஷேர் டாக்ஸி: பிக்அப், டிராப் நேரம் மாறலாம் (பெரும்பாலும் முன்னதாக), அதனால் சீக்கிரமே தயாராக இருங்கள். பைலட் வருவதற்கு முன் போன் பண்ணுவார்; பிக்அப் இடத்தில் அதிகபட்சம் 10 நிமிடம் மட்டுமே காத்திருப்பார்.';
+const TIME_NOTE_TA = 'இது ஷேர் டாக்ஸி: பிக்அப், டிராப் நேரம் மாறலாம் (பெரும்பாலும் முன்னதாக), அதனால் சீக்கிரமே தயாராக இருங்க. பைலட் வருவதற்கு முன் போன் பண்ணுவாங்க; பிக்அப் இடத்தில் அதிகபட்சம் 10 நிமிடம் மட்டுமே காத்திருப்பார்.';
 const RULES_EN = 'Rules: no alcohol, drugs or fighting in the car — the Pilot can stop the trip and ask such passengers to get down, with no refund.';
 const RULES_TA = 'விதி: காரில் மது, போதைப் பொருள், சண்டை கூடாது — அப்படி இருந்தால் பைலட் பயணத்தை நிறுத்தி இறக்கி விடலாம், பணம் திரும்ப கிடையாது.';
 
@@ -461,7 +461,7 @@ function notify_customer(array $b, string $text, string $subject = ''): void {
     notify_whatsapp((int) $b['id'], $c['phone'], 'customer', $text, $b['ref']);
     if ($c['email'] && $subject) {
         notify_email((int) $b['id'], $c['email'], 'customer', "UniGo: $subject ({$b['ref']})",
-            email_layout($subject, '<p>' . nl2br(e($text)) . '</p><p><a href="' . e(booking_link($b)) . '">View your booking / உங்கள் புக்கிங்கை பாருங்கள்</a></p>'));
+            email_layout($subject, '<p>' . nl2br(e($text)) . '</p><p><a href="' . e(booking_link($b)) . '">View your booking / உங்க புக்கிங்கை பாருங்க</a></p>'));
     }
 }
 /** "Pay ₹X online" / "Pay ₹X cash to the Pilot" lines for a booking. */
@@ -469,7 +469,7 @@ function pay_line(array $b): array {
     if ($b['total_amount'] === null) return ['', ''];
     $amt = money($b['total_amount']);
     return is_cash($b)
-        ? ["Please pay $amt in cash to your Pilot.", "$amt-ஐ பைலட்டிடம் ரொக்கமாக (cash) கொடுங்கள்."]
+        ? ["Please pay $amt in cash to your Pilot.", "$amt-ஐ பைலட்டிடம் ரொக்கமாக (cash) கொடுங்க."]
         : ["Amount: $amt" . ((int) $b['adv_discount'] ? ' (you saved ' . money($b['adv_discount']) . ' by paying online)' : '') . '.',
            "தொகை: $amt" . ((int) $b['adv_discount'] ? ' (ஆன்லைனில் கட்டியதால் ' . money($b['adv_discount']) . ' சேமிப்பு)' : '') . '.'];
 }
@@ -478,7 +478,7 @@ function notify_new_booking(array $b): void {
     $c = customer_of($b);
     notify_customer($b, bi(
         "Hi {$c['name']}, we got your UniGo booking {$b['ref']}: " . trip_line($b) . ". We will call you soon to confirm. " . TIME_NOTE,
-        "வணக்கம் {$c['name']}, உங்கள் UniGo புக்கிங் {$b['ref']} கிடைத்தது: " . trip_line($b) . ". உறுதி செய்ய சீக்கிரம் போன் பண்றோம். " . TIME_NOTE_TA
+        "வணக்கம் {$c['name']}, உங்க UniGo புக்கிங் {$b['ref']} கிடைத்தது: " . trip_line($b) . ". உறுதி செய்ய சீக்கிரம் போன் பண்றோம். " . TIME_NOTE_TA
     ) . "\n" . booking_link($b), 'Booking received / புக்கிங் கிடைத்தது');
     notify_whatsapp((int) $b['id'], (string) cfg('owner.phone'), 'owner',
         "New UniGo booking {$b['ref']}: " . trip_line($b) . ' (' . (PAY_CHOICES[$b['pay_choice']] ?? 'Online') . "). Call {$c['name']} on " . show_phone($c['phone']) . ' to confirm. ' . admin_link($b), $b['ref']);
@@ -488,7 +488,7 @@ function notify_confirmed(array $b): void {
     $amt = $b['total_amount'] !== null ? money($b['total_amount']) : '';
     notify_customer($b, bi(
         "Your UniGo booking {$b['ref']} is confirmed" . ($amt ? " at $amt" : '') . ". We are now finding a Pilot for you. You will get the Pilot details soon.",
-        "உங்கள் UniGo புக்கிங் {$b['ref']} உறுதி ஆகிவிட்டது" . ($amt ? " — $amt" : '') . ". இப்போ உங்களுக்கு ஒரு பைலட்டை பார்க்கிறோம். பைலட் விவரம் சீக்கிரம் அனுப்புவோம்."
+        "உங்க UniGo புக்கிங் {$b['ref']} உறுதி ஆயிடுச்சு" . ($amt ? " — $amt" : '') . ". இப்போ உங்களுக்கு ஒரு பைலட்டை பார்க்குறோம். பைலட் விவரம் சீக்கிரம் அனுப்புவோம்."
     ) . "\n" . booking_link($b), 'Booking confirmed / புக்கிங் உறுதி');
 }
 function notify_matched(array $b): void {
@@ -498,19 +498,19 @@ function notify_matched(array $b): void {
     $drop = $b['drop_address'] ? $b['drop_address'] . ($b['drop_lat'] ? ' (map: ' . gmaps_link($b['drop_lat'], $b['drop_lng'], true) . ')' : '') : '';
     $cash = is_cash($b) && $b['total_amount'] !== null ? money($b['total_amount']) : '';
     notify_whatsapp((int) $b['id'], $p['phone'], 'pilot', bi(
-        "New UniGo trip {$b['ref']}: " . trip_line($b) . ($fl ? ". $fl" : '') . ".\nCustomer: {$c['name']}, " . show_phone($c['phone']) . ".\nPickup: $pick"
+        "New UniGo trip {$b['ref']}: " . trip_line($b) . ($fl ? ". $fl" : '') . ".\n" . passenger_contact_en($c) . ".\nPickup: $pick"
             . ($drop ? ".\nDrop: $drop" : '') . '.' . ($cash ? "\nCASH trip: collect $cash from the customer." : "\nThe trip is confirmed once the customer pays online."),
-        "புதிய UniGo பயணம் {$b['ref']}: " . trip_line($b) . ". வாடிக்கையாளர்: {$c['name']}, " . show_phone($c['phone']) . '.'
-            . ($cash ? " ரொக்கப் பயணம்: வாடிக்கையாளரிடம் $cash வாங்குங்கள்." : ' வாடிக்கையாளர் ஆன்லைனில் கட்டியதும் பயணம் உறுதி.')
+        "புது UniGo ட்ரிப் {$b['ref']}: " . trip_line($b) . '. ' . passenger_contact_ta($c) . '.'
+            . ($cash ? " கேஷ் ட்ரிப்: பயணிகிட்ட $cash வாங்கிக்கோங்க." : ' பயணி ஆன்லைன்ல பணம் கட்டினதும் ட்ரிப் கன்பார்ம்.')
     ) . "\nPilot app: " . url('pilot/'), $b['ref']);
     if (is_cash($b)) { owner_email($b, 'Pilot matched — cash trip', 'The booking has been matched with a Pilot. The customer pays cash to the Pilot.'); return; }
     $amt = $b['total_amount'] !== null ? money($b['total_amount']) : '';
     notify_customer($b, bi(
         "Your Pilot for {$b['ref']}: {$p['name']}, " . pilot_contact_en($p) . ", {$p['vehicle_type']} {$p['vehicle_no']}. "
             . ($amt ? "Please pay $amt online to confirm your trip:" : 'We will send your fare soon. Your booking:'),
-        "{$b['ref']}-க்கு உங்கள் பைலட்: {$p['name']}, " . pilot_contact_ta($p) . ", {$p['vehicle_type']} {$p['vehicle_no']}. "
-            . ($amt ? "பயணத்தை உறுதி செய்ய $amt ஆன்லைனில் கட்டுங்கள்:" : 'கட்டணத்தை சீக்கிரம் அனுப்புவோம். உங்கள் புக்கிங்:')
-    ) . "\n" . booking_link($b), $amt ? 'Pilot assigned — please pay / பைலட் ரெடி — பணம் கட்டுங்கள்' : 'Pilot assigned / பைலட் ரெடி');
+        "{$b['ref']}-க்கு உங்க பைலட்: {$p['name']}, " . pilot_contact_ta($p) . ", {$p['vehicle_type']} {$p['vehicle_no']}. "
+            . ($amt ? "பயணத்தை உறுதி செய்ய $amt ஆன்லைனில் கட்டுங்க:" : 'கட்டணத்தை சீக்கிரம் அனுப்புவோம். உங்க புக்கிங்:')
+    ) . "\n" . booking_link($b), $amt ? 'Pilot assigned — please pay / பைலட் ரெடி — பணம் கட்டுங்க' : 'Pilot assigned / பைலட் ரெடி');
     owner_email($b, 'Pilot matched — waiting for payment', 'The booking has been matched with a Pilot. Customer and Pilot details are below.');
 }
 /** Cash trip: confirmed as soon as a Pilot is assigned and the fare is known (no online payment). */
@@ -531,14 +531,14 @@ function notify_paid(array $b): void {
     $cash = is_cash($b);
     $text = bi(
         ($cash ? '' : 'Payment received. ') . "Your UniGo trip {$b['ref']} is CONFIRMED: " . trip_line($b) . ". Pilot {$p['name']} (" . pilot_contact_en($p) . ") will pick you up. $payEn " . TIME_NOTE . ' ' . RULES_EN,
-        ($cash ? '' : 'பணம் கிடைத்தது. ') . "உங்கள் UniGo பயணம் {$b['ref']} உறுதி: " . trip_line($b) . ". பைலட் {$p['name']} (" . pilot_contact_ta($p) . ") உங்களை அழைத்துச் செல்வார். $payTa " . TIME_NOTE_TA . ' ' . RULES_TA
+        ($cash ? '' : 'பணம் கிடைத்தது. ') . "உங்க UniGo பயணம் {$b['ref']} உறுதி: " . trip_line($b) . ". பைலட் {$p['name']} (" . pilot_contact_ta($p) . ") உங்களை அழைத்துச் செல்வாங்க. $payTa " . TIME_NOTE_TA . ' ' . RULES_TA
     ) . "\nE-ticket / இ-டிக்கெட்: " . ticket_link($b) . "\nLive tracking (share with family) / நேரலை டிராக்கிங்: " . track_link($b);
     notify_whatsapp((int) $b['id'], $c['phone'], 'customer', $text, $b['ref']);
     if ($c['email']) {
         $rules = '<ol style="margin:6px 0 0 18px;padding:0">' . implode('', array_map(fn($r) => '<li>' . e($r) . '</li>', PASSENGER_RULES)) . '</ol>';
         notify_email((int) $b['id'], $c['email'], 'customer', "UniGo: Trip confirmed / பயணம் உறுதி — e-ticket ({$b['ref']})", email_layout('Trip confirmed — your e-ticket / பயணம் உறுதி',
             '<p>' . nl2br(e(bi("Hi {$c['name']}, your trip is confirmed. $payEn Your e-ticket (PDF) is attached.",
-                "வணக்கம் {$c['name']}, உங்கள் பயணம் உறுதி. $payTa உங்கள் இ-டிக்கெட் (PDF) இணைக்கப்பட்டுள்ளது."))) . '</p>' . email_table(booking_rows($b, $c, $p, true))
+                "வணக்கம் {$c['name']}, உங்க பயணம் உறுதி. $payTa உங்க இ-டிக்கெட் (PDF) இணைக்கப்பட்டுள்ளது."))) . '</p>' . email_table(booking_rows($b, $c, $p, true))
             . '<div style="background:#FFF7E6;border:1px solid #D4A23A;border-radius:10px;padding:12px;margin-top:14px"><b>Passenger rules / பயணி விதிகள்</b>' . $rules
             . '<p style="margin:8px 0 0">' . e(RULES_TA) . '</p></div>'
             . '<p style="margin-top:14px"><a href="' . e(track_link($b)) . '">🚖 Live tracking / டிராக்கிங்</a> · <a href="' . e(booking_link($b)) . '">View booking / புக்கிங்</a> · <a href="' . e(ticket_link($b)) . '">Download e-ticket / டிக்கெட்</a></p>'),
@@ -546,9 +546,9 @@ function notify_paid(array $b): void {
     }
     notify_whatsapp((int) $b['id'], $p['phone'], 'pilot', bi(
         ($cash ? "CASH trip {$b['ref']} confirmed: " . trip_line($b) . ". Collect " . money($b['total_amount']) . " from the customer." : "Payment received for {$b['ref']}. Trip confirmed: " . trip_line($b) . '.')
-            . " Customer {$c['name']} " . show_phone($c['phone']) . '.',
-        ($cash ? "ரொக்கப் பயணம் {$b['ref']} உறுதி. வாடிக்கையாளரிடம் " . money($b['total_amount']) . ' வாங்குங்கள்.' : "{$b['ref']} பணம் வந்துவிட்டது. பயணம் உறுதி.")
-            . " வாடிக்கையாளர் {$c['name']} " . show_phone($c['phone']) . '.'
+            . ' ' . passenger_contact_en($c) . '.',
+        ($cash ? "கேஷ் ட்ரிப் {$b['ref']} கன்பார்ம். பயணிகிட்ட " . money($b['total_amount']) . ' வாங்கிக்கோங்க.' : "{$b['ref']} பணம் வந்தாச்சு. ட்ரிப் கன்பார்ம்.")
+            . ' ' . passenger_contact_ta($c) . '.'
     ), $b['ref']);
     owner_email($b, $cash ? 'Cash trip confirmed' : 'Payment received — travel confirmed', $cash ? 'Pilot assigned and fare known. The customer pays cash to the Pilot.' : 'Payment is complete. The trip is confirmed for the customer and the Pilot.');
 }
@@ -560,13 +560,13 @@ function notify_tracking_started(int $pilotId): void {
         if (abs(strtotime($b['travel_date'] . ' ' . $b['travel_time']) - time()) > 12 * 3600) continue;
         update('bookings', (int) $b['id'], ['tracking_notified' => 1]);
         notify_customer($b, bi("Your UniGo Pilot for {$b['ref']} has started. See the car live (you can share this link with family):",
-            "உங்கள் UniGo பைலட் கிளம்பிவிட்டார். காரை நேரலையாக பாருங்கள் (இந்த லிங்கை குடும்பத்துடன் பகிரலாம்):") . "\n" . track_link($b),
-            'Your Pilot is on the way / பைலட் வருகிறார்');
+            "உங்க UniGo பைலட் கிளம்பிவிட்டார். காரை நேரலையாக பாருங்க (இந்த லிங்கை குடும்பத்துடன் பகிரலாம்):") . "\n" . track_link($b),
+            'Your Pilot is on the way / பைலட் வருகுறாங்க');
     }
 }
 function notify_completed(array $b, ?array $coupon): void {
     $en = 'Thank you for riding with UniGo! Please rate your Pilot and car, or tell us if there was any problem.';
-    $ta = 'UniGo-வில் பயணம் செய்ததற்கு நன்றி! பைலட்டையும் காரையும் மதிப்பிடுங்கள், ஏதாவது பிரச்சனை இருந்தால் சொல்லுங்கள்.';
+    $ta = 'UniGo-வில் பயணம் செய்ததற்கு நன்றி! பைலட்டையும் காரையும் மதிப்பிடுங்க, ஏதாவது பிரச்சனை இருந்தால் சொல்லுங்க.';
     if ($coupon) {
         $en .= " Gift for your next ride: use code {$coupon['code']} for " . coupon_describe($coupon) . ' (valid 30 days).';
         $ta .= " அடுத்த பயணத்துக்கு பரிசு: கோடு {$coupon['code']} — " . coupon_describe($coupon) . ' (30 நாள் வரை).';
@@ -578,7 +578,7 @@ function notify_cancelled(array $b): void {
         : ((int) $b['refund_percent'] === 0 && $b['paid_at'] && !is_cash($b) ? 'As per our cancellation policy, there is no refund for this cancellation.' : '');
     $refundTa = $b['refund_amount'] ? money($b['refund_amount']) . ' (' . $b['refund_percent'] . '%) பணம் 5–7 வேலை நாட்களில் திரும்ப வரும்.'
         : ((int) $b['refund_percent'] === 0 && $b['paid_at'] && !is_cash($b) ? 'ரத்து விதிப்படி இதற்கு பணம் திரும்ப கிடையாது.' : '');
-    notify_customer($b, bi("Your UniGo booking {$b['ref']} (" . trip_line($b) . ") is cancelled. $refund", "உங்கள் UniGo புக்கிங் {$b['ref']} ரத்து ஆனது. $refundTa"),
+    notify_customer($b, bi("Your UniGo booking {$b['ref']} (" . trip_line($b) . ") is cancelled. $refund", "உங்க UniGo புக்கிங் {$b['ref']} ரத்து ஆனது. $refundTa"),
         'Booking cancelled / புக்கிங் ரத்து');
     if ($p = pilot_of($b)) notify_whatsapp((int) $b['id'], $p['phone'], 'pilot', bi("UniGo trip {$b['ref']} (" . trip_line($b) . ') is CANCELLED.', "UniGo பயணம் {$b['ref']} ரத்து ஆனது."), $b['ref']);
     owner_email($b, 'Booking cancelled by ' . $b['cancelled_by'], "Reason: {$b['cancel_reason']}. $refund");
@@ -804,8 +804,8 @@ function booking_pilot_declined(array $b, array $pilot, string $reason = ''): ar
         'declined_count' => (int) ($b['declined_count'] ?? 0) + 1, 'declined_at' => now()]);
     $b = booking_set_status($b, 'confirmed', [], 'Pilot ' . $pilot['name'] . ' declined' . ($reason !== '' ? ": $reason" : ''), 'pilot');
     notify_customer($b, bi("Sorry, the Pilot for your UniGo trip {$b['ref']} (" . trip_line($b) . ") could not take it. We are finding another Pilot. Tip: add a little extra to your fare and Pilots accept it faster:",
-        "மன்னிக்கவும், உங்கள் பயணம் {$b['ref']}-ஐ பைலட்டால் எடுக்க முடியவில்லை. வேறு பைலட்டை பார்க்கிறோம். கொஞ்சம் கூடுதல் பணம் சேர்த்தால் சீக்கிரம் உறுதியாகும்:")
-        . "\n" . booking_link($b) . '#reask', 'Finding you another Pilot / வேறு பைலட்டை பார்க்கிறோம்');
+        "மன்னிக்கவும், உங்க பயணம் {$b['ref']}-ஐ பைலட்டால் எடுக்க முடியல. வேறு பைலட்டை பார்க்குறோம். கொஞ்சம் கூடுதல் பணம் சேர்த்தால் சீக்கிரம் உறுதியாகும்:")
+        . "\n" . booking_link($b) . '#reask', 'Finding you another Pilot / வேறு பைலட்டை பார்க்குறோம்');
     notify_whatsapp((int) $b['id'], (string) cfg('owner.phone'), 'owner', "Pilot {$pilot['name']} DECLINED {$b['ref']} (" . trip_line($b) . ')'
         . ($reason !== '' ? " — $reason" : '') . '. Please assign another Pilot. ' . admin_link($b), $b['ref']);
     owner_email($b, 'Pilot declined — assign another Pilot', 'Pilot ' . $pilot['name'] . ' declined this trip' . ($reason !== '' ? " ($reason)" : '') . '.');

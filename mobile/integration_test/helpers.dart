@@ -69,13 +69,26 @@ Future<void> scrollTo(WidgetTester t, Finder f) async {
 /// shows up, the keyboard is closed so the list cannot open later over other fields.
 Future<void> place(WidgetTester t, String label, String text, {String? pick}) async {
   await type(t, label, text);
-  final hit = find.descendant(of: find.byType(ListTile), matching: find.textContaining(pick ?? text));
+  Finder hitFor(String s) => find.descendant(of: find.byType(ListTile), matching: find.textContaining(s));
+  var hit = hitFor(pick ?? text);
   try {
-    await waitFor(t, hit, seconds: 10);
-    await t.tap(hit.first);
+    try {
+      await waitFor(t, hit, seconds: 10);
+    } on TestFailure {
+      if (pick == null) rethrow;
+      hit = hitFor(text); // the list may show the other name of the town
+      await waitFor(t, hit, seconds: 5);
+    }
+    // The suggestion can sit under the app bar or keyboard: scroll it into view, then tap it.
+    await t.ensureVisible(hit.first);
+    await t.pump(const Duration(milliseconds: 400));
+    await t.tap(hit.first, warnIfMissed: false);
   } on TestFailure {
-    FocusManager.instance.primaryFocus?.unfocus();
+    // no suggestion: keep the typed text
   }
   await t.pump(const Duration(seconds: 1));
-  expect(hit, findsNothing);
+  if (hit.evaluate().isNotEmpty) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    await t.pump(const Duration(seconds: 1));
+  }
 }

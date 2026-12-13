@@ -25,11 +25,17 @@ class UniGoApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SessionScope(
         session: session,
-        child: MaterialApp(
-          title: session.role.appName,
-          debugShowCheckedModeBanner: false,
-          theme: appTheme(),
-          home: const _Gate(),
+        child: ListenableBuilder(
+          listenable: session,
+          builder: (context, _) => MaterialApp(
+            title: session.role.appName,
+            debugShowCheckedModeBanner: false,
+            theme: appTheme(),
+            darkTheme: appTheme(dark: true),
+            // Light, dark, or the same as the phone (default) — Account → Settings.
+            themeMode: {'light': ThemeMode.light, 'dark': ThemeMode.dark}[session.theme] ?? ThemeMode.system,
+            home: const _Gate(),
+          ),
         ),
       );
 }

@@ -17,6 +17,8 @@ function page_head(string $title, array $o = []): void {
   <title><?= e($title) ?> — UniGo</title>
   <meta name="description" content="<?= e($desc) ?>">
   <meta name="theme-color" content="#14213D">
+  <meta name="color-scheme" content="light dark">
+  <script>try{var t=localStorage.getItem('unigo.theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
   <meta name="csrf" content="<?= e(csrf_token()) ?>">
   <?php if (!empty($o['noindex'])): ?><meta name="robots" content="noindex"><?php endif; ?>
   <link rel="icon" href="<?= e(asset('img/favicon.png')) ?>" type="image/png">
@@ -27,8 +29,9 @@ function page_head(string $title, array $o = []): void {
   <meta property="og:title" content="UniGo — <?= e($title) ?>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="<?= e(asset('css/style.css')) ?>">
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 </head>
 <body class="<?= e($o['body'] ?? '') ?>">
 <?php if (setting('announcement_en') !== ''): ?>
@@ -36,7 +39,7 @@ function page_head(string $title, array $o = []): void {
 <?php endif; ?>
 <header class="header">
   <div class="container">
-    <a href="<?= e(url('')) ?>" class="brand"><img src="<?= e(asset('img/unigo-logo.png')) ?>" alt="UniGo — by Unicorn Travel & Tourism"></a>
+    <a href="<?= e(url('')) ?>" class="brand"><img src="<?= e(asset('img/unigo-logo.png')) ?>" alt="UniGo — by Unicorn Travel & Tourism" width="184" height="44"></a>
     <nav class="nav">
       <a href="<?= e(url('#routes')) ?>" data-i18n="nav.routes">Routes</a>
       <a href="<?= e(url('#services')) ?>" data-i18n="nav.services">Services</a>
@@ -53,6 +56,7 @@ function page_head(string $title, array $o = []): void {
       <?php endif; ?>
     </nav>
     <div class="header-actions">
+      <button type="button" class="theme-btn" aria-label="Theme: same as device" title="Theme">🌓</button>
       <div class="lang-toggle" aria-label="Language"><button data-lang="en" class="active">EN</button><button data-lang="ta">தமிழ்</button></div>
       <a href="<?= e(url('book.php')) ?>" class="btn btn-gold btn-sm" data-i18n="btn.book">Book now</a>
       <button class="menu-btn" aria-label="Menu">☰</button>
@@ -154,7 +158,7 @@ function admin_head(string $title): void {
             . ($n ? ' <span class="count">' . $n . '</span>' : '') . '</a>';
     };
     ?><!DOCTYPE html>
-<html lang="en"><head>
+<html lang="en" data-theme="light"><head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex"><meta name="csrf" content="<?= e(csrf_token()) ?>">
   <title><?= e($title) ?> — UniGo Admin</title>
@@ -240,7 +244,7 @@ const HOURS_NOTE = 'Call us 9 AM – 7 PM on our landline +91 4144 454653. Outsi
 function hours_note(bool $html = true): string {
     $en = setting('hours_en') !== '' ? setting('hours_en') : HOURS_NOTE;
     if (!$html) return $en;
-    $ta = setting('hours_ta') !== '' ? setting('hours_ta') : 'காலை 9 – மாலை 7 மணி வரை எங்கள் லேண்ட்லைன் +91 4144 454653-ல் அழையுங்கள். வேலை நேரத்திற்குப் பிறகு மின்னஞ்சல் அனுப்புங்கள் — மறுநாள் காலை பதிலளிப்போம்.';
+    $ta = setting('hours_ta') !== '' ? setting('hours_ta') : 'காலை 9 – மாலை 7 மணி வரை எங்க லேண்ட்லைன் +91 4144 454653-ல் கூப்பிடுங்க. வேலை நேரத்திற்குப் பிறகு இமெயில் அனுப்புங்க — மறுநாள் காலை பதிலளிப்போம்.';
     return '<p class="hours-note" data-ta="' . e('🕘 ' . $ta) . '">🕘 ' . e($en) . '</p>';
 }
 

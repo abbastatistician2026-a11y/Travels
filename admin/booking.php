@@ -71,8 +71,8 @@ if (is_post()) {
     if ($a === 'reject_payment' && $b['status'] === 'payment_review') {
         $b = booking_set_status($b, 'matched', ['payment_ref' => null, 'payment_method' => null], 'UPI payment not found: ' . post('note'), 'owner');
         notify_customer($b, bi("We could not find your UPI payment for {$b['ref']}. Please check the transaction ID and try again, or call us.",
-            "{$b['ref']}-க்கான உங்கள் UPI பணம் எங்களுக்கு வரவில்லை. டிரான்ஸாக்ஷன் ID-ஐ சரிபார்த்து மீண்டும் அனுப்புங்கள், அல்லது எங்களை அழையுங்கள்.") . "\n" . booking_link($b),
-            'Payment not received / பணம் வரவில்லை');
+            "{$b['ref']}-க்கான உங்க UPI பணம் எங்களுக்கு வரல. டிரான்ஸாக்ஷன் ID-ஐ சரிபார்த்து மீண்டும் அனுப்புங்க, அல்லது எங்களை கூப்பிடுங்க.") . "\n" . booking_link($b),
+            'Payment not received / பணம் வரல');
         flash('Customer asked to pay again.');
     }
 
@@ -91,7 +91,7 @@ if (is_post()) {
         update('bookings', $id, ['refund_status' => 'refunded']);
         booking_log($id, 'cancelled', 'Refund marked done ' . post('ref'), 'owner');
         notify_customer($b, bi('Your refund of ' . money($b['refund_amount']) . " for {$b['ref']} has been sent. Ref: " . post('ref'),
-            "{$b['ref']}-க்கான " . money($b['refund_amount']) . ' பணம் திரும்ப அனுப்பப்பட்டது. Ref: ' . post('ref')), 'Refund sent / பணம் திரும்ப அனுப்பப்பட்டது');
+            "{$b['ref']}-க்கான " . money($b['refund_amount']) . ' பணம் திரும்ப அனுப்பியாச்சு. Ref: ' . post('ref')), 'Refund sent / பணம் திரும்ப அனுப்பியாச்சு');
         flash('Refund marked as done. Customer notified.');
     }
 
@@ -105,7 +105,7 @@ if (is_post()) {
         booking_log($id, $b['status'], $amt ? 'Offer applied: −₹' . $b['offer_discount'] . ' ' . post('offer_note') : 'Offer removed', 'owner');
         if ($amt) notify_customer($b, bi('Good news! We gave you a special offer of ' . money($b['offer_discount']) . " on your UniGo booking {$b['ref']}"
             . (post('offer_note') !== '' ? ' (' . post('offer_note') . ')' : '') . '.' . ($b['total_amount'] !== null ? ' New total: ' . money($b['total_amount']) . '.' : ''),
-            "நல்ல செய்தி! உங்கள் UniGo புக்கிங் {$b['ref']}-க்கு " . money($b['offer_discount']) . ' சிறப்பு தள்ளுபடி கொடுத்துள்ளோம்.' . ($b['total_amount'] !== null ? ' புதிய தொகை: ' . money($b['total_amount']) . '.' : ''))
+            "நல்ல செய்தி! உங்க UniGo புக்கிங் {$b['ref']}-க்கு " . money($b['offer_discount']) . ' சிறப்பு தள்ளுபடி கொடுத்துள்ளோம்.' . ($b['total_amount'] !== null ? ' புதிய தொகை: ' . money($b['total_amount']) . '.' : ''))
             . "\n" . booking_link($b), 'Offer applied / தள்ளுபடி');
         flash($amt ? 'Offer applied and the customer was told.' : 'Offer removed.');
     }
@@ -131,7 +131,7 @@ if (is_post()) {
         if ($b['status'] === 'matched' && $b['total_amount'] === null && $nb['total_amount'] !== null) {
             if (is_cash($nb)) confirm_cash($nb);
             else notify_customer($nb, bi("Your fare for UniGo booking {$nb['ref']} is " . money($nb['total_amount']) . '. Please pay online to confirm your trip:',
-                "உங்கள் UniGo புக்கிங் {$nb['ref']}-க்கு கட்டணம் " . money($nb['total_amount']) . '. பயணத்தை உறுதி செய்ய ஆன்லைனில் கட்டுங்கள்:') . "\n" . booking_link($nb),
+                "உங்க UniGo புக்கிங் {$nb['ref']}-க்கு கட்டணம் " . money($nb['total_amount']) . '. பயணத்தை உறுதி செய்ய ஆன்லைனில் கட்டுங்க:') . "\n" . booking_link($nb),
                 'Fare ready — please pay / கட்டணம் ரெடி');
         }
         flash('Booking updated.');
@@ -159,7 +159,8 @@ admin_head('Booking ' . $b['ref']);
     <div class="panel">
       <h3>Customer</h3>
       <p><strong><?= e($c['name']) ?></strong> · <?= e(show_phone($c['phone'])) ?><?= $c['email'] ? ' · ' . e($c['email']) : '' ?>
-        <?= $c['offers_optin'] ? ' <span class="badge green" title="Customer opted in to offers">🎁 wants offers</span>' : '' ?></p>
+        <?= $c['offers_optin'] ? ' <span class="badge green" title="Customer opted in to offers">🎁 wants offers</span>' : '' ?>
+        <?php if (($cr = customer_rating((int) $c['id'])) !== null): ?><span class="badge" title="Average rating Pilots gave this passenger (only you see it)">⭐ <?= $cr ?> from Pilots</span><?php endif; ?></p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
         <a class="btn btn-navy btn-sm" href="tel:+<?= e($c['phone']) ?>">📞 Call customer</a>
         <a class="btn wa-btn btn-sm" target="_blank" rel="noopener" href="<?= e(wa_link($c['phone'], "Hi {$c['name']}, this is UniGo about your booking {$b['ref']}.")) ?>">WhatsApp</a>
@@ -175,13 +176,15 @@ admin_head('Booking ' . $b['ref']);
         <?php endforeach; ?>
         <?php if ($ride): ?><dt>Pilot ride</dt><dd>Booked on ride #<?= (int) $ride['id'] ?> (<?= e($ride['from_place'] . ' → ' . $ride['to_place']) ?>, <a href="rides.php">Pilot rides</a>) — its Pilot is pre-selected below</dd><?php endif; ?>
         <?php if (!empty($b['seat_codes'])): ?><dt>Seats picked</dt><dd><?= e(implode(', ', array_map(fn($x) => SEAT_LAYOUTS[vehicle_class((string) ($ride['vehicle_type'] ?? ''))][$x] ?? $x, explode(',', $b['seat_codes'])))) ?></dd><?php endif; ?>
-        <?php if (!empty($b['seg_status'])): ?><dt>Joins on the way</dt><dd>~<?= (int) $b['seg_km'] ?> km of the ride · <?= $b['seg_status'] === 'pending' ? '<b>waiting for the Pilot to accept the price</b>' : 'price accepted by the Pilot' ?>
+        <?php if (!empty($b['seg_status'])): ?><dt><?= $b['seg_km'] ? 'Joins on the way' : 'Own price on a ride' ?></dt><dd><?= $b['seg_km'] ? '~' . (int) $b['seg_km'] . ' km of the ride · ' : 'Customer offered ' . money((int) $b['fare_per_seat']) . ' per seat · ' ?><?= $b['seg_status'] === 'pending' ? '<b>waiting for the Pilot to accept the price</b>' : 'price accepted by the Pilot' ?>
           <?php if ($b['seg_status'] === 'pending'): ?>
           <form method="post" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><?= csrf_field() ?>
             <input type="number" name="seg_pilot" min="0" placeholder="Pilot ₹/seat (<?= (int) $b['pilot_fare'] ?>)" style="width:170px">
             <button class="btn btn-gold btn-sm" name="action" value="seg_ok">Accept for the Pilot</button>
             <button class="btn btn-ghost btn-sm" name="action" value="seg_no" onclick="return confirm('Cancel this on-the-way booking?')">Pilot can't</button></form>
           <?php endif; ?></dd><?php endif; ?>
+        <?php if (!empty($b['ref_fare'])): ?><dt>Normal price</dt><dd><?= money((int) $b['ref_fare']) ?> <?= e(unit_label($b)) ?> (Pilot in hand <?= money((int) booking_ref_in_hand($b)) ?>)</dd><?php endif; ?>
+        <?php if ($b['passenger_rating'] !== null): ?><dt>Pilot rated passenger</dt><dd><?= str_repeat('★', (int) $b['passenger_rating']) ?> <?= e($b['passenger_note']) ?></dd><?php endif; ?>
         <dt>Fare mode</dt><dd><?= e(['fixed' => 'Fixed route / package fare', 'estimate' => 'Estimate from map distance' . ($b['est_km'] ? ' (~' . $b['est_km'] . ' km)' : '') . ' — confirm the final fare', 'request' => 'Enquire for price — call the customer', 'offer' => 'Customer offered a price'][$b['fare_mode']] ?? $b['fare_mode']) ?></dd>
         <dt>Pilot gets</dt><dd><?= $b['pilot_fare'] !== null ? money(pilot_total($b)) . ' <span class="small">(' . money($b['pilot_fare']) . ' ' . e(unit_label($b)) . ')</span>' : '—' ?></dd>
         <dt>UniGo profit</dt><dd><strong style="color:<?= $profit !== null && $profit < 0 ? '#B91C1C' : 'var(--green)' ?>"><?= $profit === null ? '—' : money($profit) ?></strong></dd>

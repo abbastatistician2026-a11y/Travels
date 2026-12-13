@@ -13,35 +13,60 @@ class Brand {
   static const red = Color(0xFFDC2626);
 }
 
-ThemeData appTheme() {
-  final scheme = ColorScheme.fromSeed(seedColor: Brand.navy, primary: Brand.navy, secondary: Brand.gold, surface: Colors.white);
+/// Dark-theme colours (same navy + gold brand).
+class BrandDark {
+  static const bg = Color(0xFF0B1220);
+  static const card = Color(0xFF131C2E);
+  static const soft = Color(0xFF1B2538);
+  static const line = Color(0xFF2A3650);
+  static const head = Color(0xFFF3F4F6);
+}
+
+/// Colours that follow the light / dark theme.
+extension ThemeColors on BuildContext {
+  bool get isDark => Theme.of(this).brightness == Brightness.dark;
+  Color get head => isDark ? BrandDark.head : Brand.navy;
+  Color get soft => isDark ? BrandDark.soft : Brand.cream;
+  Color get cardBg => isDark ? BrandDark.card : Colors.white;
+}
+
+ThemeData appTheme({bool dark = false}) {
+  final scheme = dark
+      ? ColorScheme.fromSeed(seedColor: Brand.navy, brightness: Brightness.dark, primary: Brand.gold2, onPrimary: Brand.navy2,
+          secondary: Brand.gold, surface: BrandDark.card)
+      : ColorScheme.fromSeed(seedColor: Brand.navy, primary: Brand.navy, secondary: Brand.gold, surface: Colors.white);
   final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
+  final line = dark ? BrandDark.line : Brand.line;
+  final card = dark ? BrandDark.card : Colors.white;
   return ThemeData(
     useMaterial3: true,
+    brightness: dark ? Brightness.dark : Brightness.light,
     colorScheme: scheme,
-    scaffoldBackgroundColor: Brand.cream,
+    scaffoldBackgroundColor: dark ? BrandDark.bg : Brand.cream,
+    cardColor: card,
+    dividerColor: line,
     appBarTheme: const AppBarTheme(backgroundColor: Brand.navy, foregroundColor: Colors.white, centerTitle: false, elevation: 0),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(backgroundColor: Brand.gold, foregroundColor: Brand.navy2, minimumSize: const Size(64, 52),
           shape: shape, textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(foregroundColor: Brand.navy, minimumSize: const Size(64, 48), shape: shape,
-          side: const BorderSide(color: Brand.line, width: 1.5), textStyle: const TextStyle(fontWeight: FontWeight.w700)),
+      style: OutlinedButton.styleFrom(foregroundColor: dark ? BrandDark.head : Brand.navy, minimumSize: const Size(64, 48), shape: shape,
+          side: BorderSide(color: line, width: 1.5), textStyle: const TextStyle(fontWeight: FontWeight.w700)),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       errorMaxLines: 4,
       helperMaxLines: 3,
-      fillColor: Colors.white,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Brand.line)),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Brand.line)),
+      fillColor: card,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: line)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: line)),
       focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Brand.gold, width: 2)),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
     ),
-    cardTheme: CardThemeData(color: Colors.white, elevation: 0, margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Brand.line))),
-    chipTheme: const ChipThemeData(side: BorderSide(color: Brand.line)),
-    navigationBarTheme: const NavigationBarThemeData(backgroundColor: Colors.white, indicatorColor: Brand.gold2),
+    cardTheme: CardThemeData(color: card, elevation: 0, margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: line))),
+    chipTheme: ChipThemeData(side: BorderSide(color: line)),
+    navigationBarTheme: NavigationBarThemeData(backgroundColor: card, indicatorColor: dark ? Brand.gold : Brand.gold2),
   );
 }

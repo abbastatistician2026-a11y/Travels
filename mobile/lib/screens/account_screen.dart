@@ -37,7 +37,7 @@ class _AccountScreenState extends State<AccountScreen> {
     try {
       final r = await Api.instance.post('me.update', {'name': _name.text, 'phone': _phone.text, 'offers': _offers ? '1' : '0'});
       s.setUser(Map<String, dynamic>.from(r['user'] as Map));
-      if (mounted) toast(context, context.tr('Saved', 'சேமிக்கப்பட்டது'));
+      if (mounted) toast(context, context.tr('Saved', 'சேவ் ஆயிடுச்சு'));
     } on ApiError catch (e) {
       setState(() => _err = e.fields);
       if (mounted) toast(context, e.message, error: true);
@@ -58,11 +58,11 @@ class _AccountScreenState extends State<AccountScreen> {
               : context.tr('Your account and personal details will be removed and open bookings cancelled. Past trips stay in our accounts records without your details.',
                   'உங்க கணக்கும் தனிப்பட்ட விவரங்களும் நீக்கப்படும், நடப்பு புக்கிங்ஸ் ரத்தாகும்.')),
           const SizedBox(height: 12),
-          Text(context.tr('Type DELETE to confirm', 'உறுதி செய்ய DELETE என டைப் செய்க')),
+          Text(context.tr('Type DELETE to confirm', 'உறுதி செய்ய DELETE என டைப் பண்ணுங்க')),
           TextField(controller: c, autofocus: true),
         ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(context.tr('Cancel', 'வேண்டாம்'))),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(context.tr('Cancel', 'வேணாம்'))),
           FilledButton(style: FilledButton.styleFrom(backgroundColor: Brand.red, foregroundColor: Colors.white),
               onPressed: () => Navigator.pop(context, c.text.trim().toUpperCase() == 'DELETE'), child: Text(context.tr('Delete', 'நீக்கு'))),
         ],
@@ -110,6 +110,23 @@ class _AccountScreenState extends State<AccountScreen> {
         SectionTitle(context.tr('Settings & help', 'அமைப்புகள் & உதவி')),
         Card(child: Column(children: [
           SwitchListTile(secondary: const Icon(Icons.translate), value: s.tamil, activeThumbColor: Brand.gold, onChanged: s.setTamil, title: const Text('தமிழ் / Tamil')),
+          ListTile(
+            leading: const Icon(Icons.brightness_6_outlined),
+            title: Text(context.tr('Theme', 'தீம்')),
+            subtitle: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: SegmentedButton<String>(
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment(value: 'system', label: Text(context.tr('Same as phone', 'போன் மாதிரி'))),
+                  ButtonSegment(value: 'light', label: Text(context.tr('Light', 'லைட்'))),
+                  ButtonSegment(value: 'dark', label: Text(context.tr('Dark', 'டார்க்'))),
+                ],
+                selected: {s.theme},
+                onSelectionChanged: (v) => s.setTheme(v.first),
+              ),
+            ),
+          ),
           ListTile(leading: const Icon(Icons.support_agent), title: Text(context.tr('Call UniGo', 'UniGo-வை அழைக்க')), onTap: () => callPhone('${s.config['support_phone']}')),
           ListTile(leading: const Icon(Icons.chat_outlined), title: const Text('WhatsApp'), onTap: () => openUrl('https://wa.me/${s.config['whatsapp']}')),
           if (!pilot) ListTile(leading: const Icon(Icons.help_outline), title: Text(context.tr('Help', 'உதவி')), onTap: () => openUrl('${s.config['help']}')),

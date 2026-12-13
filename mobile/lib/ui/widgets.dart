@@ -114,7 +114,7 @@ class SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(2, 18, 2, 10),
         child: Row(children: [
-          Expanded(child: Text(text, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Brand.navy))),
+          Expanded(child: Text(text, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: context.head))),
           ?trailing,
         ]),
       );
@@ -135,13 +135,13 @@ const _statusColors = {
 };
 
 String statusTa(String s) => const {
-      'requested': 'கோரிக்கை அனுப்பப்பட்டது',
+      'requested': 'கோரிக்கை அனுப்பியாச்சு',
       'confirmed': 'UniGo உறுதி செய்தது',
       'matched': 'பைலட் ரெடி – பணம் செலுத்துங்க',
       'payment_review': 'பணம் சரிபார்க்கப்படுகிறது',
       'paid': 'பயணம் உறுதி',
       'completed': 'முடிந்தது',
-      'cancelled': 'ரத்து செய்யப்பட்டது',
+      'cancelled': 'கேன்சல் ஆயிடுச்சு',
       'pending': 'ஒப்புதலுக்கு காத்திருக்கு',
       'published': 'லைவ்',
       'closed': 'மூடப்பட்டது',

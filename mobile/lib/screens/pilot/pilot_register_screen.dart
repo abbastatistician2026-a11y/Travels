@@ -87,7 +87,7 @@ class _PilotRegisterScreenState extends State<PilotRegisterScreen> {
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                   const Icon(Icons.verified_rounded, color: Brand.green, size: 72),
                   const SizedBox(height: 16),
-                  Text(context.tr('Application sent!', 'விண்ணப்பம் அனுப்பப்பட்டது!'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                  Text(context.tr('Application sent!', 'விண்ணப்பம் அனுப்பியாச்சு!'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 8),
                   Text(_approved
                           ? context.tr('Your account is ready. Log in again with the same email.', 'உங்க கணக்கு ரெடி. அதே இமெயிலில் மீண்டும் லாகின் பண்ணுங்க.')

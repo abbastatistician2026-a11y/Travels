@@ -40,7 +40,7 @@ if (is_post()) {
         setting_set('commission_type', post('commission_type') === 'pct' ? 'pct' : 'amt');
         $cv = max(0, (int) post('commission_value'));
         setting_set('commission_value', (string) (setting('commission_type') === 'pct' ? min(50, $cv) : min(5000, $cv)));
-        foreach (['promo_no_commission', 'auto_share', 'show_pilot_phone', 'seat_select'] as $k) setting_set($k, post($k) ? '1' : '0');
+        foreach (['promo_no_commission', 'auto_share', 'show_pilot_phone', 'show_passenger_details', 'seat_select', 'pilot_guide'] as $k) setting_set($k, post($k) ? '1' : '0');
         settings_all(true);
         flash('Ride, price & privacy settings saved. The website and both apps use them right away.');
         redirect(url('admin/settings.php#rides'));
@@ -120,6 +120,9 @@ admin_head('Website');
   <h4 style="margin-top:16px">Sharing details</h4>
   <label class="check"><input type="checkbox" name="auto_share" value="1" <?= auto_share_on() ? 'checked' : '' ?>><span><b>Auto-confirm bookings on Pilot rides</b> — when a passenger books a ride offered by a Pilot, the booking is matched to that Pilot at once and passenger ↔ Pilot trip details are sent automatically. Off = you check and assign each booking yourself.</span></label>
   <label class="check"><input type="checkbox" name="show_pilot_phone" value="1" <?= show_pilot_phone() ? 'checked' : '' ?>><span><b>Show the Pilot's mobile number to passengers</b> — off = passengers see “Call UniGo” (<?= e(support_phone()) ?>) instead, everywhere (website, app, e-ticket, emails, WhatsApp texts).</span></label>
+  <label class="check"><input type="checkbox" name="show_passenger_details" value="1" <?= show_passenger_details() ? 'checked' : '' ?>><span><b>Show the passenger's name and number to Pilots</b> — off (recommended) = Pilots see only the pickup / drop points and call UniGo to reach the passenger. Pilots never see passenger ratings.</span></label>
+  <h4 style="margin-top:16px">Pilot tools</h4>
+  <label class="check"><input type="checkbox" name="pilot_guide" value="1" <?= pilot_guide_on() ? 'checked' : '' ?>><span><b>“Guide me” price tips for Pilots</b> — shows Pilots a suggested price per seat from their own income &amp; expenses and similar trips. Turn on once enough trips and expenses are recorded.</span></label>
   <h4 style="margin-top:16px">Seats</h4>
   <label class="check"><input type="checkbox" name="seat_select" value="1" <?= seat_select_on() ? 'checked' : '' ?>><span><b>Seat selection</b> — Pilots can set a price for each seat (front, middle, back) and passengers pick their seats. Sedan = 4 seats, SUV = 7 seats.</span></label>
   <button class="btn btn-gold" style="margin-top:12px">Save ride settings</button>

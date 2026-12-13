@@ -91,7 +91,7 @@ class _LoginScreenState extends State<LoginScreen> {
       await _done(r);
     } on GoogleSignInException catch (e) {
       if (e.code != GoogleSignInExceptionCode.canceled && mounted) {
-        toast(context, context.tr('Google login failed. Please use the email code.', 'Google லாகின் ஆகவில்லை. இமெயில் கோடு பயன்படுத்துங்க.'), error: true);
+        toast(context, context.tr('Google login failed. Please use the email code.', 'Google லாகின் ஆகல. இமெயில் கோடு பயன்படுத்துங்க.'), error: true);
       }
     } on ApiError catch (e) {
       if (mounted) toast(context, e.message, error: true);
@@ -214,7 +214,7 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           const SizedBox(height: 18),
           Text(
-            context.tr('By continuing you agree to the UniGo Terms and Privacy Policy.', 'தொடர்வதன் மூலம் UniGo விதிமுறைகள் மற்றும் தனியுரிமைக் கொள்கையை ஏற்கிறீர்கள்.'),
+            context.tr('By continuing you agree to the UniGo Terms and Privacy Policy.', 'தொடர்வதன் மூலம் UniGo விதிமுறைகள் மற்றும் தனியுரிமைக் கொள்கையை ஏற்குறீங்க.'),
             textAlign: TextAlign.center,
             style: const TextStyle(color: Colors.white60, fontSize: 12.5),
           ),

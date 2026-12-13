@@ -117,12 +117,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: ListTile(
                     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                     isThreeLine: true,
-                    leading: const CircleAvatar(backgroundColor: Brand.cream, child: Text('🧑‍✈️')),
+                    leading: CircleAvatar(backgroundColor: context.soft, child: Text('🧑‍✈️')),
                     title: Text('${r['from']} → ${r['to']}', style: const TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: Text('${niceDate(r['date'])}${r['time'] != null ? ' · ${niceTime(r['time'])}' : ''} · ${r['max_seats'] ?? r['seats_left']} ${context.tr('seats left', 'சீட் உள்ளது')}\n${context.tr('Pickup on the way possible', 'வழியிலும் ஏறலாம்')}'),
                     trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
                       if (r['list'] != null) Text(rupees(r['list']), style: const TextStyle(color: Brand.muted, decoration: TextDecoration.lineThrough, fontSize: 12)),
-                      Text(rupees(r['fare']), style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.navy, fontSize: 16)),
+                      Text(rupees(r['fare']), style: TextStyle(fontWeight: FontWeight.w800, color: context.head, fontSize: 16)),
                     ]),
                     onTap: () => _book(BookingStart(type: 'shared', ride: Map<String, dynamic>.from(r))),
                   ),
@@ -151,7 +151,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         : Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
                             if (r['list'] != null)
                               Text(rupees(r['list']), style: const TextStyle(decoration: TextDecoration.lineThrough, color: Brand.muted, fontSize: 12)),
-                            Text(rupees(r['seat']), style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.navy, fontSize: 16)),
+                            Text(rupees(r['seat']), style: TextStyle(fontWeight: FontWeight.w800, color: context.head, fontSize: 16)),
                             Text(context.tr('per seat', 'ஒரு சீட்'), style: const TextStyle(fontSize: 11, color: Brand.muted)),
                           ]),
                     onTap: () => _book(BookingStart(type: 'shared', from: '${r['from']}', to: '${r['to']}')),
@@ -215,7 +215,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _pill(String e, String t) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(99), border: Border.all(color: Brand.line)),
+        decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(99), border: Border.all(color: Theme.of(context).dividerColor)),
         child: Text('$e $t', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
       );
 }
@@ -234,7 +234,7 @@ class _Tile extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
               Text(emoji, style: const TextStyle(fontSize: 28)),
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5, color: Brand.navy)),
+                Text(title, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5, color: context.head)),
                 Text(sub, style: const TextStyle(color: Brand.muted, fontSize: 12.5)),
               ]),
             ]),
