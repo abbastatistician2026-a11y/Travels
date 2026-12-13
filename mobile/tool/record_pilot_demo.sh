@@ -46,13 +46,16 @@ LOG=$OUT/demo-test.log; : > "$LOG"
 GRANTS=$!
 
 adb logcat -c
+# the test's DEMO_ markers arrive in real time through the device log (the test tool's own output is delayed)
+adb logcat -v brief flutter:I '*:S' > "$OUT/flutter-logcat.txt" 2>/dev/null &
+LOGCAT=$!
 flutter test integration_test/pilot_demo_test.dart --flavor pilot -d emulator-5554 \
   --dart-define=API=http://10.0.2.2:8097 --dart-define=REVIEW_EMAIL=$REVIEW_EMAIL --dart-define=REVIEW_CODE=$REVIEW_CODE > "$LOG" 2>&1 &
 TPID=$!
 
 wait_for() {   # wait_for <text in test log> <seconds>
   local s=$SECONDS
-  until grep -q "$1" "$LOG"; do
+  until grep -q "$1" "$OUT/flutter-logcat.txt" "$LOG" 2>/dev/null; do
     kill -0 $TPID 2>/dev/null || { echo "test ended before '$1'"; return 1; }
     [ $((SECONDS - s)) -gt "$2" ] && { echo "timed out waiting for '$1'"; return 1; }
     sleep 0.5
@@ -93,7 +96,7 @@ else
   ok=0
 fi
 wait $TPID 2>/dev/null
-kill $GRANTS $GEO 2>/dev/null
+kill $GRANTS $GEO $LOGCAT 2>/dev/null
 grep -E "DEMO_|✅|❌|EXCEPTION|Error" "$LOG" | head -30
 [ $ok = 1 ] || { echo "--- test output (last 80 lines) ---"; grep -v '^\[ *[=]* *\]' "$LOG" | tail -80; }
 
