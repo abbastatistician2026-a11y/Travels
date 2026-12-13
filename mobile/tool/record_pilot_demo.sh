@@ -70,7 +70,7 @@ if wait_for DEMO_START 900; then
   if wait_for DEMO_ONLINE 60; then
     s=$SECONDS
     until adb shell dumpsys notification --noredact 2>/dev/null | grep -q "UniGo Pilot is online"; do
-      [ $((SECONDS - s)) -gt 12 ] && { echo "notification not found; notifications listed:"; adb shell dumpsys notification --noredact | grep -E "NotificationRecord|android.title|android.text" | head -20;
+      [ $((SECONDS - s)) -gt 30 ] && { echo "notification not found; notifications listed:"; adb shell dumpsys notification --noredact | grep -E "NotificationRecord|android.title|android.text" | head -20;
         echo "--- permissions ---"; adb shell dumpsys package $PKG | grep -E "POST_NOTIFICATIONS|LOCATION|FOREGROUND" | head -12;
         echo "--- services ---"; adb shell dumpsys activity services $PKG | grep -E "ServiceRecord|isForeground|foregroundId|foregroundNoti" | head -12;
         echo "--- logcat ---"; adb logcat -d | grep -iE "geolocator|GeolocatorLocationService|ForegroundService|FGS|startForeground|notification" | grep -v "NotificationService.*android" | tail -40; ok=0; break; }

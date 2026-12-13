@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../../core/api.dart';
 import '../../core/i18n.dart';
@@ -94,6 +95,10 @@ class _PilotShellState extends State<PilotShell> with WidgetsBindingObserver {
         if (p == LocationPermission.deniedForever) Geolocator.openAppSettings();
       }
       return false;
+    }
+    // Android 13+: the "UniGo Pilot is online" notification is only shown if notifications are allowed.
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android && !await Permission.notification.isGranted) {
+      await Permission.notification.request();
     }
     await _gps?.cancel();
     final LocationSettings settings = !kIsWeb && defaultTargetPlatform == TargetPlatform.android
