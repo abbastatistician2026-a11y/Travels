@@ -34,7 +34,7 @@ void main() {
     await tap(t, find.byType(Switch));
     await waitFor(t, find.text('You are online'));
     debugPrint('DEMO_ONLINE');
-    await hold(t, 32);           // Android shows the notification ~10 s after Online; the recording script opens and closes the notification shade here
+    await hold(t, 3);
 
     await tap(t, find.byType(Switch));
     await waitFor(t, find.text('You are offline'));

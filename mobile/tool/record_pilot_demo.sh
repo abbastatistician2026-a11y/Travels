@@ -62,40 +62,35 @@ wait_for() {   # wait_for <text in test log> <seconds>
   done
 }
 
-ok=1
-if wait_for DEMO_START 900; then
-  adb shell rm -f /sdcard/demo.mp4
-  adb shell screenrecord --bit-rate 8000000 --time-limit 120 /sdcard/demo.mp4 &
-  REC=$!
-  # backup: still frames, in case the emulator's screen recorder fails
-  ( i=0; while true; do adb exec-out screencap -p > "$OUT/frame-$(printf %04d $i).png" 2>/dev/null; i=$((i+1)); done ) &
-  FRAMES=$!
-  if wait_for DEMO_ONLINE 60; then
-    s=$SECONDS
-    until adb shell dumpsys notification --noredact 2>/dev/null | grep -q "UniGo Pilot is online"; do
-      [ $((SECONDS - s)) -gt 30 ] && { echo "notification not found; notifications listed:"; adb shell dumpsys notification --noredact | grep -E "NotificationRecord|android.title|android.text" | head -20;
-        echo "--- permissions ---"; adb shell dumpsys package $PKG | grep -E "POST_NOTIFICATIONS|LOCATION|FOREGROUND" | head -12;
-        echo "--- services ---"; adb shell dumpsys activity services $PKG | grep -E "ServiceRecord|isForeground|foregroundId|foregroundNoti" | head -12;
-        echo "--- logcat ---"; adb logcat -d | grep -iE "geolocator|GeolocatorLocationService|ForegroundService|FGS|startForeground|notification" | grep -v "NotificationService.*android" | tail -40; ok=0; break; }
-      sleep 0.5
-    done
-    sleep 2
-    adb shell cmd statusbar expand-notifications
-    sleep 2; adb exec-out screencap -p > "$OUT/check-notification.png"
-    sleep 4
-    adb shell cmd statusbar collapse
-  else ok=0; fi
-  wait_for DEMO_OFFLINE 60 || ok=0
-  sleep 1; adb exec-out screencap -p > "$OUT/check-offline.png"
-  wait_for DEMO_END 60 || ok=0
-  sleep 1
-  adb shell pkill -INT screenrecord; sleep 4
-  kill $FRAMES 2>/dev/null; kill $REC 2>/dev/null
-  adb pull /sdcard/demo.mp4 "$OUT/pilot-online-demo.mp4" || ok=0
-else
-  ok=0
-fi
+# 1) the test logs in (the app stays installed and logged in afterwards)
 wait $TPID 2>/dev/null
+ok=1
+# 2) open the real app and use it like a person, while recording 30 seconds
+adb shell am force-stop $PKG
+adb shell am start -n $PKG/com.unicorntravelandtourism.unigo.MainActivity >/dev/null
+sleep 12
+switch_xy() {   # centre of the Online switch, from the screen's accessibility tree (fallback: measured position)
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | grep 'checkable="true"' | head -1 \
+    | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/' | awk 'NF==4{print int(($1+$3)/2), int(($2+$4)/2)}'
+}
+XY=$(switch_xy); [ -n "$XY" ] || XY="891 410"; echo "switch at $XY"
+adb shell rm -f /sdcard/demo.mp4
+adb shell screenrecord --bit-rate 6000000 --time-limit 30 /sdcard/demo.mp4 &
+REC=$!
+sleep 3
+adb shell input tap $XY                     # Online
+sleep 13                                    # Android shows the service notification ~10 s later
+adb shell cmd statusbar expand-notifications
+sleep 2; adb exec-out screencap -p > "$OUT/check-notification.png"
+adb shell dumpsys notification --noredact | grep -q "UniGo Pilot is online" && echo "notification shown" || { echo "notification NOT shown"; ok=0; }
+sleep 3
+adb shell cmd statusbar collapse
+sleep 2
+adb shell input tap $XY                     # Offline
+sleep 2; adb exec-out screencap -p > "$OUT/check-offline.png"
+wait $REC 2>/dev/null; sleep 2
+adb pull /sdcard/demo.mp4 "$OUT/pilot-online-demo.mp4" || ok=0
 kill $GRANTS $GEO $LOGCAT 2>/dev/null
 grep -E "DEMO_|✅|❌|EXCEPTION|Error" "$LOG" | head -30
 [ $ok = 1 ] || { echo "--- test output (last 80 lines) ---"; grep -v '^\[ *[=]* *\]' "$LOG" | tail -80; }
