@@ -20,7 +20,7 @@ function booking_submit(array &$v, ?array $ride, callable $emailOk, callable $re
         $type = 'shared'; $v['date'] = $ride['ride_date'];
         if (trim($v['from']) === '') $v['from'] = $ride['from_place'];
         if (trim($v['to']) === '') $v['to'] = $ride['to_place'];
-        if ($ride['ride_time']) $v['time'] = $ride['ride_time'];
+        if ($ride['ride_time']) $v['time'] = substr((string) $ride['ride_time'], 0, 5);
     }
 
 

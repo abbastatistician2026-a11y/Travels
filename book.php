@@ -25,7 +25,7 @@ if (($rideId = (int) (post('ride') ?: get('ride'))) > 0) {
     $ride = ride_bookable($rideId);
     if (!$ride) { flash('Sorry, that ride is full or no longer available.', 'err'); redirect(url('#rides')); }
     $v['type'] = 'shared'; $v['from'] = $ride['from_place']; $v['to'] = $ride['to_place']; $v['date'] = $ride['ride_date'];
-    if ($ride['ride_time']) $v['time'] = $ride['ride_time'];
+    if ($ride['ride_time']) $v['time'] = substr((string) $ride['ride_time'], 0, 5);
     $rideMax = min((int) $ride['seats_left'], vehicle_max_seats((string) $ride['vehicle_type']));
     $v['seats'] = min(max(1, $v['seats']), $rideMax);
     $seatPrices = ride_seat_prices($ride);
