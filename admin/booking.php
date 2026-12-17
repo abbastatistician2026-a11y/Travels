@@ -64,7 +64,7 @@ if (is_post()) {
 
     if ($a === 'paid' && in_array($b['status'], ['matched', 'payment_review'], true)) {
         $method = in_array(post('method'), ['upi', 'cash', 'bank', 'razorpay'], true) ? post('method') : 'upi';
-        mark_paid($b, $method, post('ref') ?: ($b['payment_ref'] ?? 'manual'), 'owner');
+        mark_paid($b, $method, post('ref') ?: ($b['payment_ref'] ?? ''), 'owner');
         flash('Marked as paid. Travel confirmed — customer and Pilot notified.');
     }
 
@@ -74,6 +74,15 @@ if (is_post()) {
             "{$b['ref']}-க்கான உங்க UPI பணம் எங்களுக்கு வரல. டிரான்ஸாக்ஷன் ID-ஐ சரிபார்த்து மீண்டும் அனுப்புங்க, அல்லது எங்களை கூப்பிடுங்க.") . "\n" . booking_link($b),
             'Payment not received / பணம் வரல');
         flash('Customer asked to pay again.');
+    }
+
+    if ($a === 'pcancel_ok' && !empty($b['pilot_cancel_at'])) {
+        pilot_cancel_approve($b);
+        flash('Approved. The Pilot is released and the trip is back on the board for other Pilots. Passenger told.');
+    }
+    if ($a === 'pcancel_no' && !empty($b['pilot_cancel_at'])) {
+        pilot_cancel_reject($b, post('note'));
+        flash('Not approved — the Pilot was told to do the trip.');
     }
 
     if ($a === 'complete' && $b['status'] === 'paid') {
@@ -188,7 +197,7 @@ admin_head('Booking ' . $b['ref']);
         <dt>Fare mode</dt><dd><?= e(['fixed' => 'Fixed route / package fare', 'estimate' => 'Estimate from map distance' . ($b['est_km'] ? ' (~' . $b['est_km'] . ' km)' : '') . ' — confirm the final fare', 'request' => 'Enquire for price — call the customer', 'offer' => 'Customer offered a price'][$b['fare_mode']] ?? $b['fare_mode']) ?></dd>
         <dt>Pilot gets</dt><dd><?= $b['pilot_fare'] !== null ? money(pilot_total($b)) . ' <span class="small">(' . money($b['pilot_fare']) . ' ' . e(unit_label($b)) . ')</span>' : '—' ?></dd>
         <dt>UniGo profit</dt><dd><strong style="color:<?= $profit !== null && $profit < 0 ? '#B91C1C' : 'var(--green)' ?>"><?= $profit === null ? '—' : money($profit) ?></strong></dd>
-        <?php if ($b['payment_method']): ?><dt>Payment</dt><dd><?= e(strtoupper($b['payment_method'])) ?> · <?= e($b['payment_ref']) ?></dd><?php endif; ?>
+        <?php if ($b['payment_method']): ?><dt>Payment</dt><dd><?= e(pay_method_label($b)) ?><?= $b['payment_ref'] && $b['payment_ref'] !== 'manual' && $b['payment_method'] !== 'cash' ? ' · ' . e($b['payment_ref']) : '' ?></dd><?php endif; ?>
         <?php if ($b['status'] === 'cancelled'): ?><dt>Refund</dt><dd><?= (int) $b['refund_percent'] ?>% = <?= money($b['refund_amount']) ?> · <?= e($b['refund_status'] ?? '—') ?></dd><?php endif; ?>
       </dl>
       <?php if ($b['utt_ref']): ?>
@@ -253,6 +262,16 @@ admin_head('Booking ' . $b['ref']);
   </div>
 
   <div class="actions">
+    <?php if (!empty($b['pilot_cancel_at'])): ?>
+      <form method="post" class="hot"><?= csrf_field() ?>
+        <h4>⚠️ Pilot asks to cancel</h4>
+        <p><strong><?= e($p['name'] ?? 'Pilot') ?></strong> · <?= e(date('d M, g:i A', strtotime($b['pilot_cancel_at']))) ?><br>Reason: <?= e($b['pilot_cancel_reason']) ?></p>
+        <p class="small">Approve = the Pilot is released and the trip goes back to every Pilot's board (the passenger keeps the booking<?= $b['paid_at'] ? ' and the payment' : '' ?>). Reject = the Pilot must do the trip.</p>
+        <div class="field"><label>Note to the Pilot (optional, if you reject)</label><input name="note"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-gold" name="action" value="pcancel_ok">Approve cancellation</button>
+          <button class="btn btn-ghost" name="action" value="pcancel_no">Reject</button></div>
+      </form>
+    <?php endif; ?>
     <?php if ($b['status'] === 'requested'): ?>
       <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="confirm">
         <h4>1 · Call the customer, then confirm</h4>

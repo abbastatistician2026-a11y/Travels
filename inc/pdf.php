@@ -24,6 +24,18 @@ final class TinyPdf {
     public function rect(float $x, float $y, float $w, float $h, string $fill, ?string $stroke = null): void {
         $this->ops[] = sprintf('%s rg %s %.2F %.2F %.2F %.2F re %s', self::rgb($fill), $stroke ? self::rgb($stroke) . ' RG 0.8 w' : '', $x, self::H - $y - $h, $w, $h, $stroke ? 'B' : 'f');
     }
+    public function line(float $x1, float $y1, float $x2, float $y2, string $color = '#CBD5E1', float $w = 1, bool $dash = false): void {
+        $this->ops[] = sprintf('%s RG %.2F w %s %.2F %.2F m %.2F %.2F l S [] 0 d', self::rgb($color), $w, $dash ? '[4 3] 0 d' : '', $x1, self::H - $y1, $x2, self::H - $y2);
+    }
+    /** Filled circle (4 Bézier curves). */
+    public function circle(float $cx, float $cy, float $r, string $fill): void {
+        $k = 0.5523 * $r; $y = self::H - $cy;
+        $this->ops[] = sprintf('%s rg %.2F %.2F m %.2F %.2F %.2F %.2F %.2F %.2F c %.2F %.2F %.2F %.2F %.2F %.2F c %.2F %.2F %.2F %.2F %.2F %.2F c %.2F %.2F %.2F %.2F %.2F %.2F c f',
+            self::rgb($fill), $cx + $r, $y, $cx + $r, $y + $k, $cx + $k, $y + $r, $cx, $y + $r, $cx - $k, $y + $r, $cx - $r, $y + $k, $cx - $r, $y,
+            $cx - $r, $y - $k, $cx - $k, $y - $r, $cx, $y - $r, $cx + $k, $y - $r, $cx + $r, $y - $k, $cx + $r, $y);
+    }
+    /** Approximate width of a Helvetica string (for centring / right-aligning). */
+    public static function width(string $s, float $size, bool $bold = false): float { return mb_strlen($s) * $size * ($bold ? 0.56 : 0.5); }
     /** Wrap text to a width (approximate Helvetica widths). Returns the new y. */
     public function para(float $x, float $y, string $s, float $width, float $size = 10, bool $bold = false, string $color = '#111827', float $lead = 1.35): float {
         $max = max(10, (int) floor($width / ($size * 0.5)));
@@ -58,71 +70,103 @@ const PASSENGER_RULES = [
 ];
 /** Cancellation line built from the configured policy (config: 'cancellation'). */
 function cancel_rule_text(): string {
-    $parts = [];
-    foreach (cfg('cancellation', [[48, 100], [0, 0]]) as [$h, $p]) $parts[] = ($h ? "$h+ hrs before pickup" : 'later / no-show') . ": $p% refund";
-    return 'Cancellation: ' . implode(', ', $parts) . '.';
+    return 'Cancellation: free until a Pilot accepts or within ' . FREE_CANCEL_MINUTES . ' min of booking; 24+ hrs before pickup 100% refund, 6-24 hrs 75%, 2-6 hrs 50%, under 2 hrs / no-show none. If the Pilot or UniGo cancels: 100%.';
 }
 
-/** Build the e-ticket PDF for a paid / completed booking. */
+/** Build the e-ticket PDF for a paid / completed booking (boarding-pass style, one page, built-in fonts — a few KB). */
 function ticket_pdf(array $b): string {
     $c = customer_of($b); $p = pilot_of($b);
     $pdf = new TinyPdf();
-    $W = TinyPdf::W;
-    $pdf->rect(0, 0, $W, 92, '#14213D');
-    $pdf->text(40, 48, 'UniGo', 28, true, '#F6D47A');
-    $pdf->text(40, 70, 'by Unicorn Travel & Tourism  -  Share the ride. Arrive in comfort.', 9, false, '#CBD5E1');
-    $pdf->text($W - 220, 44, 'E-TICKET', 18, true, '#FFFFFF');
-    $pdf->text($W - 220, 66, 'Booking ' . $b['ref'], 12, true, '#F6D47A');
+    $W = TinyPdf::W; $L = 36; $R = $W - 36; $navy = '#14213D'; $gold = '#D4A23A'; $grey = '#64748B';
+    // Header band
+    $pdf->rect(0, 0, $W, 96, $navy);
+    $pdf->rect(0, 96, $W, 4, $gold);
+    $pdf->text($L, 50, 'UniGo', 30, true, '#F6D47A');
+    $pdf->text($L, 72, 'by Unicorn Travel & Tourism  -  Share the ride. Arrive in comfort.', 9, false, '#CBD5E1');
+    $pdf->text($R - TinyPdf::width('E-TICKET', 11, true), 40, 'E-TICKET', 11, true, '#CBD5E1');
+    $pdf->text($R - TinyPdf::width($b['ref'], 22, true), 66, $b['ref'], 22, true, '#FFFFFF');
 
-    $status = $b['status'] === 'completed' ? 'COMPLETED' : 'CONFIRMED';
-    $pdf->rect(40, 112, 120, 24, $b['status'] === 'completed' ? '#475569' : '#16A34A');
-    $pdf->text(52, 128, 'TRAVEL ' . $status, 10, true, '#FFFFFF');
-    $pdf->text(180, 128, 'Issued ' . date('d M Y, g:i A'), 9, false, '#6B7280');
+    // Status pill + issued
+    $done = $b['status'] === 'completed';
+    $pdf->rect($L, 116, 150, 24, $done ? '#475569' : '#16A34A');
+    $pdf->text($L + 12, 132, $done ? 'TRIP COMPLETED' : 'TRAVEL CONFIRMED', 10.5, true, '#FFFFFF');
+    $pdf->text($R - 170, 132, 'Issued ' . date('d M Y, g:i A'), 9, false, $grey);
 
-    $y = 165;
-    $row = function (string $k, string $v) use ($pdf, &$y) {
-        $pdf->text(40, $y, $k, 9, false, '#6B7280');
-        $y = $pdf->para(170, $y, $v !== '' ? $v : '-', 380, 10.5, true);
-        $y += 4;
-    };
-    $pdf->text(40, $y, 'TRIP', 11, true, '#A27718'); $y += 18;
-    $row('Trip', TRIP_TYPES[$b['trip_type']] . ': ' . $b['from_place'] . ' -> ' . $b['to_place']);
-    $row('Pickup', date('D, d M Y', strtotime($b['travel_date'])) . ', approx. ' . date('g:i A', strtotime($b['travel_time'])) . ' (may vary - mostly earlier)');
-    $row('Pickup point', $b['pickup_address']);
-    if ($b['drop_address']) $row('Drop point', $b['drop_address']);
-    if ($fl = flight_line($b)) $row('Flight', $fl);
-    $row($b['trip_type'] === 'full' ? 'Passengers' : 'Seats', (string) $b['seats']);
-    $y += 6;
-    $pdf->text(40, $y, 'PASSENGER', 11, true, '#A27718'); $y += 18;
-    $row('Name', $c['name']);
-    $row('Mobile', show_phone($c['phone']));
-    if ($p) {
-        $y += 6;
-        $pdf->text(40, $y, 'PILOT & CAR', 11, true, '#A27718'); $y += 18;
-        $row('Pilot', trim($p['name'] . '   ' . (show_pilot_phone() ? show_phone($p['phone']) : 'Call UniGo ' . show_phone(support_phone()))));
-        $row('Car', trim($p['vehicle_type'] . ' ' . $p['vehicle_model'] . ' ' . $p['vehicle_color'] . '  ' . $p['vehicle_no']));
+    // Route card
+    $top = 154;
+    $pdf->rect($L, $top, $R - $L, 118, '#F8FAFC', '#E2E8F0');
+    $pdf->text($L + 18, $top + 22, 'FROM', 8, true, $grey);
+    $pdf->text($R - 18 - TinyPdf::width('TO', 8, true), $top + 22, 'TO', 8, true, $grey);
+    $from = mb_strimwidth($b['from_place'], 0, 22, '..'); $to = mb_strimwidth($b['to_place'], 0, 22, '..');
+    $pdf->text($L + 18, $top + 48, $from, 20, true, $navy);
+    $pdf->text($R - 18 - TinyPdf::width($to, 20, true), $top + 48, $to, 20, true, $navy);
+    $mid = ($L + $R) / 2;
+    $pdf->line($mid - 60, $top + 42, $mid + 60, $top + 42, $gold, 1.4, true);
+    $pdf->circle($mid - 62, $top + 42, 3.5, $gold); $pdf->circle($mid + 62, $top + 42, 3.5, $gold);
+    $pdf->text($mid - TinyPdf::width(TRIP_TYPES[$b['trip_type']] ?? '', 8.5, true) / 2, $top + 34, strtoupper(TRIP_TYPES[$b['trip_type']] ?? ''), 8.5, true, '#A27718');
+    // date · time · seats · amount
+    $cells = [
+        ['DATE', date('D, d M Y', strtotime($b['travel_date']))],
+        ['PICKUP TIME', '~' . date('g:i A', strtotime($b['travel_time']))],
+        [$b['trip_type'] === 'full' ? 'PASSENGERS' : 'SEATS', (string) $b['seats']],
+        [is_cash($b) ? 'PAY PILOT (CASH)' : 'PAID', money($b['total_amount'])],
+    ];
+    $cw = ($R - $L - 36) / 4;
+    foreach ($cells as $i => [$k, $v]) {
+        $x = $L + 18 + $i * $cw;
+        if ($i) $pdf->line($x - 8, $top + 70, $x - 8, $top + 104, '#E2E8F0');
+        $pdf->text($x, $top + 80, $k, 7.5, true, $grey);
+        $pdf->text($x, $top + 98, $v, 12, true, $i === 3 ? '#15803D' : '#0F172A');
     }
-    $y += 6;
-    $pdf->text(40, $y, 'PAYMENT', 11, true, '#A27718'); $y += 18;
-    if (is_cash($b)) $row('Pay in cash to Pilot', money($b['total_amount']));
-    else $row('Amount paid', money($b['total_amount']) . ($b['payment_method'] ? '  (' . strtoupper($b['payment_method']) . ($b['payment_ref'] ? ' ' . $b['payment_ref'] : '') . ')' : '')
-        . ((int) $b['adv_discount'] ? '  - advance offer saved ' . money($b['adv_discount']) : ''));
+    $pdf->text($L + 18, $top + 112, 'Share taxi times may vary - mostly EARLIER. Please be ready 15 minutes early.', 7.5, false, $grey);
+
+    // Tear line
+    $y = $top + 136;
+    $pdf->circle($L - 2, $y, 7, '#FFFFFF');
+    $pdf->line($L + 10, $y, $R - 10, $y, '#CBD5E1', 1, true);
+
+    // Two columns: where · who
+    $y += 22;
+    $colW = ($R - $L - 24) / 2; $xr = $L + $colW + 24;
+    $kv = function (float $x, float &$yy, string $k, string $v, float $w) use ($pdf, $grey) {
+        $pdf->text($x, $yy, strtoupper($k), 7.5, true, $grey); $yy += 13;
+        $yy = $pdf->para($x, $yy, $v !== '' ? $v : '-', $w, 10, true, '#0F172A', 1.3) + 6;
+    };
+    $yl = $y; $yr = $y;
+    $pdf->text($L, $yl, 'PICKUP & DROP', 10, true, '#A27718'); $yl += 18;
+    $kv($L, $yl, 'Pickup point', (string) $b['pickup_address'], $colW);
+    if ($b['drop_address']) $kv($L, $yl, 'Drop point', (string) $b['drop_address'], $colW);
+    if ($fl = flight_line($b)) $kv($L, $yl, 'Flight', $fl, $colW);
+    $pdf->text($xr, $yr, 'PASSENGER', 10, true, '#A27718'); $yr += 18;
+    $kv($xr, $yr, 'Name', (string) $c['name'], $colW);
+    $kv($xr, $yr, 'Mobile', show_phone($c['phone']), $colW);
+    if ($p) {
+        $yr += 4; $pdf->text($xr, $yr, 'PILOT & CAR', 10, true, '#A27718'); $yr += 18;
+        $kv($xr, $yr, 'Pilot', trim($p['name'] . '  ' . (show_pilot_phone() ? show_phone($p['phone']) : '(call UniGo ' . show_phone(support_phone()) . ')')), $colW);
+        $kv($xr, $yr, 'Car', trim($p['vehicle_type'] . ' ' . $p['vehicle_model'] . ' ' . $p['vehicle_color']), $colW);
+        $pdf->rect($xr, $yr - 2, 130, 22, '#FEF3C7', $gold);
+        $pdf->text($xr + 10, $yr + 13, (string) $p['vehicle_no'], 11, true, '#0F172A'); $yr += 30;
+    }
+    // Payment line (always plain words: "UPI", "Cash to Pilot"…)
+    $yl += 4; $pdf->text($L, $yl, 'PAYMENT', 10, true, '#A27718'); $yl += 18;
+    $kv($L, $yl, 'Method', pay_method_label($b) . ((int) $b['adv_discount'] ? '  (advance offer saved ' . money($b['adv_discount']) . ')' : ''), $colW);
+    if (!is_cash($b) && $b['payment_method'] === 'upi' && $b['payment_ref'] && $b['payment_ref'] !== 'manual') $kv($L, $yl, 'UPI reference', (string) $b['payment_ref'], $colW);
 
     // Rules box
-    $y += 10;
-    $boxTop = $y;
+    $y = max($yl, $yr) + 10;
     $rules = array_merge(PASSENGER_RULES, [cancel_rule_text()]);
-    $lines = 0; foreach ($rules as $r) $lines += (int) ceil(strlen($r) / 90);
-    $pdf->rect(40, $boxTop, $W - 80, 30 + $lines * 13.5, '#FFF7E6', '#D4A23A');
-    $y += 20;
-    $pdf->text(54, $y, 'PASSENGER RULES - please read', 11, true, '#7A5A12'); $y += 16;
-    foreach ($rules as $i => $r) $y = $pdf->para(54, $y, ($i + 1) . '. ' . $r, $W - 110, 9.5, $i < 3, '#111827', 1.4);
+    $max = (int) floor(($R - $L - 24) / (8.6 * 0.5)); $lines = 0;
+    foreach ($rules as $i => $r) $lines += substr_count(wordwrap(($i + 1) . '. ' . $r, $max, "\n", true), "\n") + 1;
+    $pdf->rect($L, $y, $R - $L, 30 + $lines * 8.6 * 1.38, '#FFF7E6', $gold);
+    $y += 18;
+    $pdf->text($L + 12, $y, 'PASSENGER RULES - please read', 10, true, '#7A5A12'); $y += 15;
+    foreach ($rules as $i => $r) $y = $pdf->para($L + 12, $y, ($i + 1) . '. ' . $r, $R - $L - 24, 8.6, $i < 3, '#111827', 1.38);
 
-    $y = max($y + 24, 700);
-    $land = hours_note(false);
-    $pdf->text(40, $y, 'Help: ' . $land, 9, false, '#374151');
-    $pdf->text(40, $y + 14, 'Email: ' . cfg('mail.from_email') . '   WhatsApp: ' . show_phone(whatsapp_number()), 9, false, '#374151');
-    $pdf->text(40, $y + 28, 'Live tracking & booking: ' . track_link($b), 8, false, '#1D4ED8');
-    $pdf->text(40, 815, 'By travelling you agree to the UniGo Terms & Conditions and passenger rules (' . url('terms.php') . ').', 7.5, false, '#6B7280');
+    // Footer
+    $pdf->rect(0, 772, $W, 70, '#F1F5F9');
+    $pdf->text($L, 790, 'Help: ' . hours_note(false), 8.5, false, '#334155');
+    $pdf->text($L, 804, 'Call: ' . show_phone(support_phone()) . '   Email: ' . cfg('mail.from_email') . '   WhatsApp: ' . show_phone(whatsapp_number()), 8.5, false, '#334155');
+    $pdf->text($L, 818, 'Live tracking: ' . track_link($b), 7.5, false, '#1D4ED8');
+    $pdf->text($L, 832, 'By travelling you agree to the UniGo Terms & passenger rules (' . url('terms.php') . ').', 7, false, $grey);
     return $pdf->output();
 }

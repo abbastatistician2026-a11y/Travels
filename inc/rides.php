@@ -30,7 +30,10 @@ function auto_share_on(): bool { return setting('auto_share', '0') === '1'; }
 function show_pilot_phone(): bool { return setting('show_pilot_phone', '0') === '1'; }
 function seat_select_on(): bool { return setting('seat_select', '0') === '1'; }
 /** UniGo's number for passengers while Pilot numbers are hidden. */
-function support_phone(): string { return (string) cfg('owner.phone'); }
+function support_phone(): string {   // "Call us" always rings the office landline (WhatsApp stays a separate button)
+    foreach (contacts() as $c) if ($c['kind'] === 'phone' && preg_replace('/\D/', '', $c['value']) !== '') return digits_intl($c['value']);
+    return (string) cfg('owner.phone');
+}
 /** How a passenger reaches the Pilot: the Pilot's number, or UniGo's while Pilot numbers are hidden. */
 function pilot_phone_for_customer(?array $p): string { return $p && show_pilot_phone() ? (string) $p['phone'] : ''; }
 function pilot_contact_en(array $p): string {
@@ -206,7 +209,7 @@ function ride_json(array $r): array {
  * the Pilot gets the passenger's details and the passenger gets the Pilot's details.
  */
 function ride_auto_match(array $b): array {
-    if (!auto_share_on() || !$b['ride_id'] || $b['pilot_id'] || $b['total_amount'] === null || ($b['seg_status'] ?? '') === 'pending'
+    if (!(auto_share_on() || auto_mode_on()) || !$b['ride_id'] || $b['pilot_id'] || $b['total_amount'] === null || ($b['seg_status'] ?? '') === 'pending'
         || !in_array($b['status'], ['requested', 'confirmed'], true)) return $b;
     $ride = ride_get((int) $b['ride_id']);
     $pl = $ride ? row("SELECT * FROM pilots WHERE id = ? AND status = 'approved'", [$ride['pilot_id']]) : null;

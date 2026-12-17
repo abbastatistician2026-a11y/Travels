@@ -146,6 +146,7 @@ function booking_json(array $b, string $for = 'customer'): array {
             'can_cancel' => can_cancel($b), 'can_edit_seats' => can_edit_seats($b), 'can_bump' => can_bump($b),
             'can_pay' => $b['status'] === 'matched' && !is_cash($b) && (int) $b['total_amount'] > 0,
             'refund' => can_cancel($b) ? refund_policy($b) : null,
+            'offers' => booking_offers($b), 'cash_allowed' => cash_allowed_for(customer_of($b)),
             // The Pilot's number only when Admin → Site settings allows it; otherwise the app shows "Call UniGo".
             'pilot' => $p ? ['name' => $p['name'], 'phone' => $b['status'] === 'completed' ? '' : pilot_phone_for_customer($p), 'vehicle' => $p['vehicle_type'],
                 'vehicle_no' => $p['vehicle_no'], 'vehicle_model' => trim($p['vehicle_model'] . ' ' . $p['vehicle_color']),

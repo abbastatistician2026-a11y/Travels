@@ -138,6 +138,7 @@ function page_foot(): void {
 <a class="wa" href="<?= e(wa_link(whatsapp_number(), 'Hi UniGo! I need help with a booking.')) ?>" target="_blank" rel="noopener" aria-label="WhatsApp">
   <svg viewBox="0 0 32 32"><path d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3zm0 23.7c-2 0-4-.6-5.7-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.7 10.7 0 1 1 16 26.7zm5.9-8c-.3-.2-1.9-1-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7 0a8.8 8.8 0 0 1-4.4-3.8c-.3-.6.3-.5 1-1.7.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.9.4 3.7 3.7 0 0 0-1.1 2.7 6.4 6.4 0 0 0 1.3 3.4 14.6 14.6 0 0 0 5.6 5c2.1.9 2.9 1 4 .8a3.4 3.4 0 0 0 2.2-1.6 2.8 2.8 0 0 0 .2-1.6c0-.1-.3-.2-.6-.4z"/></svg>
 </a>
+<?php if ($u && in_array($u['role'], ['customer', 'pilot'], true)): ?><div id="liveEvents" hidden data-url="<?= e(url('api/events.php')) ?>"></div><?php endif; ?>
 <script src="<?= e(asset('js/i18n.js')) ?>"></script>
 <script src="<?= e(asset('js/app.js')) ?>"></script>
 </body>
@@ -228,6 +229,13 @@ function gmaps_link($lat, $lng, bool $directions = false): string {
     if ($lat === null || $lng === null || $lat === '' || $lng === '') return '';
     return $directions ? 'https://www.google.com/maps/dir/?api=1&destination=' . $lat . ',' . $lng
                        : 'https://www.google.com/maps/search/?api=1&query=' . $lat . ',' . $lng;
+}
+
+/** The fair-price rule (Pilot sets a price per seat; fuller car = lower price per seat; passengers may offer more or bargain). */
+function fair_price_box(): string {
+    $li = '';
+    foreach (FAIR_PRICE_EN as $i => $t) $li .= '<li data-i18n="fp.' . ($i + 1) . '">' . e($t) . '</li>';
+    return '<details class="fair-box"><summary data-i18n="fp.t">🤝 Fair price rule</summary><ol>' . $li . '</ol></details>';
 }
 
 /** Safety buttons shown during a trip. */

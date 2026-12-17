@@ -216,7 +216,8 @@ page_head('Book a ride', ['body' => 'page-book']);
         <div class="field<?= $v['price_choice'] === 'offer' ? '' : ' hidden' ?>" id="offerField"><label for="offer"><span data-i18n="bf.offerAmt">Your offer</span> <span class="small" id="offerPer"></span></label>
           <div class="money-input"><span>₹</span><input id="offer" name="offer" type="number" min="100" step="10" value="<?= e($v['offer']) ?>" placeholder="900"></div><?= err($errors, 'offer') ?>
           <p class="ref-price hidden" id="offerRef"></p>
-          <p class="small" data-i18n="<?= $ride ? 'bf.offerHintRide' : 'bf.offerHint2' ?>"><?= $ride ? 'The Pilot sees your price and accepts it or tells you their price. Nothing to pay now.' : 'Pilots see your price and reply with theirs. We call you before anything is confirmed. Nothing to pay now.' ?></p></div>
+          <p class="small" data-i18n="<?= $ride ? 'bf.offerHintRide' : 'bf.offerHint3' ?>"><?= $ride ? 'The Pilot sees your price and accepts it or tells you their price. Nothing to pay now.' : 'Every Pilot sees your price at once. One accepts it, or sends you their price — you accept or offer more. Nothing to pay now.' ?></p>
+          <?= fair_price_box() ?></div>
       </div>
       <?php if (pay_mode() === 'both'): ?>
       <div class="pay-pick" role="radiogroup" aria-label="How will you pay?">

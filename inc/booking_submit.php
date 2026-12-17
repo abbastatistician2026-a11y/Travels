@@ -127,6 +127,9 @@ function booking_submit(array &$v, ?array $ride, callable $emailOk, callable $re
         [$c, $cerr] = $resolve($phone, mb_substr($v['name'], 0, 100), mb_substr($v['email'], 0, 150));
         if (!$c) $errors['phone'] = $cerr ?: 'Could not save your details. Please try again.';
     }
+    if (!$errors && $payChoice === 'cash' && !cash_allowed_for($c)) {
+        $errors['pay_choice'] = 'Cash is not available on your account after ' . LATE_CANCEL_LIMIT . ' late cancellations. Please pay online (you also get the advance offer).';
+    }
 
     if (!$errors && (rate_limited('book-ip:' . client_ip(), 8, 3600) || rate_limited("book-ph:$phone", 6, 86400))) {
         $errors['form'] = 'Too many bookings from this device/number. Please call or WhatsApp us.';

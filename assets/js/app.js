@@ -511,3 +511,35 @@ function initApp() {
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); ev = e; btn?.classList.remove('hidden'); });
   btn?.addEventListener('click', async () => { if (!ev) return; ev.prompt(); await ev.userChoice; ev = null; btn.classList.add('hidden'); });
 }
+
+/* Pop-up cards: messages after an action and live updates (new request, Pilot accepted, cancelled…) show for a few seconds. */
+(() => {
+  const wrap = () => document.querySelector('.toasts') || document.body.appendChild(Object.assign(document.createElement('div'), { className: 'toasts' }));
+  const arm = el => {
+    el.querySelector('.toast-x')?.addEventListener('click', () => el.remove());
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, 6000);
+  };
+  const w0 = document.querySelector('.toasts'); if (w0) document.body.appendChild(w0);   // keep it on top of everything
+  document.querySelectorAll('.toast').forEach(arm);
+  window.unigoToast = (icon, title, text) => {
+    const t = document.createElement('div'); t.className = 'toast toast-ok'; t.setAttribute('role', 'status');
+    t.innerHTML = '<i></i><div><b></b><span></span></div><button type="button" class="toast-x" aria-label="Close">×</button>';
+    t.querySelector('i').textContent = icon; t.querySelector('b').textContent = title; t.querySelector('span').textContent = text;
+    wrap().appendChild(t); arm(t);
+  };
+  const live = document.getElementById('liveEvents'); if (!live) return;
+  const icons = { cancel: '❌', price: '💬', accept: '🤝', booking: '🎫' };
+  const T = (k, d) => (window.t ? t(k, d) : d);
+  let last = 0;
+  async function poll() {
+    if (document.hidden) return;
+    try {
+      const r = await fetch(live.dataset.url + '?since=' + last, { credentials: 'same-origin' }).then(r => r.json());
+      if (!r.ok) return;
+      (r.events || []).slice(0, 3).reverse().forEach(e => window.unigoToast(icons[e.kind] || '🔔', T('ev.' + e.title, e.title), e.text));
+      last = r.last;
+    } catch {}
+  }
+  poll(); setInterval(poll, 25000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+})();

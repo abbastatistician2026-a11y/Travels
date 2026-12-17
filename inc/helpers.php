@@ -61,13 +61,23 @@ function csrf_check(): void {
 function flash(string $msg, string $type = 'ok', string $i18n = ''): void {
     $_SESSION['flash'][] = [$type, $msg, $i18n];
 }
+/** Messages after an action, shown as a pop-up card for a few seconds (website + admin). */
 function flashes(): string {
     $out = '';
     foreach ($_SESSION['flash'] ?? [] as [$type, $msg, $key]) {
-        $out .= '<div class="alert alert-' . e($type) . '"' . ($key ? ' data-i18n="' . e($key) . '"' : '') . '>' . e($msg) . '</div>';
+        $out .= '<div class="toast toast-' . e($type) . '" role="status"><i>' . toast_icon($type, $msg) . '</i><div' . ($key ? ' data-i18n="' . e($key) . '"' : '') . '>'
+            . e($msg) . '</div><button type="button" class="toast-x" aria-label="Close">×</button></div>';
     }
     unset($_SESSION['flash']);
-    return $out;
+    return $out ? '<div class="toasts" aria-live="polite">' . $out . '</div>' : '';
+}
+function toast_icon(string $type, string $msg): string {
+    if ($type === 'err') return '⚠️';
+    $m = strtolower($msg);
+    return match (true) {
+        str_contains($m, 'cancel') => '❌', str_contains($m, 'accept') || str_contains($m, 'confirmed') => '🤝',
+        str_contains($m, 'price') || str_contains($m, 'fare') => '💬', str_contains($m, 'live') || str_contains($m, 'ride') => '🚖',
+        str_contains($m, 'book') || str_contains($m, 'request') => '🎫', default => '✅' };
 }
 
 /* ---- Rate limiting (per key in a time window) ---- */

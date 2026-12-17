@@ -41,6 +41,16 @@ if (is_post()) {
         redirect($self);
     }
 
+    if ($action === 'accept_offer') {
+        [$nb, $err] = customer_accept_offer($b, (int) post('offer_id'));
+        $nb ? flash($nb['status'] === 'paid' ? 'Done! Your trip is confirmed with this Pilot.' : 'Done! This Pilot has your trip — please pay to confirm.', 'ok', 'bv.offerOk')
+            : flash($err, 'err');
+        redirect($self);
+    }
+
+    if ($action === 'paychoice' && post('pay_choice') === 'cash' && !cash_allowed_for($c)) {
+        flash('Cash is not available on your account after late cancellations. Please pay online.', 'err', 'pay.noCash'); redirect($self);
+    }
     if ($action === 'paychoice' && pay_mode() === 'both' && in_array($b['status'], ['requested', 'confirmed', 'matched'], true)) {
         $pc = post('pay_choice') === 'cash' ? 'cash' : 'advance';
         if ($pc !== $b['pay_choice']) {
@@ -96,6 +106,12 @@ $pol = refund_policy($b);
 $steps = ['requested' => 'bv.st1', 'confirmed' => 'bv.st2', 'matched' => 'bv.st3', 'paid' => 'bv.st4', 'completed' => 'bv.st5'];
 $order = array_keys($steps);
 $curIdx = array_search($b['status'] === 'payment_review' ? 'matched' : $b['status'], $order, true);
+$labels = ['Booked', 'Confirmed', 'Pilot matched', 'Paid', 'Completed'];
+if (auto_mode_on()) {   // no "confirmed by UniGo" step: Booked → Pilot accepted → Confirmed → Completed
+    $steps = ['requested' => 'bv.st1', 'matched' => 'bv.st3b', 'paid' => 'bv.st4b', 'completed' => 'bv.st5'];
+    $order = array_keys($steps); $labels = ['Booked', 'Pilot accepted', 'Confirmed', 'Completed'];
+    $curIdx = array_search(match ($b['status']) { 'payment_review' => 'matched', 'confirmed' => 'requested', default => $b['status'] }, $order, true);
+}
 page_head('Booking ' . $b['ref'], ['noindex' => true]);
 ?>
 <section class="page-top">
@@ -111,7 +127,7 @@ page_head('Booking ' . $b['ref'], ['noindex' => true]);
   <?php if ($b['status'] !== 'cancelled'): ?>
   <ol class="progress">
     <?php foreach ($steps as $s => $key): $i = array_search($s, $order, true); ?>
-      <li class="<?= $curIdx !== false && ($i < $curIdx || $b['status'] === 'completed') ? 'done' : ($i === $curIdx ? 'now' : '') ?>"><?php $cashStep = $i === 3 && is_cash($b); ?><span data-i18n="<?= $cashStep ? 'pay.step' : $key ?>"><?= e($cashStep ? 'Pay on trip' : ['Booked', 'Confirmed', 'Pilot matched', 'Paid', 'Completed'][$i]) ?></span></li>
+      <li class="<?= $curIdx !== false && ($i < $curIdx || $b['status'] === 'completed') ? 'done' : ($i === $curIdx ? 'now' : '') ?>"><?php $cashStep = !auto_mode_on() && $i === 3 && is_cash($b); ?><span data-i18n="<?= $cashStep ? 'pay.step' : $key ?>"><?= e($cashStep ? 'Pay on trip' : $labels[$i]) ?></span></li>
     <?php endforeach; ?>
   </ol>
   <?php endif; ?>
@@ -120,13 +136,17 @@ page_head('Booking ' . $b['ref'], ['noindex' => true]);
   <?php switch ($b['status']):
     case 'requested': ?>
       <h3 data-i18n="bv.reqT">We have your booking 🎉</h3>
+      <?php if (auto_mode_on() && !$b['ride_id']): ?>
+      <p data-i18n="bv.liveD">Your request is live for all our Pilots. The first Pilot who accepts gets your trip — you will get a message right away.</p>
+      <?php elseif (!auto_mode_on()): ?>
       <p><span data-i18n="bv.reqD">Our team will call you shortly on</span> <strong><?= e(show_phone($c['phone'])) ?></strong> <span data-i18n="bv.reqD2">to confirm the details.</span></p>
+      <?php endif; ?>
       <?php if (($b['seg_status'] ?? '') === 'pending'): ?><p class="alert alert-info" data-i18n="bv.segWait2">The Pilot is checking your price — we tell you as soon as they say OK.</p><?php endif; ?>
-      <?php if ($b['fare_mode'] === 'request'): ?><p class="small" data-i18n="bv.reqPrice">You asked for a price — we are collecting the best price from our Pilots.</p><?php endif; ?>
+      <?php if ($b['fare_mode'] === 'request'): ?><p class="small" data-i18n="bv.reqPrice2">You asked for a price — Pilots will send you their prices below. Accept the one you like.</p><?php endif; ?>
       <?php break;
     case 'confirmed': ?>
       <h3 data-i18n="bv.confT">Confirmed ✅</h3>
-      <p data-i18n="bv.confD">We are now matching a Pilot for you. You will get the Pilot's details and a payment link on WhatsApp.</p>
+      <p data-i18n="bv.confD2">Your trip is open for our Pilots. You will get the Pilot's details on WhatsApp as soon as one accepts.</p>
       <?php break;
     case 'matched': ?>
       <h3 data-i18n="bv.matchT">Your Pilot is ready — please pay to confirm</h3>
@@ -164,11 +184,23 @@ page_head('Booking ' . $b['ref'], ['noindex' => true]);
       <?php endif; ?>
       <?php break;
   endswitch; ?>
+  <?php $offers = booking_offers($b); if ($offers): ?>
+  <div class="offers" id="offers">
+    <h3 data-i18n="bv.offersT">💬 Prices from Pilots</h3>
+    <p class="small" data-i18n="bv.offersD">Accept a price and the trip is that Pilot's. Not happy? Offer a little more below — Pilots see it at once.</p>
+    <?php foreach ($offers as $o): ?>
+      <form method="post" class="offer-row"><?= csrf_field() ?><input type="hidden" name="action" value="accept_offer"><input type="hidden" name="offer_id" value="<?= (int) $o['id'] ?>">
+        <div><strong><?= money($o['pays']) ?></strong> <span class="small"><?= e($o['unit']) ?></span>
+          <div class="small">🧑‍✈️ <?= e($o['pilot']) ?><?= $o['vehicle'] !== '' ? ' · ' . e($o['vehicle']) : '' ?><?= $o['rating'] ? ' · ⭐ ' . e((string) $o['rating']) : '' ?><?= $o['note'] !== '' ? ' · “' . e($o['note']) . '”' : '' ?></div></div>
+        <button class="btn btn-gold btn-sm" data-i18n="bv.accept">Accept</button></form>
+    <?php endforeach; ?>
+  </div>
+  <?php endif; ?>
   <?php if (can_bump($b)): $declined = !empty($b['declined_at']); ?>
   <div class="reask" id="reask">
     <?php if ($declined): ?><h3 data-i18n="bv.declT">The Pilot couldn't take this trip 🙏</h3><?php endif; ?>
     <?php if ($declined): ?><p data-i18n="bv.extraQ">Add a little extra and ask again — a higher fare gets accepted faster.</p>
-    <?php else: ?><p data-i18n="bv.extraQ2">Want it confirmed faster? Add a little extra — Pilots pick higher fares first.</p><?php endif; ?>
+    <?php else: ?><p data-i18n="bv.extraQ3">Raise your price or bargain — Pilots pick higher fares first. Fair rule: the Pilot sets a price per seat, and you can offer more until you both agree.</p><?php endif; ?>
     <?php if ((int) $b['extra_per_seat'] > 0): ?><p class="small"><span data-i18n="bv.extraNow">You already added</span> <strong><?= money($b['extra_per_seat']) ?></strong> <?= e(unit_label($b)) ?>.</p><?php endif; ?>
     <form method="post" class="bump-form"><?= csrf_field() ?><input type="hidden" name="action" value="bump">
       <div class="chips"><?php foreach ([100, 200, 300, 500] as $amt): ?><button type="submit" name="add" value="<?= $amt ?>">+₹<?= $amt ?></button><?php endforeach; ?></div>
@@ -262,7 +294,8 @@ page_head('Booking ' . $b['ref'], ['noindex' => true]);
   <details class="panel" id="cancel">
     <summary class="danger-link" data-i18n="bv.cancelT">Cancel this booking</summary>
     <p class="small" style="margin:10px 0"><a href="<?= e(url('policy.php')) ?>" target="_blank" data-i18n="nav.policy">Cancellation policy</a>:
-      <span data-i18n="po.short">100% refund 48+ hrs before pickup, 50% at 24–48 hrs, no refund within 24 hrs.</span></p>
+      <span data-i18n="po.short2">Free until a Pilot accepts or within 10 min of booking · 24+ hrs before pickup 100% · 6–24 hrs 75% · 2–6 hrs 50% · under 2 hrs / no-show 0%.</span></p>
+    <?php if ($pol['free']): ?><p class="alert alert-ok small">✅ <span data-i18n="bv.freeNow">Cancelling now is free</span> — <?= e($pol['free']) ?>.</p><?php endif; ?>
     <?php if ($pol['paid'] > 0): ?>
       <div class="alert <?= $pol['percent'] ? 'alert-ok' : 'alert-err' ?>"><span data-i18n="bv.ifCancel">If you cancel now, your refund is</span> <strong><?= money($pol['amount']) ?></strong> (<?= $pol['percent'] ?>%).</div>
     <?php else: ?>

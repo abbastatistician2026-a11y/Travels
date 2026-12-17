@@ -36,6 +36,11 @@ function adv_offer_text(): string {
 }
 const PAY_CHOICES = ['online' => 'Online payment', 'advance' => 'Online in advance', 'cash' => 'Cash to Pilot'];
 function is_cash(array $b): bool { return ($b['pay_choice'] ?? '') === 'cash'; }
+/** How a booking was paid, in plain words ("UPI", "Cash to Pilot"…) — never "manual". */
+function pay_method_label(array $b): string {
+    if (is_cash($b) || ($b['payment_method'] ?? '') === 'cash') return 'Cash to Pilot';
+    return ['upi' => 'UPI', 'razorpay' => 'Online (UPI / Card)', 'bank' => 'Bank transfer'][$b['payment_method'] ?? ''] ?? 'Online';
+}
 
 const STATUSES = [
     'requested'      => 'Requested',
@@ -377,12 +382,9 @@ function booking_set_status(array $b, string $status, array $extra = [], string 
 /** Refund rule: % depends on hours left before pickup (see config 'cancellation'). */
 function refund_policy(array $b): array {
     $hours = (pickup_ts($b) - time()) / 3600;
-    $pct = 0;
-    foreach (cfg('cancellation', [[48, 100], [0, 0]]) as [$h, $p]) {
-        if ($hours >= $h) { $pct = (int) $p; break; }
-    }
+    $pct = cancel_percent($b);   // inc/market.php: free before a Pilot accepts / within 10 min, then 24h 100%, 6h 75%, 2h 50%, later 0%
     $paid = in_array($b['status'], ['paid', 'payment_review'], true) && !is_cash($b) ? (int) $b['total_amount'] : 0;
-    return ['hours' => $hours, 'percent' => $pct, 'paid' => $paid, 'amount' => intdiv($paid * $pct, 100)];
+    return ['hours' => $hours, 'percent' => $pct, 'paid' => $paid, 'amount' => intdiv($paid * $pct, 100), 'free' => free_cancel_reason($b)];
 }
 function can_cancel(array $b): bool {
     return !in_array($b['status'], ['completed', 'cancelled'], true);
@@ -402,6 +404,8 @@ function booking_cancel(array $b, string $by, string $reason, ?int $overridePct 
         'refund_status' => $amount > 0 ? 'pending' : ($pol['paid'] > 0 ? 'none' : null),
     ], "Cancelled by $by. Refund $pct% (" . money($amount) . ')', $by);
     if ($b['coupon_code']) coupon_use($b['coupon_code'], +1);
+    // Cash trips can't charge a fee: count late cancellations by the passenger (after the limit, cash is turned off for them).
+    if ($by === 'customer' && is_cash($b) && $b['pilot_id'] && $pol['hours'] < 6 && free_cancel_reason($b) === '') q('UPDATE customers SET late_cancels = late_cancels + 1 WHERE id = ?', [$b['customer_id']]);
     if ($b['ride_id']) q('UPDATE rides SET seats_left = seats_left + ? WHERE id = ?', [(int) $b['seats'], $b['ride_id']]);
     if ($amount > 0 && $b['payment_method'] === 'razorpay') payment_refund($b);
     notify_cancelled(booking_get((int) $b['id']));
@@ -476,6 +480,15 @@ function pay_line(array $b): array {
 
 function notify_new_booking(array $b): void {
     $c = customer_of($b);
+    if (auto_mode_on()) {   // live for Pilots at once — nobody needs to call
+        $priced = $b['total_amount'] !== null;
+        notify_customer($b, bi("Hi {$c['name']}, your UniGo request {$b['ref']} is live for our Pilots: " . trip_line($b) . '. '
+            . ($priced ? 'You will get a message as soon as a Pilot accepts it.' : 'Pilots will send you their price — accept the one you like.') . ' ' . TIME_NOTE,
+            "வணக்கம் {$c['name']}, உங்க UniGo கோரிக்கை {$b['ref']} பைலட்டுகளுக்கு போயாச்சு: " . trip_line($b) . '. '
+            . ($priced ? 'ஒரு பைலட் ஒத்துக்கிட்டதும் மெசேஜ் வரும்.' : 'பைலட்டுகள் விலை சொல்லுவாங்க — பிடிச்சதை ஓகே பண்ணுங்க.') . ' ' . TIME_NOTE_TA
+        ) . "\n" . booking_link($b), 'Request is live / கோரிக்கை போயாச்சு');
+        return;
+    }
     notify_customer($b, bi(
         "Hi {$c['name']}, we got your UniGo booking {$b['ref']}: " . trip_line($b) . ". We will call you soon to confirm. " . TIME_NOTE,
         "வணக்கம் {$c['name']}, உங்க UniGo புக்கிங் {$b['ref']} கிடைத்தது: " . trip_line($b) . ". உறுதி செய்ய சீக்கிரம் போன் பண்றோம். " . TIME_NOTE_TA
@@ -503,7 +516,7 @@ function notify_matched(array $b): void {
         "புது UniGo ட்ரிப் {$b['ref']}: " . trip_line($b) . '. ' . passenger_contact_ta($c) . '.'
             . ($cash ? " கேஷ் ட்ரிப்: பயணிகிட்ட $cash வாங்கிக்கோங்க." : ' பயணி ஆன்லைன்ல பணம் கட்டினதும் ட்ரிப் கன்பார்ம்.')
     ) . "\nPilot app: " . url('pilot/'), $b['ref']);
-    if (is_cash($b)) { owner_email($b, 'Pilot matched — cash trip', 'The booking has been matched with a Pilot. The customer pays cash to the Pilot.'); return; }
+    if (is_cash($b)) { if (!auto_mode_on()) owner_email($b, 'Pilot matched — cash trip', 'The booking has been matched with a Pilot. The customer pays cash to the Pilot.'); return; }
     $amt = $b['total_amount'] !== null ? money($b['total_amount']) : '';
     notify_customer($b, bi(
         "Your Pilot for {$b['ref']}: {$p['name']}, " . pilot_contact_en($p) . ", {$p['vehicle_type']} {$p['vehicle_no']}. "
@@ -511,7 +524,7 @@ function notify_matched(array $b): void {
         "{$b['ref']}-க்கு உங்க பைலட்: {$p['name']}, " . pilot_contact_ta($p) . ", {$p['vehicle_type']} {$p['vehicle_no']}. "
             . ($amt ? "பயணத்தை உறுதி செய்ய $amt ஆன்லைனில் கட்டுங்க:" : 'கட்டணத்தை சீக்கிரம் அனுப்புவோம். உங்க புக்கிங்:')
     ) . "\n" . booking_link($b), $amt ? 'Pilot assigned — please pay / பைலட் ரெடி — பணம் கட்டுங்க' : 'Pilot assigned / பைலட் ரெடி');
-    owner_email($b, 'Pilot matched — waiting for payment', 'The booking has been matched with a Pilot. Customer and Pilot details are below.');
+    if (!auto_mode_on()) owner_email($b, 'Pilot matched — waiting for payment', 'The booking has been matched with a Pilot. Customer and Pilot details are below.');
 }
 /** Cash trip: confirmed as soon as a Pilot is assigned and the fare is known (no online payment). */
 function confirm_cash(array $b, string $actor = 'owner'): array {
@@ -550,6 +563,8 @@ function notify_paid(array $b): void {
         ($cash ? "கேஷ் ட்ரிப் {$b['ref']} கன்பார்ம். பயணிகிட்ட " . money($b['total_amount']) . ' வாங்கிக்கோங்க.' : "{$b['ref']} பணம் வந்தாச்சு. ட்ரிப் கன்பார்ம்.")
             . ' ' . passenger_contact_ta($c) . '.'
     ), $b['ref']);
+    notify_whatsapp((int) $b['id'], (string) cfg('owner.phone'), 'owner', "✅ Booking CONFIRMED {$b['ref']}: " . trip_line($b) . ' · ' . money($b['total_amount'])
+        . ($cash ? ' cash to Pilot' : ' paid online') . " · Pilot {$p['name']}. " . admin_link($b), $b['ref']);
     owner_email($b, $cash ? 'Cash trip confirmed' : 'Payment received — travel confirmed', $cash ? 'Pilot assigned and fare known. The customer pays cash to the Pilot.' : 'Payment is complete. The trip is confirmed for the customer and the Pilot.');
 }
 /** Called when a Pilot starts sharing live location: sends each passenger of today's trips the tracking link once. */
@@ -802,7 +817,15 @@ function trip_price(string $type, string $from, string $to, string $pkg = '', ar
 function booking_pilot_declined(array $b, array $pilot, string $reason = ''): array {
     update('bookings', (int) $b['id'], ['pilot_id' => null,
         'declined_count' => (int) ($b['declined_count'] ?? 0) + 1, 'declined_at' => now()]);
-    $b = booking_set_status($b, 'confirmed', [], 'Pilot ' . $pilot['name'] . ' declined' . ($reason !== '' ? ": $reason" : ''), 'pilot');
+    q('DELETE FROM quotes WHERE booking_id = ? AND pilot_id = ?', [$b['id'], $pilot['id']]);
+    $b = booking_set_status($b, 'confirmed', ['payment_ref' => $b['paid_at'] && !is_cash($b) ? $b['payment_ref'] : null, 'payment_method' => $b['paid_at'] && !is_cash($b) ? $b['payment_method'] : null],
+        'Pilot ' . $pilot['name'] . ' released' . ($reason !== '' ? ": $reason" : ''), 'pilot');
+    if (auto_mode_on()) {
+        notify_customer($b, bi("The Pilot for your UniGo trip {$b['ref']} (" . trip_line($b) . ") can no longer do it. Your trip is back on our board and another Pilot will take it."
+            . ($b['paid_at'] ? ' Your payment is safe.' : ''), "உங்க பயணம் {$b['ref']}-ஐ பைலட்டால் எடுக்க முடியல. வேற பைலட் எடுப்பாங்க." . ($b['paid_at'] ? ' உங்க பணம் பத்திரமா இருக்கு.' : ''))
+            . "\n" . booking_link($b), 'Finding you another Pilot / வேறு பைலட்டை பார்க்குறோம்');
+        return $b;
+    }
     notify_customer($b, bi("Sorry, the Pilot for your UniGo trip {$b['ref']} (" . trip_line($b) . ") could not take it. We are finding another Pilot. Tip: add a little extra to your fare and Pilots accept it faster:",
         "மன்னிக்கவும், உங்க பயணம் {$b['ref']}-ஐ பைலட்டால் எடுக்க முடியல. வேறு பைலட்டை பார்க்குறோம். கொஞ்சம் கூடுதல் பணம் சேர்த்தால் சீக்கிரம் உறுதியாகும்:")
         . "\n" . booking_link($b) . '#reask', 'Finding you another Pilot / வேறு பைலட்டை பார்க்குறோம்');
@@ -813,7 +836,7 @@ function booking_pilot_declined(array $b, array $pilot, string $reason = ''): ar
 }
 /** Can the customer add money to get the trip accepted? (waiting for a Pilot, not yet paid) */
 function can_bump(array $b): bool {
-    return in_array($b['status'], ['requested', 'confirmed'], true) && !$b['pilot_id'] && !$b['ride_id'] && pickup_ts($b) > time();
+    return in_array($b['status'], ['requested', 'confirmed'], true) && !$b['pilot_id'] && !$b['ride_id'] && !$b['paid_at'] && pickup_ts($b) > time();
 }
 /** Customer adds ₹ per seat (per cab for a full cab) and asks again. */
 function booking_bump(array $b, int $add): array {
@@ -822,6 +845,7 @@ function booking_bump(array $b, int $add): array {
     update('bookings', (int) $b['id'], ['extra_per_seat' => $extra]);
     $b = booking_recalc((int) $b['id']);
     $b = booking_set_status($b, 'requested', [], 'Customer added ' . money($add) . ' ' . unit_label($b) . ' (extra now ' . money($extra) . ') and asked again', 'customer');
+    if (auto_mode_on()) return $b;   // the open board shows the new price to every Pilot
     notify_whatsapp((int) $b['id'], (string) cfg('owner.phone'), 'owner', "Customer added +" . money($add) . ' ' . unit_label($b) . " to {$b['ref']} (" . trip_line($b) . ')'
         . ($b['total_amount'] !== null ? '. New total ' . money($b['total_amount']) : '') . '. Please assign a Pilot. ' . admin_link($b), $b['ref']);
     owner_email($b, 'Customer increased the fare — please assign a Pilot', 'The customer added ' . money($add) . ' ' . unit_label($b) . ' to get the trip accepted faster.');

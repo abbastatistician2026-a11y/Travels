@@ -15,22 +15,24 @@ if (is_post()) {
         update('pilots', $pid, ['online' => $me['online'] ? 0 : 1, 'online_at' => $me['online'] ? $me['online_at'] : now()]);
     }
 
-    if ($a === 'quote') {
-        $b = row("SELECT * FROM bookings WHERE id = ? AND status IN ('requested','confirmed') AND pilot_id IS NULL", [(int) post('booking_id')]);
-        $fare = (int) post('fare');
-        if ($b && $fare >= 100) {
-            q('DELETE FROM quotes WHERE booking_id = ? AND pilot_id = ?', [$b['id'], $pid]);
-            insert('quotes', ['booking_id' => $b['id'], 'pilot_id' => $pid, 'fare_per_seat' => $fare, 'note' => mb_substr(post('note'), 0, 200), 'created_at' => now()]);
-            notify_whatsapp((int) $b['id'], (string) cfg('owner.phone'), 'owner', "Pilot {$me['name']} quoted " . money($fare) . ' in hand ' . unit_label($b) . ' (passenger pays ' . money(customer_price_for($fare)) . ") for {$b['ref']} (" . trip_line($b) . '). ' . admin_link($b), $b['ref']);
-            flash('Your price was sent to UniGo. Passenger pays ' . money(customer_price_for($fare)) . '.', 'ok');
-        } else flash('Enter a price of ₹100 or more.', 'err');
+    if ($a === 'quote') {   // counter-price: the passenger accepts it or offers more
+        $b = row("SELECT * FROM bookings WHERE id = ? AND status IN ('requested','confirmed') AND pilot_id IS NULL AND ride_id IS NULL", [(int) post('booking_id')]);
+        $err = $b ? pilot_counter($b, $me, (int) post('fare'), post('note')) : 'This request is no longer open.';
+        flash($err ?: 'Your price was sent. Passenger pays ' . money(customer_price_for((int) post('fare'))) . '.', $err ? 'err' : 'ok');
         $tab = 'requests';
     }
 
-    if ($a === 'decline') {
-        $b = row("SELECT * FROM bookings WHERE id = ? AND pilot_id = ? AND status = 'matched'", [(int) post('booking_id'), $pid]);
-        if ($b) { booking_pilot_declined($b, $me, mb_substr(post('reason'), 0, 120)); flash('OK — the trip was returned to UniGo.'); }
-        else flash('This trip can no longer be declined. Please call UniGo.', 'err');
+    if ($a === 'accept') {   // take an open request at its price — first Pilot wins
+        $b = booking_get((int) post('booking_id'));
+        [$nb, $err] = $b ? pilot_accept($b, $me, 'website') : [null, 'This request is no longer open.'];
+        if ($nb) { flash($nb['status'] === 'paid' ? 'Trip confirmed! It is now in My trips.' : 'Accepted! The passenger is paying online — you will be told when it is confirmed.', 'ok', 'pa.acceptOk'); $tab = 'trips'; }
+        else { flash($err, 'err'); $tab = 'requests'; }
+    }
+
+    if ($a === 'cancel_request') {   // Pilots cannot cancel an accepted trip — they ask UniGo
+        $b = row('SELECT * FROM bookings WHERE id = ? AND pilot_id = ?', [(int) post('booking_id'), $pid]);
+        $err = $b ? pilot_cancel_request($b, $me, post('reason')) : 'Trip not found.';
+        flash($err ?: 'Your request was sent to UniGo. The trip stays yours until UniGo approves.', $err ? 'err' : 'ok');
     }
 
     if ($a === 'complete') {
@@ -40,33 +42,9 @@ if (is_post()) {
     }
 
     if ($a === 'offer_ride') {
-        $from = mb_substr(post('from'), 0, 120); $to = mb_substr(post('to'), 0, 120);
-        $date = post('date'); $time = post('time');
-        $fare = (int) post('fare'); $seats = (int) post('seats');
-        $err = [];
-        if (mb_strlen($from) < 2 || mb_strlen($to) < 2) $err[] = 'Enter From and To';
-        if (!valid_date($date) || $date < date('Y-m-d')) $err[] = 'Choose a date from today';
-        if ($time !== '' && !valid_time($time)) $err[] = 'Invalid time';
-        if ($fare < 100) $err[] = 'Enter your minimum fare per person';
-        $maxSeats = vehicle_max_seats((string) $me['vehicle_type']);
-        if ($seats < 1 || $seats > $maxSeats) $err[] = "Seats must be 1–$maxSeats for your car";
-        if (place_key($from) === place_key($to)) $err[] = 'From and To cannot be the same';
-        $seatPrices = seat_prices_from_input((array) ($_POST['seat_price'] ?? []), (string) $me['vehicle_type']);
-        if (!$err && rate_limited("ride-offer:$pid", 10, 86400)) $err[] = 'Too many ride offers today';
-        if ($err) { flash(implode('. ', $err) . '.', 'err'); }
-        else {
-            $rid = insert('rides', [
-                'pilot_id' => $pid, 'from_place' => $from, 'to_place' => $to, 'ride_date' => $date, 'ride_time' => $time ?: null,
-                'pilot_fare' => $fare, 'seats_total' => $seats, 'seats_left' => $seats, 'note' => mb_substr(post('note'), 0, 255), 'seat_prices' => $seatPrices,
-                'status' => 'pending', 'created_at' => now(), 'updated_at' => now(),
-            ]);
-            $line = "$from → $to, " . date('d M', strtotime($date)) . ($time ? ' ' . date('g:i A', strtotime($time)) : '') . ", $seats seats, min " . money($fare) . '/person';
-            notify_whatsapp(null, (string) cfg('owner.phone'), 'owner', "Pilot {$me['name']} offered a ride: $line. Approve: " . url('admin/rides.php'));
-            notify_email(null, (string) cfg('owner.email'), 'owner', '[UniGo] New ride offered by Pilot ' . $me['name'],
-                email_layout('New Pilot ride to approve', email_table(['Pilot' => $me['name'] . ' — ' . show_phone($me['phone']), 'Vehicle' => $me['vehicle_type'] . ' ' . $me['vehicle_no'], 'Ride' => $line, 'Note' => post('note')])
-                . '<p><a href="' . e(url('admin/rides.php')) . '">Approve or edit</a></p>'));
-            flash('Ride sent to UniGo for approval. It goes live on the website once approved.');
-        }
+        [$err, $msg] = ride_offer_create($me, ['from' => post('from'), 'to' => post('to'), 'date' => post('date'), 'time' => post('time'),
+            'fare' => post('fare'), 'seats' => post('seats'), 'note' => post('note'), 'seat_prices' => (array) ($_POST['seat_price'] ?? [])]);
+        flash($err ? implode('. ', $err) . '.' : $msg, $err ? 'err' : 'ok');
         $tab = 'rides';
     }
 
@@ -107,8 +85,7 @@ $trips = rows("SELECT b.*, c.name AS cname, c.phone AS cphone FROM bookings b JO
     WHERE b.pilot_id = ? AND b.status IN ('matched','payment_review','paid') ORDER BY b.travel_date, b.travel_time", [$pid]);
 $done = pilot_done_list($pid);
 // Any open request: Pilots can send their own price. Prices are shown IN HAND for the Pilot.
-$requests = rows("SELECT b.*, (SELECT fare_per_seat FROM quotes q WHERE q.booking_id = b.id AND q.pilot_id = ?) AS my_quote FROM bookings b
-    WHERE b.status IN ('requested','confirmed') AND b.pilot_id IS NULL AND b.ride_id IS NULL AND b.travel_date >= ? ORDER BY b.travel_date LIMIT 50", [$pid, date('Y-m-d')]);
+$requests = board_requests($pid);
 $stats = pilot_stats($pid);
 $month = pilot_stats($pid, date('Y-m-01'));
 $showPax = show_passenger_details();
@@ -140,7 +117,7 @@ page_head('Pilot app', ['noindex' => true]);
   <div class="filters">
     <a class="<?= $tab === 'trips' ? 'on' : '' ?>" href="?tab=trips" data-i18n="pa.trips">My trips</a>
     <a class="<?= $tab === 'rides' ? 'on' : '' ?>" href="?tab=rides"><span data-i18n="pa.rides2">Request passengers</span> <?= $segs ? '<span class="count">' . count($segs) . '</span>' : '' ?></a>
-    <a class="<?= $tab === 'requests' ? 'on' : '' ?>" href="?tab=requests"><span data-i18n="pa.requests">Price requests</span> <?= $requests ? '<span class="count">' . count($requests) . '</span>' : '' ?></a>
+    <a class="<?= $tab === 'requests' ? 'on' : '' ?>" href="?tab=requests"><span data-i18n="pa.requests2">Ride requests</span> <?= $requests ? '<span class="count">' . count($requests) . '</span>' : '' ?></a>
     <a class="<?= $tab === 'money' ? 'on' : '' ?>" href="?tab=money"><span data-i18n="pa.money">My money</span> <?= ($n = count(array_filter($done, fn($d) => $d['can_rate']))) ? '<span class="count">' . $n . '</span>' : '' ?></a>
   </div>
 
@@ -159,7 +136,7 @@ page_head('Pilot app', ['noindex' => true]);
             <div class="small"><?= e($b['ref']) ?> · <?= e(date('D d M, g:i A', strtotime($b['travel_date'] . ' ' . $b['travel_time']))) ?> · <?= (int) $b['seats'] ?> seat(s) · <span data-i18n="pa.youGet">You get</span> <?= money(pilot_total($b)) ?></div>
             <?php if (is_cash($b) && $b['total_amount'] !== null): ?><div class="cash-due small">💵 <span data-i18n="pa.collect">Cash trip — collect from customer:</span> <strong><?= money($b['total_amount']) ?></strong></div><?php endif; ?>
             <?php if ($fl = flight_line($b)): ?><div class="small">✈️ <?= e($fl) ?></div><?php endif; ?>
-            <div class="small"><?php if ($showPax): ?>👤 <?= e($b['cname']) ?> · <a href="tel:+<?= e($b['cphone']) ?>"><?= e(show_phone($b['cphone'])) ?></a><?php else: ?>📞 <a href="tel:+<?= e(support_phone()) ?>" data-i18n="pa.callUnigo">Call UniGo to reach the passenger</a><?php endif; ?> · 📍 <?= e($b['pickup_address']) ?>
+            <div class="small">👤 <?= e($b['cname']) ?> · <?php if ($showPax): ?><a href="tel:+<?= e($b['cphone']) ?>"><?= e(show_phone($b['cphone'])) ?></a><?php else: ?>📞 <a href="tel:+<?= e(support_phone()) ?>" data-i18n="pa.callUnigo">Call UniGo to reach the passenger</a><?php endif; ?> · 📍 <?= e($b['pickup_address']) ?>
               <?php if ($l = gmaps_link($b['pickup_lat'], $b['pickup_lng'], true)): ?> · <a href="<?= e($l) ?>" target="_blank" rel="noopener" data-i18n="pa.navPickup">Navigate to pickup</a><?php endif; ?></div>
             <?php if ($b['drop_address'] || $b['drop_lat']): ?><div class="small">🏁 <?= e($b['drop_address']) ?><?php if ($l = gmaps_link($b['drop_lat'], $b['drop_lng'], true)): ?> · <a href="<?= e($l) ?>" target="_blank" rel="noopener" data-i18n="pa.navDrop">Navigate to drop</a><?php endif; ?></div><?php endif; ?>
           </div>
@@ -169,11 +146,13 @@ page_head('Pilot app', ['noindex' => true]);
               <form method="post" style="margin-top:8px" data-confirm="Mark this trip as completed?"><?= csrf_field() ?><input type="hidden" name="action" value="complete"><input type="hidden" name="booking_id" value="<?= (int) $b['id'] ?>">
                 <button class="btn btn-gold btn-sm" data-i18n="pa.complete">Trip completed</button></form>
             <?php endif; ?>
-            <?php if ($b['status'] === 'matched'): ?>
-              <details class="decline"><summary class="small danger-link" data-i18n="pa.cant">Can't do this trip?</summary>
-                <form method="post" data-confirm="Return this trip to UniGo?"><?= csrf_field() ?><input type="hidden" name="action" value="decline"><input type="hidden" name="booking_id" value="<?= (int) $b['id'] ?>">
-                  <select name="reason"><option>Not available on that day</option><option>Fare too low</option><option>Vehicle problem</option><option>Other</option></select>
-                  <button class="btn btn-ghost btn-sm" data-i18n="pa.decline">Decline trip</button></form></details>
+            <?php if (!empty($b['pilot_cancel_at'])): ?><div class="badge" style="margin-top:8px" data-i18n="pa.cancelAsked">Cancellation asked — waiting for UniGo</div>
+            <?php elseif (can_request_cancel($b)): ?>
+              <details class="decline"><summary class="small danger-link" data-i18n="pa.cantDo">Can't do this trip? Ask UniGo</summary>
+                <p class="small" data-i18n="pa.noCancel">You cannot cancel an accepted trip yourself. UniGo checks your reason and decides.</p>
+                <form method="post" data-confirm="Send your cancellation request to UniGo?"><?= csrf_field() ?><input type="hidden" name="action" value="cancel_request"><input type="hidden" name="booking_id" value="<?= (int) $b['id'] ?>">
+                  <select name="reason"><option>Not available on that day</option><option>Vehicle problem</option><option>Health / family emergency</option><option>Other</option></select>
+                  <button class="btn btn-ghost btn-sm" data-i18n="pa.askCancel">Request cancellation</button></form></details>
             <?php endif; ?>
           </div>
         </div>
@@ -201,7 +180,8 @@ page_head('Pilot app', ['noindex' => true]);
     <form method="post" class="panel" id="offerForm" data-saved="<?= e(json_encode($saved)) ?>" data-guide="<?= pilot_guide_on() ? '1' : '0' ?>">
       <?= csrf_field() ?><input type="hidden" name="action" value="offer_ride">
       <h3 data-i18n="pa.offerT2">Request passengers — post your trip, seats &amp; price per seat</h3>
-      <p class="small" style="margin-bottom:12px" data-i18n="pa.offerD">Tell us your trip and the minimum you expect per person. UniGo checks it, adds it to the website and customers book your seats.</p>
+      <p class="small" style="margin-bottom:12px" data-i18n="<?= auto_mode_on() ? 'pa.offerD3' : 'pa.offerD' ?>"><?= auto_mode_on() ? 'Post your trip and your price per seat. It goes live on the website and app at once — passengers book your seats.' : 'Tell us your trip and the minimum you expect per person. UniGo checks it, adds it to the website and customers book your seats.' ?></p>
+      <?= fair_price_box() ?>
       <div class="row">
         <div class="field"><label data-i18n="bk.from">From</label><input name="from" list="places" required placeholder="Town"></div>
         <div class="field"><label data-i18n="bk.to">To</label><input name="to" list="places" required placeholder="Chennai"></div>
@@ -225,7 +205,7 @@ page_head('Pilot app', ['noindex' => true]);
           <?php endforeach; ?></div></details>
       <?php endif; ?>
       <div class="field"><label data-i18n="bf.notes">Note (optional)</label><input name="note" placeholder="AC, luggage space, stops on the way…"></div>
-      <button class="btn btn-gold" data-i18n="pa.sendRide2">Post request (UniGo approves it)</button>
+      <button class="btn btn-gold" data-i18n="<?= auto_mode_on() ? 'pa.publish' : 'pa.sendRide2' ?>"><?= auto_mode_on() ? 'Publish now' : 'Post request (UniGo approves it)' ?></button>
     </form>
     <div class="panel"><h3 data-i18n="pa.myRides">My ride offers</h3>
       <?php if (!$myRides): ?><p class="small" data-i18n="pa.none">Nothing right now.</p><?php endif; ?>
@@ -235,9 +215,9 @@ page_head('Pilot app', ['noindex' => true]);
             <div class="small"><?= e(date('D d M', strtotime($r['ride_date']))) ?><?= $r['ride_time'] ? ' · ' . e(date('g:i A', strtotime($r['ride_time']))) : '' ?> · <?= (int) $r['seats_left'] ?>/<?= (int) $r['seats_total'] ?> seats left · <span data-i18n="pa.youGet">You get</span> <?= money($r['pilot_fare']) ?>/person</div>
             <?php if ($r['seat_prices'] && ($sp = json_decode($r['seat_prices'], true))): ?><div class="small">💺 <?= e(implode(' · ', array_map(fn($c, $v) => ($layout[$c] ?? $c) . ' ' . money((int) $v), array_keys($sp), $sp))) ?></div><?php endif; ?>
             <?php if ($r['admin_note']): ?><div class="small">💬 UniGo: <?= e($r['admin_note']) ?></div><?php endif; ?></div>
-          <div style="text-align:right"><span class="badge <?= ['published' => 'green', 'rejected' => 'red'][$r['status']] ?? '' ?>"><?= e(RIDE_STATUSES[$r['status']]) ?></span>
+          <div style="text-align:right"><span class="badge <?= ['published' => 'green live-dot', 'rejected' => 'red'][$r['status']] ?? '' ?>"><?= e(RIDE_STATUSES[$r['status']]) ?></span>
             <?php if (in_array($r['status'], ['pending', 'published'], true)): ?>
-              <form method="post" style="margin-top:6px" data-confirm="Close this ride? Customers can no longer book it."><?= csrf_field() ?><input type="hidden" name="action" value="close_ride"><input type="hidden" name="ride_id" value="<?= (int) $r['id'] ?>"><button class="link small">Close</button></form>
+              <form method="post" style="margin-top:6px" data-confirm="Close this ride? Customers can no longer book it."><?= csrf_field() ?><input type="hidden" name="action" value="close_ride"><input type="hidden" name="ride_id" value="<?= (int) $r['id'] ?>"><button class="btn-close-ride" data-i18n="pa.closeRide">■ Close booking</button></form>
             <?php endif; ?></div>
         </div>
       <?php endforeach; ?>
@@ -277,21 +257,31 @@ page_head('Pilot app', ['noindex' => true]);
 
   <?php else: ?>
     <div class="panel">
-      <p class="small" style="margin-bottom:10px" data-i18n="pa.reqD2">Send your price (what you want in your hand) for any trip. UniGo picks the best one.</p>
+      <p class="small" style="margin-bottom:10px" data-i18n="pa.reqD3">Passengers looking for a ride. Accept at their price, or send your own price — they can accept it or offer more. First Pilot to accept gets the trip.</p>
+      <?= fair_price_box() ?>
       <?php if (!$requests): ?><p data-i18n="pa.none">Nothing right now.</p><?php endif; ?>
-      <?php foreach ($requests as $b): ?>
-        <div class="trip">
-          <div><strong><?= e($b['from_place']) ?> → <?= e($b['to_place']) ?></strong>
-            <div class="small"><?= e(TRIP_TYPES[$b['trip_type']]) ?> · <?= e(date('D d M, g:i A', strtotime($b['travel_date'] . ' ' . $b['travel_time']))) ?> · <?= (int) $b['seats'] ?> seat(s)</div>
-            <?php $ih = booking_in_hand($b); ?>
-            <?php if ($b['fare_mode'] === 'offer'): ?><div class="small">💰 <span data-i18n="pa.paxOffers">Passenger's own price, in your hand:</span> <strong><?= money($ih) ?></strong> <?= e(unit_label($b)) ?><?php if ($rf = booking_ref_in_hand($b)): ?> · <span data-i18n="pa.normal">Normal</span> <?= money($rf) ?><?php endif; ?></div>
-            <?php elseif ($ih !== null): ?><div class="small">📏 <span data-i18n="pa.inHand">In your hand:</span> <strong><?= money($ih) ?></strong> <?= e(unit_label($b)) ?><?= $b['est_km'] ? ' · ~' . (int) $b['est_km'] . ' km' : '' ?></div><?php endif; ?>
-            <?php if ((int) $b['extra_per_seat'] > 0): ?><div class="small"><span class="badge green">+<?= money($b['extra_per_seat']) ?> extra</span> <?= e(unit_label($b)) ?> from the customer</div><?php endif; ?>
-            <?php if ($b['trip_type'] === 'full' && $b['vehicle']): ?><div class="small">🚘 <?= e(VEHICLES[$b['vehicle']] ?? $b['vehicle']) ?><?= $b['round_trip'] ? ' · Return trip' : ' · One way' ?></div><?php endif; ?>
-            <?php if ($b['my_quote']): ?><div class="small"><span data-i18n="pa.yourQuote">Your price</span>: <strong><?= money($b['my_quote']) ?></strong></div><?php endif; ?>
+      <?php foreach ($requests as $b): $j = board_json($b); ?>
+        <div class="req-card">
+          <div class="req-head"><strong><?= e($b['from_place']) ?> → <?= e($b['to_place']) ?></strong><span class="badge"><?= e($j['kind']) ?></span></div>
+          <div class="req-grid small">
+            <span>👤 <?= e($j['passenger_name']) ?></span>
+            <span>📅 <?= e(date('D d M, g:i A', strtotime($b['travel_date'] . ' ' . $b['travel_time']))) ?></span>
+            <span>💺 <?= (int) $b['seats'] ?> <?= $b['trip_type'] === 'full' ? 'passenger(s)' : 'seat(s)' ?></span>
+            <span>📍 <?= e($b['pickup_address']) ?></span>
+            <?php if ($b['drop_address']): ?><span>🏁 <?= e($b['drop_address']) ?></span><?php endif; ?>
+            <?php if ($fl = flight_line($b)): ?><span>✈️ <?= e($fl) ?></span><?php endif; ?>
           </div>
-          <form method="post" class="inline-btn" style="max-width:260px"><?= csrf_field() ?><input type="hidden" name="action" value="quote"><input type="hidden" name="booking_id" value="<?= (int) $b['id'] ?>">
-            <input name="fare" type="number" min="100" step="10" placeholder="₹ <?= e(unit_label($b)) ?>" value="<?= $b['my_quote'] ? (int) $b['my_quote'] : '' ?>" required><button class="btn btn-gold btn-sm" data-i18n="pa.quote">Send price</button></form>
+          <?php if ($j['offer'] !== null): ?><div class="req-price"><?= $j['own_offer'] ? '<span data-i18n="pa.paxOffers">Passenger\'s own price, in your hand:</span>' : '<span data-i18n="pa.inHand">In your hand:</span>' ?> <strong><?= money($j['offer']) ?></strong> <?= e($j['unit']) ?>
+            <?php if ($j['normal']): ?><span class="small"> · <span data-i18n="pa.normal">Normal</span> <?= money($j['normal']) ?></span><?php endif; ?>
+            <?php if ($j['extra']): ?> <span class="badge green">+<?= money($j['extra']) ?> extra</span><?php endif; ?></div><?php endif; ?>
+          <div class="req-actions">
+            <?php if ($j['can_accept']): ?>
+              <form method="post" data-confirm="Accept this trip? You cannot cancel it yourself later."><?= csrf_field() ?><input type="hidden" name="action" value="accept"><input type="hidden" name="booking_id" value="<?= (int) $b['id'] ?>">
+                <button class="btn btn-gold btn-sm" data-i18n="pa.accept">✓ Accept</button></form>
+            <?php endif; ?>
+            <form method="post" class="inline-btn"><?= csrf_field() ?><input type="hidden" name="action" value="quote"><input type="hidden" name="booking_id" value="<?= (int) $b['id'] ?>">
+              <input name="fare" type="number" min="100" step="10" placeholder="₹ <?= e(unit_label($b)) ?>" value="<?= $j['my_quote'] ?: '' ?>" required aria-label="Your price"><button class="btn btn-ghost btn-sm" data-i18n="<?= $j['my_quote'] ? 'pa.updPrice' : 'pa.quote' ?>"><?= $j['my_quote'] ? 'Update price' : 'Send price' ?></button></form>
+          </div>
         </div>
       <?php endforeach; ?>
     </div>

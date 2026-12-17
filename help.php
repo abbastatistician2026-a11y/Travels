@@ -12,16 +12,26 @@ page_head('Help for passengers', ['desc' => 'How to book a UniGo ride, track you
       <li data-i18n="hp.b1">Open <b>Book now</b> and choose <b>Share</b>, <b>Full cab</b> or <b>Package</b>. For airport trips choose Share → Drop to airport / Pickup from airport.</li>
       <li data-i18n="hp.b2">Type your town or area — a list with PIN codes appears as you type. Pick yours, then choose the date and time.</li>
       <li data-i18n="hp.b3">Enter your name and mobile number. Tap <b>Send code</b> next to your email and type the 6-digit code we email you (check Spam too).</li>
-      <li data-i18n="hp.b4">Tick the terms and tap <b>Send booking request</b>. We call you to confirm and assign a Pilot.</li>
+      <li data-i18n="hp.b4b">Tick the terms and tap <b>Send booking request</b>. Your request goes to all our Pilots at once — the first Pilot who accepts gets your trip, and you get a message straight away.</li>
+      <li data-i18n="hp.b5">Want a better price? Name your own price. Pilots can accept it or send theirs; you can accept or offer more.</li>
     </ol>
     <p class="small" data-i18n="hp.bNote">You don't need an account to book. Your booking link is sent to your email and WhatsApp.</p>
+    <?= fair_price_box() ?>
     <p><a class="btn btn-gold btn-sm" href="<?= e(url('book.php')) ?>" data-i18n="hp.bookBtn">Book a ride →</a></p>
+  </div>
+
+  <div class="panel">
+    <h2 data-i18n="hp.payT">💵 How payment works</h2>
+    <ul>
+      <li data-i18n="hp.pay1"><b>Cash to Pilot:</b> the trip is confirmed the moment a Pilot accepts. You get the e-ticket and pay the Pilot in cash after the ride.</li>
+      <li data-i18n="hp.pay2"><b>Pay online in advance (with discount):</b> when a Pilot accepts, pay online (UPI / card). The trip confirms itself as soon as the payment goes through.</li>
+    </ul>
   </div>
 
   <div class="panel">
     <h2 data-i18n="hp.after">📍 After booking</h2>
     <ul>
-      <li data-i18n="hp.a1">Your booking page shows the status: Booked → Confirmed → Pilot matched → Completed.</li>
+      <li data-i18n="hp.a1b">Your booking page shows the status: Booked → Pilot accepted → Confirmed → Completed.</li>
       <li data-i18n="hp.a2">Once a Pilot is assigned you get the Pilot's name, phone number, car number and photo (if available), and your e-ticket (PDF) by email.</li>
       <li data-i18n="hp.a3">When the trip starts you get a live-tracking link. Tap <b>Share live tracking with family</b> so your family can follow the car.</li>
       <li data-i18n="hp.a4">In an emergency, use the 🆘 SOS button on the booking or tracking page, or call 112.</li>
