@@ -35,8 +35,7 @@ class UniGoApp extends StatelessWidget {
             darkTheme: appTheme(dark: true),
             // Light, dark, or the same as the phone (default) — Account → Settings.
             themeMode: {'light': ThemeMode.light, 'dark': ThemeMode.dark}[session.theme] ?? ThemeMode.system,
-            // Smooth fade between the loading screen, language choice, login and the app.
-            home: AnimatedSwitcher(duration: const Duration(milliseconds: 450), child: _Gate(key: ValueKey('${session.ready}${session.langChosen}${session.loggedIn}'))),
+            home: const _Gate(),
           ),
         ),
       );
@@ -44,21 +43,28 @@ class UniGoApp extends StatelessWidget {
 
 /// Showcase loading screen → (update needed) → language (first run) → login → the app.
 class _Gate extends StatelessWidget {
-  const _Gate({super.key});
+  const _Gate();
+  // Smooth fade between the loading screen, language choice, login and the app.
+  // Each page is built once here, so the page fading out never changes into another one.
   @override
   Widget build(BuildContext context) {
+    final (name, page) = _page(context);
+    return AnimatedSwitcher(duration: const Duration(milliseconds: 450), child: KeyedSubtree(key: ValueKey(name), child: page));
+  }
+
+  (String, Widget) _page(BuildContext context) {
     final s = SessionScope.of(context);
-    if (!s.ready) return const ShowcaseSplash();
+    if (!s.ready) return ('splash', const ShowcaseSplash());
     if (s.mustUpdate) {
-      return Scaffold(
+      return ('update', Scaffold(
         body: ErrorView(context.tr('A new version of ${s.role.appName} is available. Please update the app from the Play Store.',
             '${s.role.appName}-இன் புதிய பதிப்பு வந்துள்ளது. Play Store-இல் அப்டேட் பண்ணுங்க.')),
-      );
+      ));
     }
     if (s.config.isEmpty && s.startupError != null && !s.loggedIn) {
-      return Scaffold(body: ErrorView(s.startupError!, onRetry: s.retry));
+      return ('error', Scaffold(body: ErrorView(s.startupError!, onRetry: s.retry)));
     }
-    if (!s.loggedIn) return s.langChosen ? const LoginScreen() : const LanguageScreen();
-    return s.role == AppRole.pilot ? const PilotShell() : const PassengerShell();
+    if (!s.loggedIn) return s.langChosen ? ('login', const LoginScreen()) : ('lang', const LanguageScreen());
+    return ('app', s.role == AppRole.pilot ? const PilotShell() : const PassengerShell());
   }
 }
