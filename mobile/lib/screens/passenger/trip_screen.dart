@@ -80,7 +80,7 @@ class _TripScreenState extends State<TripScreen> with WidgetsBindingObserver {
   Future<void> _act(String action, Map<String, dynamic> body) async {
     final r = await guard(context, () => Api.instance.post(action, {'id': widget.id, ...body}));
     if (r == null || !mounted) return;
-    if (r['message'] != null) toast(context, '${r['message']}');
+    if (r['message'] != null) showPopup(context, popupIcon(action.contains('cancel') ? 'cancel' : '${r['message']}'), '', '${r['message']}');
     if (r['booking'] != null) {
       setState(() => _b = Map<String, dynamic>.from(r['booking']));
     } else {
@@ -89,7 +89,8 @@ class _TripScreenState extends State<TripScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _cancel() async {
-    final ref = _b!['refund'] as Map?;
+    final b0 = _b!;
+    final ref = b0['refund'] as Map?;
     final paid = (ref?['paid'] as num?)?.toInt() ?? 0;
     final reason = TextEditingController();
     final ok = await showDialog<bool>(
@@ -97,7 +98,15 @@ class _TripScreenState extends State<TripScreen> with WidgetsBindingObserver {
       builder: (_) => AlertDialog(
         title: Text(context.tr('Cancel this booking?', 'இந்த புக்கிங்கை ரத்து செய்யவா?')),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (paid > 0) Text('${context.tr('Refund', 'திரும்ப கிடைக்கும்')}: ${rupees(ref?['amount'])} (${ref?['percent']}%)'),
+          if ('${ref?['free'] ?? ''}'.isNotEmpty)
+            Text('✅ ${context.tr('Free cancellation', 'இலவச ரத்து')}', style: const TextStyle(color: Brand.green, fontWeight: FontWeight.w700))
+          else if (b0['pay_choice'] == 'cash' && b0['pilot'] != null)
+            Text(context.tr('A Pilot is already on this trip. Late cancellations of cash trips are counted — after 2, you must pay in advance.',
+                'ஒரு பைலட் ஏற்கனவே இந்த ட்ரிப்பில் இருக்கார். கடைசி நேர ரத்துகள் கணக்கில் வரும் — 2-க்கு அப்புறம் முன்பணம் கட்டணும்.')),
+          if (paid > 0) Text('${context.tr('Refund', 'திரும்ப கிடைக்கும்')}: ${rupees(ref?['amount'])} (${ref?['percent']}%)', style: const TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          InkWell(onTap: () { Navigator.pop(context, false); _policy(); },
+              child: Text(context.tr('See cancellation policy', 'ரத்து விதிகளை பார்'), style: const TextStyle(decoration: TextDecoration.underline, color: Brand.gold))),
           const SizedBox(height: 10),
           TextField(controller: reason, decoration: InputDecoration(labelText: context.tr('Reason (optional)', 'காரணம் (விருப்பம்)'))),
         ]),
@@ -109,6 +118,39 @@ class _TripScreenState extends State<TripScreen> with WidgetsBindingObserver {
       ),
     );
     if (ok == true) await _act('booking.cancel', {'reason': reason.text});
+  }
+
+  void _policy() {
+    final lines = List<Map>.from(SessionScope.read(context).config['cancel_policy'] ?? const []);
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(context.tr('Cancellation policy', 'ரத்து விதிகள்'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 10),
+            for (final l in lines) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text('• ${context.tr('${l['en']}', '${l['ta']}')}')),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _acceptOffer(Map o) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text(context.tr('Accept this price?', 'இந்த விலையை ஓகே பண்ணவா?')),
+        content: Text('${o['pilot']} · ${o['vehicle']}\n${rupees(o['pays'])} ${o['unit'] ?? ''}'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(context.tr('Not now', 'இப்போ வேணாம்'))),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(context.tr('Accept', 'ஓகே'))),
+        ],
+      ),
+    );
+    if (ok == true) await _act('booking.accept_offer', {'offer_id': o['id']});
   }
 
   Future<void> _seats() async {
@@ -133,8 +175,13 @@ class _TripScreenState extends State<TripScreen> with WidgetsBindingObserver {
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        title: Text(context.tr('Add extra to your fare', 'கட்டணத்தில் கூடுதல் சேர்')),
-        content: TextField(controller: c, keyboardType: TextInputType.number, decoration: const InputDecoration(prefixText: '₹ ')),
+        title: Text(context.tr('Raise your price', 'உங்க விலையை கூட்டு')),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(context.tr('Add a little more so a Pilot says yes sooner. You can bargain too — Pilots may send their own price.',
+              'பைலட் சீக்கிரம் ஓகே சொல்ல கொஞ்சம் கூட்டுங்க. பேரமும் பேசலாம் — பைலட்ஸ் அவங்க விலையை அனுப்பலாம்.')),
+          const SizedBox(height: 8),
+          TextField(controller: c, keyboardType: TextInputType.number, decoration: InputDecoration(prefixText: '₹ ', labelText: context.tr('Add per seat', 'ஒரு சீட்டுக்கு கூடுதல்'))),
+        ]),
         actions: [FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(context.tr('Send to Pilots', 'பைலட்ஸுக்கு அனுப்பு')))],
       ),
     );
@@ -249,6 +296,30 @@ class _TripScreenState extends State<TripScreen> with WidgetsBindingObserver {
           ]),
         ]),
       )),
+      // ---- Pilot prices (counter-offers) ----
+      if ((b['offers'] as List?)?.isNotEmpty == true) ...[
+        SectionTitle(context.tr('Prices from Pilots', 'பைலட்ஸ் சொன்ன விலை')),
+        for (final o in List<Map>.from(b['offers']))
+          Card(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Brand.gold, width: 1.2)),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(children: [
+                const Text('🧑‍✈️', style: TextStyle(fontSize: 26)),
+                const SizedBox(width: 10),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${o['pilot']}${o['rating'] != null ? '  ⭐ ${(o['rating'] as num).toStringAsFixed(1)}' : ''}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  if ('${o['vehicle']}'.trim().isNotEmpty) Text('${o['vehicle']}', style: const TextStyle(color: Brand.muted)),
+                  Text('${rupees(o['pays'])} ${o['unit'] ?? ''}', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: context.head)),
+                  if ('${o['note'] ?? ''}'.isNotEmpty) Text('“${o['note']}”', style: const TextStyle(fontStyle: FontStyle.italic)),
+                ])),
+                FilledButton(onPressed: () => _acceptOffer(o), child: Text(context.tr('Accept', 'ஓகே'))),
+              ]),
+            ),
+          ),
+        Text(context.tr('Not happy? Raise your own price below and Pilots can accept it.', 'பிடிக்கலையா? கீழே உங்க விலையை கூட்டுங்க, பைலட்ஸ் ஓகே பண்ணலாம்.'),
+            style: const TextStyle(color: Brand.muted, fontSize: 12.5)),
+      ],
       if (b['can_pay'] == true) ...[
         const SizedBox(height: 12),
         BigButton(context.tr('Pay now ${rupees(total)}', 'இப்போது செலுத்து ${rupees(total)}'), icon: Icons.lock, onPressed: () => openUrl('${b['web_url']}#pay')),
@@ -323,8 +394,8 @@ class _TripScreenState extends State<TripScreen> with WidgetsBindingObserver {
         OutlinedButton.icon(onPressed: () => openUrl('${b['ticket_url']}'), icon: const Icon(Icons.confirmation_num_outlined), label: Text(context.tr('E-ticket (PDF)', 'இ-டிக்கெட் (PDF)'))),
       if (b['can_rate'] == true) ...[const SizedBox(height: 8), BigButton(context.tr('Rate this ride', 'இந்த பயணத்தை மதிப்பிடு'), icon: Icons.star, onPressed: _rate)],
       if (b['can_edit_seats'] == true) ...[const SizedBox(height: 8), OutlinedButton.icon(onPressed: _seats, icon: const Icon(Icons.event_seat), label: Text(context.tr('Change seats', 'சீட் மாற்று')))],
-      if (b['can_bump'] == true) ...[const SizedBox(height: 8), OutlinedButton.icon(onPressed: _bump, icon: const Icon(Icons.trending_up), label: Text(context.tr('Add extra to find a Pilot faster', 'விரைவில் பைலட் கிடைக்க கூடுதல் சேர்')))],
-      if (b['pay_mode'] == 'both' && ['requested', 'confirmed', 'matched'].contains(b['status'])) ...[
+      if (b['can_bump'] == true) ...[const SizedBox(height: 8), OutlinedButton.icon(onPressed: _bump, icon: const Icon(Icons.trending_up), label: Text(context.tr('Raise my price / bargain', 'என் விலையை கூட்டு / பேரம்')))],
+      if (b['pay_mode'] == 'both' && ['requested', 'confirmed', 'matched'].contains(b['status']) && (b['pay_choice'] == 'cash' || b['cash_allowed'] != false)) ...[
         const SizedBox(height: 8),
         OutlinedButton.icon(
           onPressed: () => _act('booking.paychoice', {'pay_choice': b['pay_choice'] == 'cash' ? 'advance' : 'cash'}),
@@ -334,7 +405,10 @@ class _TripScreenState extends State<TripScreen> with WidgetsBindingObserver {
       ],
       if (b['can_cancel'] == true) ...[
         const SizedBox(height: 8),
-        TextButton.icon(onPressed: _cancel, style: TextButton.styleFrom(foregroundColor: Brand.red), icon: const Icon(Icons.cancel_outlined), label: Text(context.tr('Cancel booking', 'புக்கிங் ரத்து'))),
+        Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          TextButton.icon(onPressed: _cancel, style: TextButton.styleFrom(foregroundColor: Brand.red), icon: const Icon(Icons.cancel_outlined), label: Text(context.tr('Cancel booking', 'புக்கிங் ரத்து'))),
+          TextButton(onPressed: _policy, child: Text(context.tr('Cancellation policy', 'ரத்து விதிகள்'))),
+        ]),
       ],
       // ---- timeline ----
       SectionTitle(context.tr('Updates', 'அப்டேட்கள்')),

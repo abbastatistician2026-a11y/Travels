@@ -8,10 +8,152 @@ import '../core/api.dart';
 import '../core/i18n.dart';
 import 'theme.dart';
 
+/// Short message as a pop-up card at the top of the screen (errors in red).
 void toast(BuildContext context, String msg, {bool error = false}) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(msg), backgroundColor: error ? Brand.red : Brand.navy, behavior: SnackBarBehavior.floating));
+  if (msg.trim().isEmpty) return;
+  showPopup(context, error ? '⚠️' : popupIcon(msg), '', msg, error: error);
+}
+
+/// Icon for a pop-up, from the event kind or from words in the message.
+String popupIcon(String s) {
+  final t = s.toLowerCase();
+  if (t == 'cancel' || t.contains('cancel') || t.contains('ரத்து')) return '❌';
+  if (t == 'price' || t.contains('price') || t.contains('₹') || t.contains('விலை')) return '💰';
+  if (t == 'accept' || t.contains('accept') || t.contains('confirm') || t.contains('paid') || t.contains('உறுதி')) return '✅';
+  if (t.contains('request') || t.contains('book') || t.contains('live') || t.contains('புக்')) return '🚕';
+  return 'ℹ️';
+}
+
+/// Pilot / passenger live event titles in Tamil.
+String eventTitle(BuildContext context, String t) => context.tr(t, const {
+      'New ride request': 'புது ட்ரிப் கோரிக்கை', 'Trip confirmed': 'ட்ரிப் உறுதி', 'Trip cancelled': 'ட்ரிப் ரத்து',
+      'Price update': 'விலை மாற்றம்', 'Booking update': 'புக்கிங் அப்டேட்', 'Booking cancelled': 'புக்கிங் ரத்து',
+      'New price for your trip': 'உங்க ட்ரிப்புக்கு புது விலை', 'A Pilot accepted your trip': 'ஒரு பைலட் உங்க ட்ரிப்பை ஒத்துக்கிட்டார்'}[t] ?? t);
+
+OverlayEntry? _popup;
+
+/// A card that slides in at the top for a few seconds (bookings, requests, acceptances, cancellations).
+void showPopup(BuildContext context, String icon, String title, String text, {bool error = false, int seconds = 4}) {
+  final overlay = Overlay.maybeOf(context, rootOverlay: true);
+  if (overlay == null) return;
+  _popup?.remove();
+  late OverlayEntry entry;
+  entry = OverlayEntry(builder: (_) => _PopupCard(icon: icon, title: title, text: text, error: error, seconds: seconds, onDone: () {
+        if (_popup == entry) _popup = null;
+        if (entry.mounted) entry.remove();
+      }));
+  _popup = entry;
+  overlay.insert(entry);
+}
+
+class _PopupCard extends StatefulWidget {
+  const _PopupCard({required this.icon, required this.title, required this.text, required this.error, required this.seconds, required this.onDone});
+  final String icon, title, text;
+  final bool error;
+  final int seconds;
+  final VoidCallback onDone;
+  @override
+  State<_PopupCard> createState() => _PopupCardState();
+}
+
+class _PopupCardState extends State<_PopupCard> with SingleTickerProviderStateMixin {
+  late final AnimationController _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 280))..forward();
+  Timer? _t;
+
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer(Duration(seconds: widget.seconds), _close);
+  }
+
+  Future<void> _close() async {
+    _t?.cancel();
+    if (!mounted) return;
+    await _a.reverse();
+    widget.onDone();
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    _a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final accent = widget.error ? Brand.red : Brand.gold;
+    return Positioned(
+      top: MediaQuery.of(context).padding.top + 8,
+      left: 12,
+      right: 12,
+      child: SlideTransition(
+        position: Tween(begin: const Offset(0, -1.4), end: Offset.zero).animate(CurvedAnimation(parent: _a, curve: Curves.easeOutBack)),
+        child: FadeTransition(
+          opacity: _a,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Material(
+                elevation: 10,
+                shadowColor: Colors.black45,
+                borderRadius: BorderRadius.circular(16),
+                color: dark ? const Color(0xFF1B2538) : Colors.white,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: _close,
+                  child: Container(
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border(left: BorderSide(color: accent, width: 5))),
+                    padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+                    child: Row(children: [
+                      Text(widget.icon, style: const TextStyle(fontSize: 26)),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                          if (widget.title.isNotEmpty) Text(widget.title, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: widget.error ? Brand.red : null)),
+                          Text(widget.text, maxLines: 4, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: widget.title.isEmpty && widget.error ? Brand.red : null)),
+                        ]),
+                      ),
+                      const Icon(Icons.close, size: 18, color: Brand.muted),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The fair-price rule (price per seat; fuller car → lower price; passengers may offer more or bargain).
+class FairPriceCard extends StatelessWidget {
+  const FairPriceCard({super.key, this.rules});
+  final dynamic rules;   // {'en': [...], 'ta': [...]} from the server
+  @override
+  Widget build(BuildContext context) {
+    final r = rules is Map ? rules as Map : const {};
+    final lines = ((context.tr('en', 'ta') == 'ta' ? r['ta'] : r['en']) as List?)?.map((e) => '$e').toList() ??
+        [context.tr('Pilots set one price per seat. The more seats booked, the lower the price per seat should be. Passengers may offer more or bargain.',
+            'பைலட் ஒரு சீட்டுக்கு ஒரு விலை வைக்கணும். அதிக சீட் புக் ஆனா சீட் விலை குறையணும். பயணிகள் கூட்டி சொல்லலாம், பேரம் பேசலாம்.')];
+    return Card(
+      color: Brand.gold.withOpacity(.12),
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: Brand.gold.withOpacity(.5))),
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          leading: const Text('⚖️', style: TextStyle(fontSize: 22)),
+          title: Text(context.tr('Fair price rule', 'நியாய விலை விதி'), style: const TextStyle(fontWeight: FontWeight.w800)),
+          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          expandedCrossAxisAlignment: CrossAxisAlignment.start,
+          children: [for (final l in lines) Padding(padding: const EdgeInsets.only(bottom: 4), child: Text('• $l'))],
+        ),
+      ),
+    );
+  }
 }
 
 /// Runs an API call with a toast on error. Returns null on failure.

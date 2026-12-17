@@ -13,6 +13,8 @@ class Session extends ChangeNotifier {
   Map<String, dynamic>? user;
   bool ready = false;
   bool tamil = false;
+  /// English / Tamil picked once on the first run, before the login screen.
+  bool langChosen = false;
   /// 'system' (same as the phone, default), 'light' or 'dark'.
   String theme = 'system';
   String? startupError;
@@ -20,9 +22,12 @@ class Session extends ChangeNotifier {
   bool get loggedIn => user != null;
 
   Future<void> start() async {
+    // The showcase loading screen stays at least this long, so it can be seen.
+    final minSplash = Future<void>.delayed(const Duration(milliseconds: 2600));
     try {
       final prefs = await SharedPreferences.getInstance();
       tamil = prefs.getBool('tamil') ?? false;
+      langChosen = prefs.getBool('lang_chosen') ?? prefs.containsKey('tamil');
       theme = prefs.getString('theme') ?? 'system';
     } catch (_) {}
     Api.instance.onLoggedOut = () {
@@ -52,6 +57,7 @@ class Session extends ChangeNotifier {
         if (!e.needsLogin) startupError ??= e.message;
       }
     }
+    await minSplash;
     ready = true;
     notifyListeners();
   }
@@ -94,8 +100,11 @@ class Session extends ChangeNotifier {
 
   Future<void> setTamil(bool v) async {
     tamil = v;
-    (await SharedPreferences.getInstance()).setBool('tamil', v);
+    langChosen = true;
     notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('tamil', v);
+    await prefs.setBool('lang_chosen', true);
   }
 }
 

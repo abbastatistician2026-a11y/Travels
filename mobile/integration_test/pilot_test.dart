@@ -47,7 +47,7 @@ void main() {
     await scrollTo(t, find.text('Delete my account'));
     await tap(t, find.text('My rides').last);
     await tap(t, find.text('Offer a ride'));
-    await waitFor(t, find.text('Send to UniGo'));
+    await waitFor(t, find.textContaining(RegExp('Send to UniGo|Publish now')));
     await t.pageBack();
     await t.pump(const Duration(seconds: 1));
   });

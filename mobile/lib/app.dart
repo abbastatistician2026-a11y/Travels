@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'core/config.dart';
 import 'core/i18n.dart';
 import 'core/session.dart';
+import 'screens/intro_screens.dart';
 import 'screens/login_screen.dart';
 import 'screens/passenger/passenger_shell.dart';
 import 'screens/pilot/pilot_shell.dart';
@@ -34,28 +35,20 @@ class UniGoApp extends StatelessWidget {
             darkTheme: appTheme(dark: true),
             // Light, dark, or the same as the phone (default) — Account → Settings.
             themeMode: {'light': ThemeMode.light, 'dark': ThemeMode.dark}[session.theme] ?? ThemeMode.system,
-            home: const _Gate(),
+            // Smooth fade between the loading screen, language choice, login and the app.
+            home: AnimatedSwitcher(duration: const Duration(milliseconds: 450), child: _Gate(key: ValueKey('${session.ready}${session.langChosen}${session.loggedIn}'))),
           ),
         ),
       );
 }
 
-/// Splash → (update needed) → login → the app.
+/// Showcase loading screen → (update needed) → language (first run) → login → the app.
 class _Gate extends StatelessWidget {
-  const _Gate();
+  const _Gate({super.key});
   @override
   Widget build(BuildContext context) {
     final s = SessionScope.of(context);
-    if (!s.ready) {
-      return Scaffold(
-        backgroundColor: Brand.navy,
-        body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Image.asset('assets/unigo-logo.png', width: 210),
-          const SizedBox(height: 26),
-          const CircularProgressIndicator(color: Brand.gold),
-        ])),
-      );
-    }
+    if (!s.ready) return const ShowcaseSplash();
     if (s.mustUpdate) {
       return Scaffold(
         body: ErrorView(context.tr('A new version of ${s.role.appName} is available. Please update the app from the Play Store.',
@@ -65,7 +58,7 @@ class _Gate extends StatelessWidget {
     if (s.config.isEmpty && s.startupError != null && !s.loggedIn) {
       return Scaffold(body: ErrorView(s.startupError!, onRetry: s.retry));
     }
-    if (!s.loggedIn) return const LoginScreen();
+    if (!s.loggedIn) return s.langChosen ? const LoginScreen() : const LanguageScreen();
     return s.role == AppRole.pilot ? const PilotShell() : const PassengerShell();
   }
 }

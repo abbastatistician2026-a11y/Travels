@@ -38,6 +38,9 @@ Future<void> tap(WidgetTester t, Finder f) async {
 
 /// Email-code login. Returns when the code field was submitted.
 Future<void> login(WidgetTester t, String email, {String? code}) async {
+  // First run: the language choice comes before the login screen.
+  await waitFor(t, find.textContaining(RegExp('Send login code|Continue in English')));
+  if (find.text('Continue in English').evaluate().isNotEmpty) await tap(t, find.text('Continue in English'));
   await waitFor(t, find.text('Send login code'));
   await type(t, 'Email address', email);
   await tap(t, find.text('Send login code'));
