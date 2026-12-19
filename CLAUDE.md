@@ -23,8 +23,8 @@ update "Last change" and "Next", then commit.
 - App: `export PATH=/opt/flutter/bin:$PATH; cd mobile; flutter analyze; flutter test`. No Android SDK locally → rely on CI.
 
 ## Last change (2026-12-19)
-UTT admin → Website: "Go back to the original Unicorn logo" tick box (clears uploaded logo → `assets/img/utt-emblem.webp`).
-Live header logo was a tall poster uploaded on 13 Dec; one-time auto fix (`logo_fix` setting, content.php) puts the emblem (= tab icon) back. Before: UTT bus tickets page (see PRD).
+UTT: removed cab from booking-desk tabs, callback dropdown and "we book it all" list (cabs = UniGo card only; lines with cab/taxi filtered even if admin-edited).
+Before: header logo restored to emblem (one-time `logo_fix`); bus tickets page (see PRD).
 
 ## Next
 - User: set UPI ID in UTT admin; ask AbhiBus for B2B API (then build live search/seat map/auto-booking).

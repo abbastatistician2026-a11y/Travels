@@ -66,7 +66,7 @@ const UTT_DEFAULTS = [
     'help_title'       => 'One call — we book it all for you',
     'help_text'        => 'Need help? Just call us on +91 4144 454653 (9 AM – 7 PM). After working hours, please email us — we reply the next morning.',
     'help_phone'       => '+914144454653',
-    'help_services'    => "Cab & share cab (UniGo)\nFlight tickets\nHotel booking\nTrain tickets\nBus tickets\nVisa — Europe (Schengen), New Zealand, Gulf (UAE, Oman, Saudi, Qatar, Kuwait, Bahrain)\nPassport services (new, renewal, Tatkal)\nHajj & Umrah",
+    'help_services'    => "Flight tickets\nHotel booking\nTrain tickets\nBus tickets\nVisa — Europe (Schengen), New Zealand, Gulf (UAE, Oman, Saudi, Qatar, Kuwait, Bahrain)\nPassport services (new, renewal, Tatkal)\nHajj & Umrah",
     'ticker_show'      => '1',
     'ticker'           => "✈ Flight tickets at the best fares — call +91 4144 454653\n🛂 Visa help: Europe (Schengen), New Zealand & Gulf countries\n🕋 Hajj & Umrah packages from Chennai & Trichy\n🏨 Hotels, 🚆 train & 🚌 bus tickets booked for you\n📘 Passport: new, renewal & Tatkal assistance",
     // Inboxes

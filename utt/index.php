@@ -172,7 +172,7 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
 
     <div id="booking-engine" class="max-w-5xl mx-auto bg-white dark:bg-brand-navy border border-slate-200 dark:border-brand-royalLight/40 rounded-3xl shadow-card-lux p-4 sm:p-6 lg:p-8 transition-all">
       <div class="flex items-center gap-2 overflow-x-auto pb-3 mb-6 border-b border-slate-200 dark:border-brand-royalLight/30 custom-scroll">
-        <?php foreach ([['flight', 'fa-plane-departure text-brand-cyan', 'Flights'], ['hotel', 'fa-hotel text-brand-sunset', 'Hotels'], ['cab', 'fa-taxi text-brand-amber', 'Cab / Share cab'],
+        <?php foreach ([['flight', 'fa-plane-departure text-brand-cyan', 'Flights'], ['hotel', 'fa-hotel text-brand-sunset', 'Hotels'],
                         ['train', 'fa-train-subway text-brand-cyan', 'Train'], ['bus', 'fa-bus text-brand-sunset', 'Bus'], ['visa', 'fa-passport text-emerald-400', 'Visa &amp; Passport'],
                         ['umrah', 'fa-kaaba text-brand-amber', 'Hajj &amp; Umrah'], ['packages', 'fa-umbrella-beach text-brand-sunset', 'Holidays']] as $i => [$k, $ic, $l]): ?>
           <button type="button" onclick="switchSearchTab('<?= $k ?>')" id="tab-btn-<?= $k ?>" class="booking-tab px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-2 transition-all whitespace-nowrap <?= $i === 0 ? 'bg-brand-royal text-white shadow-md' : 'text-slate-600 dark:text-slate-300 hover:text-brand-royal dark:hover:text-white' ?>">
@@ -213,12 +213,6 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
           <?= $field('Check-out', 'fa-regular fa-calendar-days text-brand-cyan', $date('hotelOut', 'Check-out')) ?>
           <?= $field('Rooms &amp; Guests', 'fa-solid fa-bed text-brand-sunset', $sel('hotelRooms', 'Rooms', ['1 Room, 2 Adults', '1 Room, 1 Adult', '2 Rooms, Family', 'Group (3+ rooms)'])) ?>
         </div>
-        <div id="tab-panel-cab" class="tab-panel hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <?= $field('Pickup', 'fa-solid fa-location-dot text-brand-cyan', $text('cabFrom', 'From', 'Lalpet / Chidambaram', 'Lalpet')) ?>
-          <?= $field('Drop', 'fa-solid fa-map-pin text-brand-sunset', $text('cabTo', 'To', 'Chennai Airport (MAA)')) ?>
-          <?= $field('Date', 'fa-regular fa-calendar-days text-brand-cyan', $date('cabDate', 'Date')) ?>
-          <?= $field('Cab type', 'fa-solid fa-taxi text-brand-amber', $sel('cabType', 'Cab', ['Share cab (per seat)', 'Full cab', 'Airport drop / pickup (shared)', 'Tour package'])) ?>
-          <div class="sm:col-span-2 lg:col-span-4 text-xs text-slate-600 dark:text-slate-300 font-bold"><i class="fa-solid fa-circle-info text-brand-cyan"></i> Book online instantly on <a class="text-brand-royal dark:text-brand-cyan underline" href="<?= e(unigo_link()) ?>" target="_blank" rel="noopener">UniGo</a> — or send this request and we'll call you.</div>
         </div>
         <div id="tab-panel-packages" class="tab-panel hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <?= $field('Destination', 'fa-solid fa-map-location-dot text-brand-cyan', $sel('pkgDestination', 'Destination', array_merge(array_column($packages, 'title'), ['Other / Custom destination']))) ?>
@@ -277,10 +271,13 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
       </div>
     </div>
     <ul class="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
-      <?php $hi = ['fa-taxi', 'fa-plane', 'fa-hotel', 'fa-train-subway', 'fa-bus', 'fa-passport', 'fa-id-card', 'fa-kaaba'];
-      foreach (lines('help_services') as $i => $line): ?>
+      <?php // Cabs have their own UniGo card, so they are not listed here. Icon follows the words in each line.
+      $ico = fn($l) => match (true) { (bool) preg_match('/flight|air/i', $l) => 'fa-plane', (bool) preg_match('/hotel/i', $l) => 'fa-hotel',
+          (bool) preg_match('/train/i', $l) => 'fa-train-subway', (bool) preg_match('/bus/i', $l) => 'fa-bus', (bool) preg_match('/passport/i', $l) => 'fa-id-card',
+          (bool) preg_match('/visa/i', $l) => 'fa-passport', (bool) preg_match('/hajj|umrah/i', $l) => 'fa-kaaba', default => 'fa-circle-check' };
+      foreach (array_filter(lines('help_services'), fn($l) => !preg_match('/\bcabs?\b|taxi/i', $l)) as $line): ?>
         <li class="flex items-start gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-brand-surfaceDark border border-slate-200 dark:border-brand-royalLight/30 text-sm font-bold text-slate-700 dark:text-slate-200">
-          <i class="fa-solid <?= $hi[$i % count($hi)] ?> text-brand-royal dark:text-brand-cyan mt-0.5"></i><span><?= e($line) ?></span></li>
+          <i class="fa-solid <?= $ico($line) ?> text-brand-royal dark:text-brand-cyan mt-0.5"></i><span><?= e($line) ?></span></li>
       <?php endforeach; ?>
     </ul>
   </div>
@@ -532,7 +529,7 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
               <input type="email" name="email" maxlength="150" placeholder="yourname@gmail.com" class="utt-input"></div>
             <div><label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Service Required</label>
               <select name="service_pick" class="utt-input cursor-pointer">
-                <?php foreach (['Flight Ticket Issuance', 'Hotel Booking', 'Cab / Share Cab (UniGo)', 'Train / Bus Tickets', 'Visa Application Assistance', 'Passport Services', 'Hajj / Umrah Pilgrimage', 'International Holiday', 'Domestic Holiday'] as $o): ?><option><?= e($o) ?></option><?php endforeach; ?>
+                <?php foreach (['Flight Ticket Issuance', 'Hotel Booking', 'Train / Bus Tickets', 'Visa Application Assistance', 'Passport Services', 'Hajj / Umrah Pilgrimage', 'International Holiday', 'Domestic Holiday'] as $o): ?><option><?= e($o) ?></option><?php endforeach; ?>
               </select></div>
           </div>
           <div><label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Travel Plans &amp; Preferred Time for Callback</label>
