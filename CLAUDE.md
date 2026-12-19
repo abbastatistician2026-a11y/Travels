@@ -29,4 +29,4 @@ smoke4 + smoke5 pass; flutter analyze clean.
 
 ## Next
 - User: set UPI ID in UTT admin; ask AbhiBus for B2B API (then build live search/seat map/auto-booking).
-- User: upload google-services.json + private key in UniGo admin (APP-GUIDE §7); install/upload the new app build.
+- User: upload google-services.json + private key in UniGo admin (APP-GUIDE §7); install/upload app build 31 (closed testing).

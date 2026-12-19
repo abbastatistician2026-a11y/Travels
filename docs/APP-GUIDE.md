@@ -155,7 +155,7 @@ Pilots for **every new ride request**, passengers when a Pilot **accepts**, send
 5. ⚙️ **Project settings → Service accounts → Generate new private key** → a second `.json` file downloads.
 6. Website: **Admin → Site settings → 🔔 App notifications** → upload **each file** (one at a time, either order) → **Save**.
    Both lines turn ✅. The private key is stored encrypted; delete both files from your computer afterwards.
-7. Install the newest app build (build 30 or later) on the phones and log in once. No GitHub settings are needed —
+7. Install the newest app build (build 31 or later) on the phones and log in once. No GitHub settings are needed —
    the apps read the IDs from the website. (Optional: the old GitHub variables `FB_*` still work if set.)
 
 When a user opens the new app, Android asks "Allow UniGo to send notifications?" — they tap **Allow**.
