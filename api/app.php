@@ -34,7 +34,7 @@ case 'config':
         'fair_price' => ['en' => FAIR_PRICE_EN, 'ta' => FAIR_PRICE_TA], 'cancel_policy' => array_map(fn($l) => ['en' => $l[0], 'ta' => $l[1]], cancel_policy_lines()),
         'pay_mode' => pay_mode(), 'adv_offer' => adv_offer_text(),
         'cancel_reasons' => cancel_reasons_json(CUSTOMER_CANCEL_REASONS), 'pilot_cancel_reasons' => cancel_reasons_json(PILOT_CANCEL_REASONS),
-        'push' => push_on(), 'upi' => (bool) cfg('upi.enabled'), 'razorpay' => rzp_enabled(),
+        'push' => push_on(), 'firebase' => fcm_app_config(), 'upi' => (bool) cfg('upi.enabled'), 'razorpay' => rzp_enabled(),
         // Admin → Site settings → Rides, prices & privacy
         'seat_select' => seat_select_on(), 'show_pilot_phone' => show_pilot_phone(), 'auto_share' => auto_share_on(),
         'seat_layouts' => SEAT_LAYOUTS, 'seat_layouts_ta' => SEAT_LAYOUTS_TA, 'max_seats' => ['sedan' => 4, 'suv' => 7],

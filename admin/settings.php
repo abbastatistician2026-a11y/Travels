@@ -37,7 +37,7 @@ if (is_post()) {
         redirect(url('admin/settings.php#apps'));
     }
     if ($a === 'push') {   // Firebase key file for app notifications (stored encrypted)
-        if (post('push_remove')) { setting_set('fcm_sa', ''); setting_set('fcm_token', ''); flash('App notifications turned off.'); redirect(url('admin/settings.php#push')); }
+        if (post('push_remove')) { setting_set('fcm_sa', ''); setting_set('fcm_token', ''); setting_set('fcm_app', ''); flash('App notifications turned off.'); redirect(url('admin/settings.php#push')); }
         $f = $_FILES['fcm_key'] ?? null;
         $text = trim((string) ($_POST['fcm_text'] ?? ''));
         $code = $f['error'] ?? UPLOAD_ERR_NO_FILE;
@@ -50,7 +50,18 @@ if (is_post()) {
         }
         if ($text === '') { flash('Choose the Firebase key file (.json), or paste its contents in the box.', 'err'); redirect(url('admin/settings.php#push')); }
         [$sa, $err] = fcm_parse_key($text);
+        if ($err === 'google-services.json') {   // the apps' file: save it as the app setup (step 1)
+            [$app, $missing, $err] = fcm_parse_app($text);
+            if (!$app) { flash($err, 'err'); redirect(url('admin/settings.php#push')); }
+            setting_set('fcm_app', json_encode($app));
+            flash('✅ Step 1 done: google-services.json saved (' . implode(' + ', array_map(fn($r) => $r === 'pilot' ? 'UniGo Pilot' : 'UniGo', array_keys($app['app_ids']))) . ').'
+                . ($missing ? ' Missing app: ' . implode(', ', array_map(fn($r) => FCM_PACKAGES[$r], $missing)) . ' — add it in Firebase and upload google-services.json again.' : '')
+                . (fcm_account() ? '' : ' Now step 2: upload the private key file (Service accounts → Generate new private key).'));
+            redirect(url('admin/settings.php#push'));
+        }
         if (!$sa) { flash($err, 'err'); redirect(url('admin/settings.php#push')); }
+        $app = fcm_app_config();
+        if ($app && $app['project_id'] !== $sa['project_id']) { flash('This private key is for Firebase project “' . $sa['project_id'] . '”, but google-services.json is for “' . $app['project_id'] . '”. Use files from the same project.', 'err'); redirect(url('admin/settings.php#push')); }
         try { setting_set('fcm_sa', seal(json_encode($sa))); }
         catch (Throwable $ex) { error_log('fcm save: ' . $ex->getMessage()); flash('Could not save the key: ' . $ex->getMessage(), 'err'); redirect(url('admin/settings.php#push')); }
         if (!fcm_account()) { flash('The key was saved but could not be read back. Please check that app_secret is set in the settings file, then upload again.', 'err'); redirect(url('admin/settings.php#push')); }
@@ -202,17 +213,20 @@ admin_head('Website');
 <!-- App notifications -->
 <form method="post" enctype="multipart/form-data" class="panel" id="push"><?= csrf_field() ?><input type="hidden" name="action" value="push">
   <h3>🔔 App notifications (phone alerts)</h3>
-  <?php $sa = fcm_account(); $nDev = (int) val('SELECT COUNT(*) FROM device_tokens'); ?>
-  <?php if ($sa): ?>
-    <p>✅ <b>On</b> — Firebase project <code><?= e($sa['project_id']) ?></code> · <?= $nDev ?> phone(s) registered.
-      Pilots get an alert for every new ride request; passengers when a Pilot accepts, sends a price, confirms or cancels.</p>
-    <label class="check"><input type="checkbox" name="push_remove" value="1"> Turn off and delete the key</label>
-  <?php else: ?>
-    <p class="small">Off. The apps still show pop-ups while they are open. To send alerts to phones (even when the app is closed),
-      upload the <b>service-account key file</b> from Firebase → ⚙️ Project settings → <b>Service accounts</b> → <b>Generate new private key</b>.
-      It is stored encrypted. Steps: <code>docs/APP-GUIDE.md</code> → “App notifications”.</p>
+  <?php $sa = fcm_account(); $app = fcm_app_config(); $nDev = (int) val('SELECT COUNT(*) FROM device_tokens'); ?>
+  <p class="small">Two files from the same Firebase project — upload them one at a time here (either order). Both are needed.</p>
+  <ol class="small" style="line-height:1.8">
+    <li><?= $app ? '✅' : '⬜' ?> <b>google-services.json</b> — Firebase → ⚙️ Project settings → General → Your apps → download.
+      <?= $app ? 'Project <code>' . e($app['project_id']) . '</code>: ' . (isset($app['app_ids']['passenger']) ? 'UniGo ✅' : 'UniGo ❌') . ' · ' . (isset($app['app_ids']['pilot']) ? 'UniGo Pilot ✅' : 'UniGo Pilot ❌') : '' ?></li>
+    <li><?= $sa ? '✅' : '⬜' ?> <b>Private key</b> — ⚙️ Project settings → <b>Service accounts</b> → <b>Generate new private key</b> (stored encrypted).
+      <?= $sa ? 'Project <code>' . e($sa['project_id']) . '</code>' : '' ?></li>
+  </ol>
+  <?php if ($sa && $app): ?>
+    <p>✅ <b>On</b> · <?= $nDev ?> phone(s) registered. Pilots get an alert for every new ride request; passengers when a Pilot accepts, sends a price, confirms or cancels.
+      Phones register when they open the updated app and log in.</p>
   <?php endif; ?>
-  <div class="field"><label><?= $sa ? 'Replace key file' : 'Firebase key file (.json)' ?></label><input type="file" name="fcm_key" accept=".json,application/json,text/plain"></div>
+  <?php if ($sa || $app): ?><label class="check"><input type="checkbox" name="push_remove" value="1"> Turn off and delete both files</label><?php endif; ?>
+  <div class="field"><label>Upload a Firebase file (.json)</label><input type="file" name="fcm_key" accept=".json,application/json,text/plain"></div>
   <div class="field"><label>…or paste the whole .json file here (open it in Notepad → Select all → Copy)</label>
     <textarea name="fcm_text" rows="4" autocomplete="off" spellcheck="false" placeholder='{ "type": "service_account", ... }'></textarea></div>
   <button class="btn btn-gold">Save</button>

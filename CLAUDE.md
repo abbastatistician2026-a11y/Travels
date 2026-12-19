@@ -23,10 +23,10 @@ update "Last change" and "Next", then commit.
 - App: `export PATH=/opt/flutter/bin:$PATH; cd mobile; flutter analyze; flutter test`. No Android SDK locally → rely on CI.
 
 ## Last change (2026-12-19)
-Firebase key upload (UniGo Admin → Site settings → App notifications): clear error per cause (google-services.json = wrong file, bad JSON, BOM, upload codes),
-paste-JSON box, seal() falls back to openssl AES-GCM (`v2:`) when PHP sodium is missing. smoke5 passes.
-Before: UTT cab removed from services; emblem logo restored; bus tickets page.
+Push alerts simplified: admin accepts **google-services.json** (setting `fcm_app`, plain) + service-account key (sealed); API `config.firebase`
+gives IDs; app `Alerts.init(role)` builds FirebaseOptions from it (no GitHub vars needed). Key-upload errors explained, paste box, openssl fallback for seal().
+smoke4 + smoke5 pass; flutter analyze clean.
 
 ## Next
 - User: set UPI ID in UTT admin; ask AbhiBus for B2B API (then build live search/seat map/auto-booking).
-- User: Firebase setup for UniGo push; upload app build 28 to closed testing.
+- User: upload google-services.json + private key in UniGo admin (APP-GUIDE §7); install/upload the new app build.

@@ -150,20 +150,13 @@ Pilots for **every new ride request**, passengers when a Pilot **accepts**, send
 
 1. Open **console.firebase.google.com** → **Create a project** (name: UniGo). Google Analytics is not needed.
 2. In the project: **Add app → Android**, package name `com.unicorntravelandtourism.unigo` (nickname UniGo) → Register.
-   You do **not** need to download `google-services.json`; skip the remaining steps.
-3. Again **Add app → Android**, package name `com.unicorntravelandtourism.unigo.pilot` (nickname UniGo Pilot).
-4. ⚙️ **Project settings → General**. Note:
-   - **Project ID** (e.g. `unigo-12345`)
-   - **Web API key** (starts with `AIza…`)
-   - **Project number** (digits) — this is the *sender ID*
-   - under *Your apps*, the **App ID** of each Android app (looks like `1:1234567890:android:abc123…`)
-5. GitHub → the repository → **Settings → Secrets and variables → Actions → Variables** tab → **New repository variable**, add five:
-   `FB_PROJECT_ID`, `FB_API_KEY`, `FB_SENDER_ID`, `FB_APP_ID_PASSENGER`, `FB_APP_ID_PILOT`.
-   (These are variables, not secrets: Google ships these IDs inside every app.)
-6. ⚙️ **Project settings → Service accounts → Generate new private key** → a `.json` file downloads.
-   Then on the website: **Admin → Site settings → 🔔 App notifications** → choose that file → **Save**.
-   It is stored encrypted. Keep the file private and delete it from your computer afterwards.
-7. GitHub → **Actions → Android apps → Run workflow**, then upload the new `.aab` files to Play (closed testing → Create new release).
+3. Again **Add app → Android**, package name `com.unicorntravelandtourism.unigo.pilot` (nickname UniGo Pilot) → Register.
+4. ⚙️ **Project settings → General → Your apps** → download **google-services.json** (one file holds both apps).
+5. ⚙️ **Project settings → Service accounts → Generate new private key** → a second `.json` file downloads.
+6. Website: **Admin → Site settings → 🔔 App notifications** → upload **each file** (one at a time, either order) → **Save**.
+   Both lines turn ✅. The private key is stored encrypted; delete both files from your computer afterwards.
+7. Install the newest app build (build 30 or later) on the phones and log in once. No GitHub settings are needed —
+   the apps read the IDs from the website. (Optional: the old GitHub variables `FB_*` still work if set.)
 
 When a user opens the new app, Android asks "Allow UniGo to send notifications?" — they tap **Allow**.
 

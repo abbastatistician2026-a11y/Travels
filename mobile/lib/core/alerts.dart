@@ -22,6 +22,7 @@ class Alerts with WidgetsBindingObserver {
 
   final _local = FlutterLocalNotificationsPlugin();
   bool _ready = false, _fb = false;
+  final Completer<void> _initDone = Completer<void>();
   String? token;
   bool _foreground = true;
   int _nextId = 100;
@@ -38,8 +39,40 @@ class Alerts with WidgetsBindingObserver {
   bool get firebaseOn => _fb;
   bool get foreground => _foreground;
 
-  Future<void> init() async {
-    if (_ready || kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+  Future<void> init(AppRole role) async {
+    if (_ready || kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      if (!_initDone.isCompleted) _initDone.complete();
+      return;
+    }
+    try {
+      await _init(role);
+    } finally {
+      if (!_initDone.isCompleted) _initDone.complete();
+    }
+  }
+
+  /// Firebase IDs: built into the app (GitHub variables) or, if not, read from the server
+  /// (uploaded once in UniGo Admin → Site settings → App notifications).
+  Future<FirebaseOptions?> _options(AppRole role) async {
+    if (AppConfig.firebase) {
+      return const FirebaseOptions(
+          apiKey: AppConfig.fbApiKey, appId: AppConfig.fbAppId, messagingSenderId: AppConfig.fbSenderId, projectId: AppConfig.fbProjectId);
+    }
+    try {
+      final c = await Api.instance.get('config');
+      final f = c['firebase'];
+      if (f is! Map) return null;
+      final appId = (f['app_ids'] is Map ? f['app_ids'][role == AppRole.pilot ? 'pilot' : 'passenger'] : null)?.toString() ?? '';
+      final key = f['api_key']?.toString() ?? '', sender = f['sender_id']?.toString() ?? '', project = f['project_id']?.toString() ?? '';
+      if (appId.isEmpty || key.isEmpty || sender.isEmpty || project.isEmpty) return null;
+      return FirebaseOptions(apiKey: key, appId: appId, messagingSenderId: sender, projectId: project);
+    } catch (e) {
+      debugPrint('alerts: no firebase config $e');
+      return null;
+    }
+  }
+
+  Future<void> _init(AppRole role) async {
     _ready = true;
     WidgetsBinding.instance.addObserver(this);
     try {
@@ -53,15 +86,10 @@ class Alerts with WidgetsBindingObserver {
     } catch (e) {
       debugPrint('alerts: local init failed $e');
     }
-    if (!AppConfig.firebase) return;
+    final options = await _options(role);
+    if (options == null) return;
     try {
-      try {
-        await Firebase.initializeApp();   // IDs built into the Android app (see android/app/build.gradle.kts)
-      } catch (_) {
-        await Firebase.initializeApp(
-            options: const FirebaseOptions(
-                apiKey: AppConfig.fbApiKey, appId: AppConfig.fbAppId, messagingSenderId: AppConfig.fbSenderId, projectId: AppConfig.fbProjectId));
-      }
+      if (Firebase.apps.isEmpty) await Firebase.initializeApp(options: options);
       FirebaseMessaging.onBackgroundMessage(_bgMessage);
       FirebaseMessaging.onMessage.listen((m) {
         final n = m.notification;
@@ -83,6 +111,7 @@ class Alerts with WidgetsBindingObserver {
 
   /// After login: ask for permission (Android 13+) and tell the server where to send alerts.
   Future<void> register(String role, bool tamil) async {
+    await _initDone.future.timeout(const Duration(seconds: 20), onTimeout: () {});
     if (!_ready) return;
     try {
       await _local.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission();

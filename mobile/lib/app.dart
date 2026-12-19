@@ -20,7 +20,7 @@ Future<void> runUniGo(AppRole role) async {
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(statusBarColor: Colors.transparent));
   final session = Session(role);
   runApp(UniGoApp(session: session));
-  unawaited(Alerts.instance.init());
+  unawaited(Alerts.instance.init(role));
   await session.start();
 }
 

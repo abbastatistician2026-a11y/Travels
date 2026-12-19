@@ -51,12 +51,36 @@ function fcm_account(): ?array {
 function push_on(): bool { return fcm_account() !== null; }
 
 /** Checks an uploaded key file. @return array [account|null, error] */
+/* ---- App side: google-services.json (not secret — these IDs are inside every Android app) ---- */
+const FCM_PACKAGES = ['passenger' => 'com.unicorntravelandtourism.unigo', 'pilot' => 'com.unicorntravelandtourism.unigo.pilot'];
+
+/** Read google-services.json → [config, missing-app list, error]. */
+function fcm_parse_app(string $json): array {
+    $j = json_decode(trim(preg_replace('/^\xEF\xBB\xBF/', '', $json)), true);
+    $p = $j['project_info'] ?? null;
+    if (!is_array($j) || !is_array($p) || empty($p['project_id']) || empty($p['project_number'])) return [null, [], 'This is not a google-services.json file.'];
+    $cfg = ['project_id' => (string) $p['project_id'], 'sender_id' => (string) $p['project_number'], 'api_key' => '', 'app_ids' => []];
+    foreach ((array) ($j['client'] ?? []) as $c) {
+        $pkg = $c['client_info']['android_client_info']['package_name'] ?? '';
+        $role = array_search($pkg, FCM_PACKAGES, true);
+        if ($role === false) continue;
+        $cfg['app_ids'][$role] = (string) ($c['client_info']['mobilesdk_app_id'] ?? '');
+        $cfg['api_key'] = $cfg['api_key'] ?: (string) ($c['api_key'][0]['current_key'] ?? '');
+    }
+    if ($cfg['api_key'] === '' || !$cfg['app_ids']) return [null, [], 'This google-services.json has no UniGo app in it. In Firebase add Android apps with package names ' . implode(' and ', FCM_PACKAGES) . ', then download google-services.json again.'];
+    return [$cfg, array_values(array_diff(array_keys(FCM_PACKAGES), array_keys($cfg['app_ids']))), ''];
+}
+function fcm_app_config(): ?array {
+    $c = json_decode(setting('fcm_app'), true);
+    return is_array($c) && !empty($c['app_ids']) ? $c : null;
+}
+
 function fcm_parse_key(string $json): array {
     $json = trim(preg_replace('/^\xEF\xBB\xBF/', '', $json));   // Windows/Notepad may add a BOM
     $j = json_decode($json, true);
     if (!is_array($j)) return [null, 'This file is not valid JSON. Download the key again from Firebase and upload it without opening or editing it.'];
     if (isset($j['project_info']) || isset($j['client'])) {
-        return [null, 'This is google-services.json — the wrong file. In Firebase open ⚙️ Project settings → Service accounts → “Generate new private key”, and upload the file that downloads (named like your-project-firebase-adminsdk-….json).'];
+        return [null, 'google-services.json'];
     }
     if (($j['type'] ?? '') !== 'service_account' || empty($j['project_id']) || empty($j['client_email']) || empty($j['private_key'])) {
         return [null, 'This is not a Firebase service-account key. Use ⚙️ Project settings → Service accounts → “Generate new private key”.'];
