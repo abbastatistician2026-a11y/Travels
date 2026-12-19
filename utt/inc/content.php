@@ -194,6 +194,16 @@ function contacts_of(string ...$kinds): array {
 /** Content added in later versions (runs once per version, keeps everything you changed). */
 const UTT_CONTENT_VERSION = '2';
 function utt_upgrade_content(): void {
+    // One-time: a tall poster was uploaded as the logo (shows like a phone screen in the header).
+    // Put the original Unicorn emblem (same as the browser-tab icon) back. Square/normal uploads are kept.
+    try {
+        if (setting('logo_fix') !== '1') {
+            $l = setting('logo');
+            $sz = $l !== '' && str_starts_with($l, 'uploads/') && is_file(ROOT . '/' . $l) ? @getimagesize(ROOT . '/' . $l) : false;
+            if ($sz && $sz[1] > $sz[0] * 1.6) setting_set('logo', '');
+            setting_set('logo_fix', '1');
+        }
+    } catch (Throwable $e) {}
     try { if (setting('content_version') === UTT_CONTENT_VERSION || (int) val('SELECT COUNT(*) FROM utt_admins') === 0) return; }
     catch (Throwable $e) { return; }
     $titles = array_map('strtolower', array_column(rows("SELECT title FROM utt_items WHERE section = 'visa'"), 'title'));

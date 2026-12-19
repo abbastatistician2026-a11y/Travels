@@ -24,9 +24,8 @@ update "Last change" and "Next", then commit.
 
 ## Last change (2026-12-19)
 UTT admin → Website: "Go back to the original Unicorn logo" tick box (clears uploaded logo → `assets/img/utt-emblem.webp`).
-Live logo had been replaced on 13 Dec by an admin upload (poster), not by code. Before: UTT bus tickets page (see PRD).
+Live header logo was a tall poster uploaded on 13 Dec; one-time auto fix (`logo_fix` setting, content.php) puts the emblem (= tab icon) back. Before: UTT bus tickets page (see PRD).
 
 ## Next
-- User: tick the logo reset box in UTT admin if they want the emblem back.
 - User: set UPI ID in UTT admin; ask AbhiBus for B2B API (then build live search/seat map/auto-booking).
 - User: Firebase setup for UniGo push; upload app build 28 to closed testing.
