@@ -29,7 +29,17 @@ Future<void> type(WidgetTester t, String label, String text) async {
 Future<void> tap(WidgetTester t, Finder f) async {
   // ignore: avoid_print
   print('STEP tap: $f');
-  await waitFor(t, f, seconds: 20); // slow emulators: wait until it is on screen
+  try {
+    await waitFor(t, f, seconds: 8);
+  } on TestFailure {
+    // Long lists build rows lazily: scroll down until the item exists, then wait as before.
+    final list = find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down);
+    for (var i = 0; i < 25 && f.evaluate().isEmpty && list.evaluate().isNotEmpty; i++) {
+      await t.drag(list.first, const Offset(0, -250), warnIfMissed: false);
+      await t.pump(const Duration(milliseconds: 300));
+    }
+    await waitFor(t, f, seconds: 20); // slow emulators: wait until it is on screen
+  }
   await t.ensureVisible(f.first);
   await t.pump(const Duration(milliseconds: 200));
   await t.tap(f.first);
