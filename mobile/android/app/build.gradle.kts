@@ -27,7 +27,8 @@ fun com.android.build.api.dsl.ProductFlavor.firebase(appIdVar: String) {
 
 android {
     namespace = "com.unicorntravelandtourism.unigo"
-    compileSdk = flutter.compileSdkVersion
+    // 37+: needed by flutter_local_notifications / androidx.core (phone alerts). Phones supported are set by minSdk.
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
