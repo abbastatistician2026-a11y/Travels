@@ -45,6 +45,8 @@ jobs:
             inc/config.php
             start-local.*
             README.md
+            CLAUDE.md
+            PRD.md
 
   utt:
     name: UTT -> main website
