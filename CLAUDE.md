@@ -23,8 +23,9 @@ update "Last change" and "Next", then commit.
 - App: `export PATH=/opt/flutter/bin:$PATH; cd mobile; flutter analyze; flutter test`. No Android SDK locally → rely on CI.
 
 ## Last change (2026-12-19)
-UTT: removed cab from booking-desk tabs, callback dropdown and "we book it all" list (cabs = UniGo card only; lines with cab/taxi filtered even if admin-edited).
-Before: header logo restored to emblem (one-time `logo_fix`); bus tickets page (see PRD).
+Firebase key upload (UniGo Admin → Site settings → App notifications): clear error per cause (google-services.json = wrong file, bad JSON, BOM, upload codes),
+paste-JSON box, seal() falls back to openssl AES-GCM (`v2:`) when PHP sodium is missing. smoke5 passes.
+Before: UTT cab removed from services; emblem logo restored; bus tickets page.
 
 ## Next
 - User: set UPI ID in UTT admin; ask AbhiBus for B2B API (then build live search/seat map/auto-booking).

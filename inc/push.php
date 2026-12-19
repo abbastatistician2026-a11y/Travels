@@ -9,18 +9,34 @@
 
 /* ---------- Encryption for private data (Pilot bank / UPI details, the Firebase key) ---------- */
 function seal_key(): string {
-    return sodium_crypto_generichash('unigo-seal-v1|' . cfg('app_secret'), '', SODIUM_CRYPTO_SECRETBOX_KEYBYTES);
+    // Works with or without PHP's sodium extension (some hosts don't have it).
+    return function_exists('sodium_crypto_generichash')
+        ? sodium_crypto_generichash('unigo-seal-v1|' . cfg('app_secret'), '', 32)
+        : hash('sha256', 'unigo-seal-v1|' . cfg('app_secret'), true);
 }
 function seal(string $plain): string {
     if ($plain === '') return '';
-    $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
-    return 'v1:' . base64_encode($nonce . sodium_crypto_secretbox($plain, $nonce, seal_key()));
+    if (function_exists('sodium_crypto_secretbox')) {
+        $nonce = random_bytes(24);
+        return 'v1:' . base64_encode($nonce . sodium_crypto_secretbox($plain, $nonce, seal_key()));
+    }
+    $iv = random_bytes(12); $tag = '';
+    $ct = openssl_encrypt($plain, 'aes-256-gcm', seal_key(), OPENSSL_RAW_DATA, $iv, $tag);
+    if ($ct === false) throw new RuntimeException('This server cannot encrypt data (no sodium or openssl).');
+    return 'v2:' . base64_encode($iv . $tag . $ct);
 }
 function unseal(?string $box): string {
-    if (!$box || !str_starts_with($box, 'v1:')) return '';
+    if (!$box) return '';
+    if (str_starts_with($box, 'v2:')) {
+        $raw = base64_decode(substr($box, 3), true);
+        if ($raw === false || strlen($raw) <= 28) return '';
+        $out = openssl_decrypt(substr($raw, 28), 'aes-256-gcm', seal_key(), OPENSSL_RAW_DATA, substr($raw, 0, 12), substr($raw, 12, 16));
+        return $out === false ? '' : $out;
+    }
+    if (!str_starts_with($box, 'v1:') || !function_exists('sodium_crypto_secretbox_open')) return '';
     $raw = base64_decode(substr($box, 3), true);
-    if ($raw === false || strlen($raw) <= SODIUM_CRYPTO_SECRETBOX_NONCEBYTES) return '';
-    $out = sodium_crypto_secretbox_open(substr($raw, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES), substr($raw, 0, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES), seal_key());
+    if ($raw === false || strlen($raw) <= 24) return '';
+    $out = sodium_crypto_secretbox_open(substr($raw, 24), substr($raw, 0, 24), seal_key());
     return $out === false ? '' : $out;
 }
 
@@ -36,11 +52,17 @@ function push_on(): bool { return fcm_account() !== null; }
 
 /** Checks an uploaded key file. @return array [account|null, error] */
 function fcm_parse_key(string $json): array {
+    $json = trim(preg_replace('/^\xEF\xBB\xBF/', '', $json));   // Windows/Notepad may add a BOM
     $j = json_decode($json, true);
-    if (!is_array($j) || ($j['type'] ?? '') !== 'service_account' || empty($j['project_id']) || empty($j['client_email']) || empty($j['private_key'])) {
-        return [null, 'This is not a Firebase service-account key file (.json).'];
+    if (!is_array($j)) return [null, 'This file is not valid JSON. Download the key again from Firebase and upload it without opening or editing it.'];
+    if (isset($j['project_info']) || isset($j['client'])) {
+        return [null, 'This is google-services.json — the wrong file. In Firebase open ⚙️ Project settings → Service accounts → “Generate new private key”, and upload the file that downloads (named like your-project-firebase-adminsdk-….json).'];
     }
-    if (!openssl_pkey_get_private($j['private_key'])) return [null, 'The private key in this file cannot be read.'];
+    if (($j['type'] ?? '') !== 'service_account' || empty($j['project_id']) || empty($j['client_email']) || empty($j['private_key'])) {
+        return [null, 'This is not a Firebase service-account key. Use ⚙️ Project settings → Service accounts → “Generate new private key”.'];
+    }
+    if (!function_exists('openssl_pkey_get_private')) return [null, 'This server is missing PHP openssl. Turn it on in Hostinger → Advanced → PHP Configuration → Extensions.'];
+    if (!openssl_pkey_get_private($j['private_key'])) return [null, 'The private key inside this file cannot be read. Generate a new private key in Firebase and upload the new file unchanged.'];
     return [['type' => 'service_account', 'project_id' => $j['project_id'], 'client_email' => $j['client_email'],
         'private_key' => $j['private_key'], 'token_uri' => $j['token_uri'] ?? 'https://oauth2.googleapis.com/token'], ''];
 }

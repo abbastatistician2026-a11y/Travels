@@ -39,10 +39,21 @@ if (is_post()) {
     if ($a === 'push') {   // Firebase key file for app notifications (stored encrypted)
         if (post('push_remove')) { setting_set('fcm_sa', ''); setting_set('fcm_token', ''); flash('App notifications turned off.'); redirect(url('admin/settings.php#push')); }
         $f = $_FILES['fcm_key'] ?? null;
-        if (!$f || ($f['error'] ?? 4) !== UPLOAD_ERR_OK || $f['size'] > 20000) { flash('Choose the Firebase key file (.json, from Firebase → Project settings → Service accounts).', 'err'); redirect(url('admin/settings.php#push')); }
-        [$sa, $err] = fcm_parse_key((string) file_get_contents($f['tmp_name']));
+        $text = trim((string) ($_POST['fcm_text'] ?? ''));
+        $code = $f['error'] ?? UPLOAD_ERR_NO_FILE;
+        if ($code === UPLOAD_ERR_OK && $f['size'] <= 100000) $text = (string) file_get_contents($f['tmp_name']);
+        elseif ($code !== UPLOAD_ERR_NO_FILE) {
+            flash([UPLOAD_ERR_INI_SIZE => 'The file is too big for the server.', UPLOAD_ERR_FORM_SIZE => 'The file is too big.', UPLOAD_ERR_PARTIAL => 'The upload was cut off — please try again.',
+                UPLOAD_ERR_NO_TMP_DIR => 'The server has no temporary folder for uploads.', UPLOAD_ERR_CANT_WRITE => 'The server could not save the upload.'][$code] ?? ('Upload failed (code ' . $code . ').')
+                . ' You can also open the .json file in Notepad, copy everything and paste it in the box instead.', 'err');
+            redirect(url('admin/settings.php#push'));
+        }
+        if ($text === '') { flash('Choose the Firebase key file (.json), or paste its contents in the box.', 'err'); redirect(url('admin/settings.php#push')); }
+        [$sa, $err] = fcm_parse_key($text);
         if (!$sa) { flash($err, 'err'); redirect(url('admin/settings.php#push')); }
-        setting_set('fcm_sa', seal(json_encode($sa)));
+        try { setting_set('fcm_sa', seal(json_encode($sa))); }
+        catch (Throwable $ex) { error_log('fcm save: ' . $ex->getMessage()); flash('Could not save the key: ' . $ex->getMessage(), 'err'); redirect(url('admin/settings.php#push')); }
+        if (!fcm_account()) { flash('The key was saved but could not be read back. Please check that app_secret is set in the settings file, then upload again.', 'err'); redirect(url('admin/settings.php#push')); }
         setting_set('fcm_token', ''); setting_set('fcm_fail_at', '');
         flash('App notifications are on for project ' . $sa['project_id'] . '.');
         redirect(url('admin/settings.php#push'));
@@ -201,7 +212,9 @@ admin_head('Website');
       upload the <b>service-account key file</b> from Firebase → ⚙️ Project settings → <b>Service accounts</b> → <b>Generate new private key</b>.
       It is stored encrypted. Steps: <code>docs/APP-GUIDE.md</code> → “App notifications”.</p>
   <?php endif; ?>
-  <div class="field"><label><?= $sa ? 'Replace key file' : 'Firebase key file (.json)' ?></label><input type="file" name="fcm_key" accept=".json,application/json"></div>
+  <div class="field"><label><?= $sa ? 'Replace key file' : 'Firebase key file (.json)' ?></label><input type="file" name="fcm_key" accept=".json,application/json,text/plain"></div>
+  <div class="field"><label>…or paste the whole .json file here (open it in Notepad → Select all → Copy)</label>
+    <textarea name="fcm_text" rows="4" autocomplete="off" spellcheck="false" placeholder='{ "type": "service_account", ... }'></textarea></div>
   <button class="btn btn-gold">Save</button>
 </form>
 
