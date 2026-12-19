@@ -16,6 +16,10 @@ Goal: users can do everything in the apps that the website does, simple and attr
 - Data stored safely (encryption for payment details/keys); no leaks.
 - Alerts: new request → all Pilots; accepted/confirmed → passenger (app push + email).
 
+## UTT site (unicorntravelandtourism.com)
+Enquiries for flights, hotels, trains, visa, Umrah, holidays. **Bus tickets page**: request → fare → pay (UPI/UTR) → e-ticket; team books via AbhiBus agent portal.
+Future: live bus search + instant booking once AbhiBus gives API access.
+
 ## Current status
 All above built and live; build 28 apps ready. Push alerts need Firebase setup by the user.
 

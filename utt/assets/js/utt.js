@@ -60,7 +60,7 @@ function toggleReelFullscreen() { (reel.requestFullscreen || reel.webkitRequestF
 
 /* Booking desk tabs */
 let activeTab = 'flight';
-const TAB_LABEL = { flight: 'Get Flight Fares', hotel: 'Request Hotel Rates', cab: 'Request a Cab', packages: 'Get Holiday Quote', visa: 'Consult Visa & Passport Desk', train: 'Request Train Tickets', bus: 'Request Bus Tickets', umrah: 'Get Hajj / Umrah Quote' };
+const TAB_LABEL = { flight: 'Get Flight Fares', hotel: 'Request Hotel Rates', cab: 'Request a Cab', packages: 'Get Holiday Quote', visa: 'Consult Visa & Passport Desk', train: 'Request Train Tickets', bus: 'Find Buses', umrah: 'Get Hajj / Umrah Quote' };
 function switchSearchTab(tab) {
   activeTab = tab;
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
@@ -131,6 +131,10 @@ function handleSearchSubmit(e) {
   if (details.Assistance && details.Assistance.startsWith('Passport')) titles.visa = `Passport: ${details.Assistance.replace('Passport — ', '')}`;
   if (activeTab === 'hotel' && !details['City / hotel']) { alert('Please enter the city or hotel.'); return; }
   if (['flight', 'train', 'bus', 'cab'].includes(activeTab) && (!f || !t)) { alert('Please enter where you are travelling from and to.'); return; }
+  if (activeTab === 'bus' && UTT.busUrl) {   // full bus booking page: journey carried over
+    location.href = UTT.busUrl + '?' + new URLSearchParams({ from: f, to: t, date: date || '' });
+    return;
+  }
   const svc = activeTab === 'visa' && details.Assistance?.startsWith('Passport') ? 'passport' : activeTab;
   openCallbackModal(titles[activeTab], svc, details, date);
 }

@@ -8,6 +8,12 @@ const GROUPS = [
         'holidays_email' => ['Enquiries are emailed to (flights, hotels, cabs, trains, buses, holidays, Hajj/Umrah, callbacks)', 'email'],
         'visa_email'     => ['Visa & passport enquiries are emailed to', 'email'],
     ],
+    'Bus tickets page (bus.php)' => [
+        'bus_show' => ['Show the Bus tickets page and menu link', 'toggle'],
+        'bus_note' => ['Text under the title', 'area'],
+        'upi_id'   => ['UPI ID for customer payments (e.g. name@okaxis — empty = pay on WhatsApp/call)', 'text'],
+        'upi_name' => ['Name shown in the UPI app', 'text'],
+    ],
     'Top of the page' => [
         'announcement'  => ['Announcement bar (empty = hidden)', 'text'],
         'topbar_label'  => ['Top bar label', 'text'],
@@ -80,6 +86,7 @@ if (is_post()) {
                 $v = mb_substr(post($k), 0, 2000);
                 if ($type === 'email' && $v !== '' && !filter_var($v, FILTER_VALIDATE_EMAIL)) throw new UnexpectedValueException("“$label” is not a valid email.");
                 if ($type === 'url' && $v !== '' && !filter_var($v, FILTER_VALIDATE_URL)) throw new UnexpectedValueException("“$label” must start with https://");
+                if ($k === 'upi_id' && $v !== '' && !preg_match('/^[\w.\-]{2,256}@[A-Za-z]{2,64}$/', $v)) throw new UnexpectedValueException('UPI ID looks wrong — it should be like name@okaxis.');
                 // Saving the default text again keeps it as "default" (so future updates still apply)
                 setting_set($k, $v === (UTT_DEFAULTS[$k] ?? null) ? '' : $v);
             }

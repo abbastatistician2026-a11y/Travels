@@ -3,6 +3,39 @@ require dirname(__DIR__) . '/inc/bootstrap.php';
 admin_require();
 $q = row('SELECT * FROM utt_enquiries WHERE id = ?', [(int) get('id')]);
 if (!$q) { http_response_code(404); exit('Not found'); }
+$bus = $q['service'] === 'bus' ? bus_for_enquiry((int) $q['id']) : null;
+if ($bus && is_post() && post('action') === 'bus') {
+    csrf_check();
+    $f = fn($k, $n = 120) => mb_substr(post($k), 0, $n);
+    $data = ['offer_note' => mb_substr(post('offer_note'), 0, 1500), 'fare' => post('fare') === '' ? null : max(0, (int) post('fare')),
+        'operator' => $f('operator'), 'coach' => $f('coach', 80), 'departs' => $f('departs', 60), 'arrives' => $f('arrives', 60),
+        'board_point' => $f('board_point', 160), 'drop_point' => $f('drop_point', 160), 'seat_nos' => $f('seat_nos', 80), 'pnr' => $f('pnr', 60), 'updated_at' => now()];
+    $send = post('send');
+    try {
+        if ($file = bus_save_ticket('ticket_file')) {
+            if ($bus['ticket_file'] !== '') @unlink(ROOT . '/storage/tickets/' . basename($bus['ticket_file']));
+            $data['ticket_file'] = $file;
+        }
+        if ($send === 'fare' && !$data['fare']) throw new UnexpectedValueException('Enter the total fare before sending it.');
+        if ($send === 'booked' && $data['pnr'] === '') throw new UnexpectedValueException('Enter the PNR / ticket number before sending the ticket.');
+        update('utt_bus', (int) $bus['id'], $data);
+        $bus = bus_for_enquiry((int) $q['id']);
+        if ($send === 'fare' || $send === 'booked') {
+            $status = $send === 'fare' ? 'quoted' : 'booked';
+            update('utt_enquiries', (int) $q['id'], ['status' => $status, 'quote_amount' => $data['fare'], 'booking_ref' => $data['pnr'] ?: $q['booking_ref'],
+                'notes' => $q['notes'] . '[' . date('d M Y g:i A') . '] ' . ($send === 'fare' ? 'Fare sent: ' . money($data['fare']) : 'Ticket sent, PNR ' . $data['pnr']) . "\n", 'updated_at' => now()]);
+            $q = row('SELECT * FROM utt_enquiries WHERE id = ?', [$q['id']]);
+            bus_mail_customer($q, $bus, $send === 'fare' ? 'fare' : 'booked');
+            $first = explode(' ', $q['name'])[0];
+            $msg = $send === 'fare'
+                ? "Hello $first, your bus fare for {$bus['from_city']} → {$bus['to_city']} is " . money($data['fare']) . ". Confirm & pay here: " . bus_link($q, $bus) . "\nவணக்கம் $first, உங்கள் பஸ் கட்டணம் " . money($data['fare']) . ". இங்கே உறுதி செய்யுங்கள்."
+                : "Hello $first, your bus ticket is confirmed! PNR {$data['pnr']}. e-Ticket: " . bus_link($q, $bus) . "\nவணக்கம் $first, உங்கள் பஸ் டிக்கெட் உறுதி! PNR {$data['pnr']}.";
+            $_SESSION['bus_wa'] = wa_link($q['phone'], $msg);
+            flash(($send === 'fare' ? 'Fare sent' : 'Ticket sent') . ($q['email'] ? ' by email' : '') . '. Now tap “Send on WhatsApp” below.');
+        } else flash('Saved.');
+    } catch (UnexpectedValueException $ex) { flash($ex->getMessage(), 'err'); }
+    redirect(url('admin/enquiry.php?id=' . $q['id']));
+}
 if (is_post()) {
     csrf_check();
     $note = trim(post('add_note'));
@@ -25,6 +58,8 @@ $msgs = [
 if (on('unigo_show') && in_array($q['service'], ['flight', 'umrah'], true)) {
     $msgs['UniGo taxi'] = "Hello $first, need a taxi to the airport? Book your UniGo airport drop/pickup here — your flight reference {$q['ref']} is already filled in for your coupon: " . unigo_link($q);
 }
+if ($bus) $msgs['Bus page link'] = 'Hello ' . $first . ', track your bus booking ' . $q['ref'] . ' here: ' . bus_link($q, $bus);
+$busWa = $_SESSION['bus_wa'] ?? null; unset($_SESSION['bus_wa']);
 admin_head('Enquiry ' . $q['ref']);
 ?>
 <p class="small"><a href="<?= e(url('admin/')) ?>">← All enquiries</a></p>
@@ -55,6 +90,39 @@ admin_head('Enquiry ' . $q['ref']);
       <?php endif; ?>
     </div>
   </div>
+  <div>
+  <?php if ($bus): $pax = json_decode($bus['passengers'], true) ?: []; ?>
+  <form method="post" enctype="multipart/form-data" class="card" style="border:2px solid #f97316"><?= csrf_field() ?><input type="hidden" name="action" value="bus">
+    <h3>🚌 Bus ticket</h3>
+    <?php if ($busWa): ?><p><a class="btn green" target="_blank" rel="noopener" href="<?= e($busWa) ?>">Send on WhatsApp</a></p><?php endif; ?>
+    <p class="small"><b><?= e($bus['from_city']) ?> → <?= e($bus['to_city']) ?></b>, <?= e(date('D d M Y', strtotime($bus['travel_date']))) ?><?= $bus['return_date'] ? ' · return ' . e(date('d M', strtotime($bus['return_date']))) : '' ?>
+      · <?= (int) $bus['seats'] ?> seat(s) · <?= e(BUS_TYPES[$bus['bus_type']] ?? '') ?> · <?= e(BUS_SLOTS[$bus['time_slot']] ?? '') ?> · <?= e(BUS_SEATS[$bus['seat_pref']] ?? '') ?>
+      <?= $bus['boarding'] ? '<br>Boarding near: ' . e($bus['boarding']) : '' ?><?= $bus['dropping'] ? ' · Drop near: ' . e($bus['dropping']) : '' ?></p>
+    <table style="width:100%;font-size:13px;margin-bottom:8px"><?php foreach ($pax as $i => $p): ?><tr><td><?= $i + 1 ?>.</td><td><b><?= e($p['name']) ?></b></td><td><?= (int) $p['age'] ?></td><td><?= e(BUS_GENDERS[$p['gender']] ?? '') ?></td></tr><?php endforeach; ?></table>
+    <?php if ($bus['paid_at']): ?><p class="alert alert-ok">💰 Customer says paid — UTR <b><?= e($bus['utr']) ?></b> (<?= e(date('d M g:i A', strtotime($bus['paid_at']))) ?>). Check your bank/UPI app, then book.</p>
+    <?php elseif ($bus['confirmed_at']): ?><p class="alert alert-ok">✅ Customer confirmed the fare (<?= e(date('d M g:i A', strtotime($bus['confirmed_at']))) ?>), payment pending.</p><?php endif; ?>
+    <p class="small">1) Find the bus on the <a href="https://busbiz.abhibus.com/login" target="_blank" rel="noopener"><b>AbhiBus agent portal ↗</b></a>. 2) Send the fare. 3) After payment, book it there and send the ticket.
+      Customer page: <a href="<?= e(bus_link($q, $bus)) ?>" target="_blank" rel="noopener">open ↗</a></p>
+    <label>Bus options / message to customer<textarea name="offer_note" rows="3" placeholder="e.g. SRS Travels, AC Sleeper 2+1, 9:30 PM from Koyambedu, lower berths 2 × ₹950"><?= e($bus['offer_note'] ?? '') ?></textarea></label>
+    <div class="grid2">
+      <label>Total fare (₹, incl. your service fee)<input name="fare" type="number" min="0" value="<?= e($bus['fare'] ?? '') ?>"></label>
+      <label>Operator<input name="operator" value="<?= e($bus['operator']) ?>" placeholder="e.g. SRS Travels"></label>
+      <label>Coach<input name="coach" value="<?= e($bus['coach']) ?>" placeholder="e.g. AC Sleeper 2+1"></label>
+      <label>Seat numbers<input name="seat_nos" value="<?= e($bus['seat_nos']) ?>" placeholder="e.g. L3, L4"></label>
+      <label>Departure<input name="departs" value="<?= e($bus['departs']) ?>" placeholder="e.g. 21 Dec, 9:30 PM"></label>
+      <label>Arrival<input name="arrives" value="<?= e($bus['arrives']) ?>" placeholder="e.g. 22 Dec, 5:15 AM"></label>
+      <label>Boarding point &amp; time<input name="board_point" value="<?= e($bus['board_point']) ?>"></label>
+      <label>Dropping point<input name="drop_point" value="<?= e($bus['drop_point']) ?>"></label>
+      <label>PNR / ticket no.<input name="pnr" value="<?= e($bus['pnr']) ?>"></label>
+      <label>Operator ticket (PDF/image, optional)<input type="file" name="ticket_file" accept="application/pdf,image/*"><?= $bus['ticket_file'] ? '<span class="small">✔ file attached</span>' : '' ?></label>
+    </div>
+    <div class="row-actions">
+      <button class="btn ghost" name="send" value="">Save</button>
+      <button class="btn navy" name="send" value="fare" onclick="return confirm('Send this fare to the customer?')">Send fare</button>
+      <button class="btn green" name="send" value="booked" onclick="return confirm('Mark booked and send the e-ticket?')">Booked → send ticket</button>
+    </div>
+  </form>
+  <?php endif; ?>
   <form method="post" class="card"><?= csrf_field() ?>
     <h3>Follow-up</h3>
     <label>Status<select name="status"><?php foreach (ENQ_STATUSES as $k => $l) echo '<option value="' . $k . '"' . ($k === $q['status'] ? ' selected' : '') . '>' . e($l) . '</option>'; ?></select></label>
@@ -66,5 +134,6 @@ admin_head('Enquiry ' . $q['ref']);
     <button class="btn">Save</button>
     <?php if ($q['notes']): ?><h3 style="margin-top:16px">Notes</h3><pre class="small" style="white-space:pre-wrap;font-family:inherit"><?= e($q['notes']) ?></pre><?php endif; ?>
   </form>
+  </div>
 </div>
 <?php admin_foot();

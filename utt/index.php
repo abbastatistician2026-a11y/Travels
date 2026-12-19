@@ -116,6 +116,7 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
       </a>
       <nav class="hidden lg:flex items-center space-x-6 text-sm font-bold text-slate-700 dark:text-slate-200">
         <a href="#booking-engine" class="hover:text-brand-royal dark:hover:text-brand-cyan transition-colors">Booking Desk</a>
+        <?php if (on('bus_show')): ?><a href="<?= e(url('bus.php')) ?>" class="flex items-center gap-1.5 hover:text-brand-royal dark:hover:text-brand-cyan transition-colors"><i class="fa-solid fa-bus text-brand-sunset text-xs"></i><span>Bus tickets</span></a><?php endif; ?>
         <a href="#destinations" class="hover:text-brand-royal dark:hover:text-brand-cyan transition-colors">Holiday Packages</a>
         <?php if (on('reel_show')): ?><a href="#video-reels" class="flex items-center gap-1.5 hover:text-brand-royal dark:hover:text-brand-cyan transition-colors"><i class="fa-solid fa-play text-brand-sunset text-xs"></i><span>Reel</span></a><?php endif; ?>
         <a href="#visa-desk" class="hover:text-brand-royal dark:hover:text-brand-cyan transition-colors">Visa</a>
@@ -133,6 +134,7 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
   </div>
   <div id="mobileDrawer" class="hidden lg:hidden bg-white dark:bg-brand-navy border-b border-slate-200 dark:border-brand-royalLight/30 px-6 py-5 space-y-3.5 shadow-xl">
     <a href="#booking-engine" onclick="toggleMobileDrawer()" class="block text-slate-800 dark:text-slate-100 font-bold py-1">Booking Desk (Flights, Trains, Buses)</a>
+    <?php if (on('bus_show')): ?><a href="<?= e(url('bus.php')) ?>" class="block text-brand-sunset font-black py-1"><i class="fa-solid fa-bus text-xs"></i> Book Bus Tickets</a><?php endif; ?>
     <a href="#destinations" onclick="toggleMobileDrawer()" class="block text-slate-800 dark:text-slate-100 font-bold py-1">Curated Holiday Packages</a>
     <?php if (on('reel_show')): ?><a href="#video-reels" onclick="toggleMobileDrawer()" class="block text-brand-sunset font-bold py-1"><i class="fa-solid fa-play text-xs"></i> Experience Reel</a><?php endif; ?>
     <a href="#visa-desk" onclick="toggleMobileDrawer()" class="block text-slate-800 dark:text-slate-100 font-bold py-1">Visa Application Support</a>
@@ -596,7 +598,7 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
           <li><a href="#visa-desk" class="hover:text-brand-cyan">Visa Assistance</a></li>
           <?php if (on('umrah_show')): ?><li><a href="#umrah-sanctuary" class="hover:text-brand-amber">Umrah Pilgrimage</a></li><?php endif; ?>
           <li><a href="#booking-engine" onclick="switchSearchTab('train')" class="hover:text-brand-cyan">Train Reservations</a></li>
-          <li><a href="#booking-engine" onclick="switchSearchTab('bus')" class="hover:text-brand-cyan">Interstate Buses</a></li>
+          <li><a href="<?= e(on('bus_show') ? url('bus.php') : '#booking-engine') ?>" class="hover:text-brand-cyan">Bus Tickets (any route)</a></li>
           <?php if (on('unigo_show')): ?><li><a href="<?= e(unigo_link()) ?>" target="_blank" rel="noopener" class="hover:text-brand-amber">🚖 UniGo Airport Taxi</a></li><?php endif; ?>
         </ul>
       </div>
@@ -657,7 +659,8 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
 <script>
   window.UTT = {
     wa: <?= json_encode(digits_intl($wa)) ?>,
-    enquireUrl: <?= json_encode(url('enquire.php')) ?>
+    enquireUrl: <?= json_encode(url('enquire.php')) ?>,
+    busUrl: <?= json_encode(on('bus_show') ? url('bus.php') : '') ?>
   };
 </script>
 <script src="<?= e(url('assets/js/utt.js')) ?>"></script>
