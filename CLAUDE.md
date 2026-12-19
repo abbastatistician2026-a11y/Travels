@@ -23,10 +23,10 @@ update "Last change" and "Next", then commit.
 - App: `export PATH=/opt/flutter/bin:$PATH; cd mobile; flutter analyze; flutter test`. No Android SDK locally → rely on CI.
 
 ## Last change (2026-12-19)
-UTT bus tickets: customer request page (any route, passengers, preferences) → private status page (fare, confirm, UPI + UTR, e-ticket, operator PDF)
-→ admin card (send fare / booked → email + WhatsApp). Team books on AbhiBus agent portal by hand. UPI ID set in UTT Admin → Website texts.
-Tested locally with Playwright (26 checks pass).
+UTT admin → Website: "Go back to the original Unicorn logo" tick box (clears uploaded logo → `assets/img/utt-emblem.webp`).
+Live logo had been replaced on 13 Dec by an admin upload (poster), not by code. Before: UTT bus tickets page (see PRD).
 
 ## Next
+- User: tick the logo reset box in UTT admin if they want the emblem back.
 - User: set UPI ID in UTT admin; ask AbhiBus for B2B API (then build live search/seat map/auto-booking).
 - User: Firebase setup for UniGo push; upload app build 28 to closed testing.

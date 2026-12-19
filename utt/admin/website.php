@@ -96,6 +96,7 @@ if (is_post()) {
                 setting_set(['logo' => 'logo', 'video_file' => 'video_url', 'poster_file' => 'video_poster', 'about_file' => 'about_image'][$field], $path);
             }
         }
+        if (post('logo_reset')) setting_set('logo', '');   // back to the original Unicorn emblem
         flash('Website updated.');
     } catch (UnexpectedValueException $ex) {
         flash($ex->getMessage(), 'err');
@@ -112,7 +113,9 @@ admin_head('Website texts');
   <div class="card"><h3>Logo, video &amp; photos</h3>
     <div class="grid2">
       <div><label>Logo (square works best — JPG/PNG/WEBP)<input type="file" name="logo" accept="image/*"></label>
-        <img src="<?= e(media(st('logo'))) ?>" alt="" style="height:70px;border-radius:10px"></div>
+        <img src="<?= e(media(st('logo'))) ?>" alt="" style="height:70px;border-radius:10px">
+        <?php if (setting('logo') !== ''): ?><label style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" name="logo_reset" value="1" style="width:auto">
+          Go back to the original Unicorn logo <img src="<?= e(url('assets/img/utt-emblem.webp')) ?>" alt="" style="height:36px;border-radius:8px"></label><?php endif; ?></div>
       <div><label>Video (MP4, max <?= (int) cfg('max_upload_mb', 8) ?> MB here — bigger: upload <code>video.mp4</code> with Hostinger File Manager)<input type="file" name="video_file" accept="video/mp4"></label>
         <p class="small">Now: <code><?= e(st('video_url')) ?></code></p></div>
       <div><label>Video cover image<input type="file" name="poster_file" accept="image/*"></label></div>
