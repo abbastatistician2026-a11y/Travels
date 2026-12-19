@@ -20,6 +20,14 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # Firebase (phone alerts): repository variables, not secrets — these IDs are inside every app anyway.
+    # Empty = the apps build without Firebase (alerts only while the app is running).
+    env:
+      FB_API_KEY: ${{ vars.FB_API_KEY }}
+      FB_PROJECT_ID: ${{ vars.FB_PROJECT_ID }}
+      FB_SENDER_ID: ${{ vars.FB_SENDER_ID }}
+      FB_APP_ID_PASSENGER: ${{ vars.FB_APP_ID_PASSENGER }}
+      FB_APP_ID_PILOT: ${{ vars.FB_APP_ID_PILOT }}
     defaults:
       run:
         working-directory: mobile
@@ -70,7 +78,7 @@ jobs:
         # The first build downloads Gradle/Kotlin from Maven Central; retry if the network times out.
         run: |
           for i in 1 2 3; do
-            flutter build appbundle --release --flavor passenger -t lib/main_passenger.dart --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }} && exit 0
+            flutter build appbundle --release --flavor passenger -t lib/main_passenger.dart --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }} --dart-define=FB_API_KEY=${{ vars.FB_API_KEY }} --dart-define=FB_PROJECT_ID=${{ vars.FB_PROJECT_ID }} --dart-define=FB_SENDER_ID=${{ vars.FB_SENDER_ID }} --dart-define=FB_APP_ID=${{ vars.FB_APP_ID_PASSENGER }} && exit 0
             echo "Build failed (try $i), retrying in 60 s..."; sleep 60
           done
           exit 1
@@ -80,12 +88,12 @@ jobs:
           UNIGO_KEYSTORE_PASSWORD: ${{ secrets.UNIGO_KEYSTORE_PASSWORD }}
           UNIGO_KEY_ALIAS: ${{ secrets.UNIGO_KEY_ALIAS }}
           UNIGO_KEY_PASSWORD: ${{ secrets.UNIGO_KEY_PASSWORD }}
-        run: flutter build appbundle --release --flavor pilot -t lib/main_pilot.dart --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}
+        run: flutter build appbundle --release --flavor pilot -t lib/main_pilot.dart --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }} --dart-define=FB_API_KEY=${{ vars.FB_API_KEY }} --dart-define=FB_PROJECT_ID=${{ vars.FB_PROJECT_ID }} --dart-define=FB_SENDER_ID=${{ vars.FB_SENDER_ID }} --dart-define=FB_APP_ID=${{ vars.FB_APP_ID_PILOT }}
 
       - name: Build test APKs (install directly on a phone)
         run: |
-          flutter build apk --release --flavor passenger -t lib/main_passenger.dart --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}
-          flutter build apk --release --flavor pilot -t lib/main_pilot.dart --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}
+          flutter build apk --release --flavor passenger -t lib/main_passenger.dart --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }} --dart-define=FB_API_KEY=${{ vars.FB_API_KEY }} --dart-define=FB_PROJECT_ID=${{ vars.FB_PROJECT_ID }} --dart-define=FB_SENDER_ID=${{ vars.FB_SENDER_ID }} --dart-define=FB_APP_ID=${{ vars.FB_APP_ID_PASSENGER }}
+          flutter build apk --release --flavor pilot -t lib/main_pilot.dart --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }} --dart-define=FB_API_KEY=${{ vars.FB_API_KEY }} --dart-define=FB_PROJECT_ID=${{ vars.FB_PROJECT_ID }} --dart-define=FB_SENDER_ID=${{ vars.FB_SENDER_ID }} --dart-define=FB_APP_ID=${{ vars.FB_APP_ID_PILOT }}
         env:
           UNIGO_KEYSTORE_PASSWORD: ${{ secrets.UNIGO_KEYSTORE_PASSWORD }}
           UNIGO_KEY_ALIAS: ${{ secrets.UNIGO_KEY_ALIAS }}

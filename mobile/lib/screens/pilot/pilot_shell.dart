@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../../core/alerts.dart';
 import '../../core/api.dart';
 import '../../core/i18n.dart';
 import '../../core/session.dart';
@@ -38,18 +39,49 @@ class _PilotShellState extends State<PilotShell> with WidgetsBindingObserver {
     // Live pop-ups: new ride requests, confirmations and cancellations, checked every 25 seconds.
     _poll = Timer.periodic(const Duration(seconds: 25), (_) => _checkEvents());
     _checkEvents();
+    // Phone alerts: permission + register this phone; a push while the app is open shows as a pop-up.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Alerts.instance.register('pilot', SessionScope.read(context).tamil);
+      Alerts.instance.onForeground = (title, body, kind) {
+        if (!mounted) return;
+        showPopup(context, popupIcon(kind), title, body);
+        _checkEvents(silent: true);
+      };
+      Alerts.instance.opened.addListener(_openAlert);
+      _openAlert();
+    });
+  }
+
+  /// The Pilot tapped a phone alert: show their trip, or the open requests.
+  void _openAlert() {
+    final d = Alerts.instance.opened.value;
+    if (d == null || !mounted) return;
+    Alerts.instance.opened.value = null;
+    final id = int.tryParse(d['booking'] ?? '');
+    final mine = _list('trips').any((t) => t['id'] == id);
+    setState(() => _tab = mine || d['kind'] == 'accept' || d['kind'] == 'cancel' ? 0 : 1);
+    _load();
   }
 
   int _lastEvent = 0;
-  Future<void> _checkEvents() async {
+  Future<void> _checkEvents({bool silent = false}) async {
     try {
       final r = await Api.instance.get('events', {'role': 'pilot', 'since': '$_lastEvent'});
       final ev = ((r['events'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
       final first = _lastEvent == 0;
       _lastEvent = (r['last'] as num?)?.toInt() ?? _lastEvent;
       if (first || ev.isEmpty || !mounted) return;
-      for (final e in ev.take(2)) {
-        showPopup(context, popupIcon('${e['kind']}'), eventTitle(context, '${e['title']}'), '${e['text']}');
+      if (!silent) {
+        for (final e in ev.take(2)) {
+          final title = eventTitle(context, '${e['title']}');
+          if (Alerts.instance.foreground) {
+            showPopup(context, popupIcon('${e['kind']}'), title, '${e['text']}');
+          } else if (!Alerts.instance.firebaseOn) {
+            // App in the background (e.g. Online with the location service): a phone notification instead.
+            Alerts.instance.show(title, '${e['text']}', {'kind': '${e['kind']}', 'ref': '${e['ref']}'});
+          }
+        }
       }
       _load();
     } catch (_) {/* offline: try again next time */}
@@ -60,6 +92,8 @@ class _PilotShellState extends State<PilotShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _gps?.cancel();
     _poll?.cancel();
+    Alerts.instance.opened.removeListener(_openAlert);
+    Alerts.instance.onForeground = null;
     super.dispose();
   }
 
@@ -212,7 +246,7 @@ class _PilotShellState extends State<PilotShell> with WidgetsBindingObserver {
       Padding(padding: const EdgeInsets.only(top: 6), child: Text('${context.tr('Hello', 'வணக்கம்')}, ${me['name'] ?? ''}', style: const TextStyle(color: Brand.muted))),
       SectionTitle(context.tr('Your trips', 'உங்க பயணங்கள்')),
       if (trips.isEmpty) _empty('No trips assigned yet. Send prices on Requests to get trips.', 'இன்னும் பயணம் ஒதுக்கப்படல. கோரிக்கைகளில் விலை அனுப்புங்க.'),
-      for (final t in trips) _tripCard(t),
+      for (final (i, t) in trips.indexed) FadeIn(index: i, child: _tripCard(t)),
     ]);
   }
 
@@ -322,25 +356,31 @@ class _PilotShellState extends State<PilotShell> with WidgetsBindingObserver {
   }
 
   Future<void> _decline(Map t) async {
-    final reason = TextEditingController();
-    final ok = await showDialog<bool>(
-        context: context,
-        builder: (_) => AlertDialog(
-              title: Text(context.tr('Ask UniGo to cancel?', 'ரத்து பண்ண UniGo-விடம் கேக்கவா?')),
-              content: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text(context.tr('You cannot cancel an accepted trip yourself. UniGo checks your reason and decides. Until then the trip stays yours.',
-                    'ஒத்துக்கிட்ட ட்ரிப்பை நீங்களே ரத்து பண்ண முடியாது. UniGo காரணத்தை பாத்து முடிவு பண்ணும். அதுவரைக்கும் ட்ரிப் உங்களோடது தான்.')),
-                TextField(controller: reason, decoration: InputDecoration(labelText: context.tr('Reason', 'காரணம்'))),
-              ]),
-              actions: [
-                TextButton(onPressed: () => Navigator.pop(context, false), child: Text(context.tr('Cancel', 'வேணாம்'))),
-                FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(context.tr('Send request', 'கோரிக்கை அனுப்பு'))),
-              ],
-            ));
-    if (ok != true || !mounted) return;
-    final r = await guard(context, () => Api.instance.post('pilot.cancel_request', {'id': t['id'], 'reason': reason.text}));
+    final pick = await pickReason(context,
+        reasons: SessionScope.read(context).config['pilot_cancel_reasons'] as List? ?? const [],
+        title: context.tr('Ask UniGo to cancel this trip?', 'இந்த ட்ரிப்பை ரத்து பண்ண UniGo-விடம் கேக்கவா?'),
+        intro: context.tr('You cannot cancel an accepted trip yourself. UniGo checks your reason and decides. Until then the trip stays yours.',
+            'ஒத்துக்கிட்ட ட்ரிப்பை நீங்களே ரத்து பண்ண முடியாது. UniGo காரணத்தை பாத்து முடிவு பண்ணும். அதுவரைக்கும் ட்ரிப் உங்களோடது தான்.'),
+        confirm: context.tr('Send cancellation request', 'ரத்து கோரிக்கை அனுப்பு'));
+    if (pick == null || !mounted) return;
+    final r = await guard(context, () => Api.instance.post('pilot.cancel_request', {'id': t['id'], ...pick}));
     if (r != null && mounted) {
-      toast(context, '${r['message']}');
+      showPopup(context, '📨', context.tr('Request sent', 'கோரிக்கை அனுப்பியாச்சு'), '${r['message']}');
+      _load();
+    }
+  }
+
+  Future<void> _rideCancel(Map r) async {
+    final pick = await pickReason(context,
+        reasons: SessionScope.read(context).config['pilot_cancel_reasons'] as List? ?? const [],
+        title: context.tr('Ask UniGo to cancel this ride?', 'இந்த ரைடை ரத்து பண்ண UniGo-விடம் கேக்கவா?'),
+        intro: context.tr('${r['bookings']} passenger booking(s) on this ride. UniGo checks your reason; if approved, they get a full refund and are told.',
+            'இந்த ரைடில் ${r['bookings']} புக்கிங் இருக்கு. UniGo உங்க காரணத்தை பாக்கும்; ஒப்புதல் கிடைச்சா பயணிகளுக்கு முழு பணமும் திரும்ப கிடைக்கும்.'),
+        confirm: context.tr('Send cancellation request', 'ரத்து கோரிக்கை அனுப்பு'));
+    if (pick == null || !mounted) return;
+    final res = await guard(context, () => Api.instance.post('pilot.ride_cancel_request', {'id': r['id'], ...pick}));
+    if (res != null && mounted) {
+      showPopup(context, '📨', context.tr('Request sent', 'கோரிக்கை அனுப்பியாச்சு'), '${res['message']}');
       _load();
     }
   }
@@ -355,7 +395,7 @@ class _PilotShellState extends State<PilotShell> with WidgetsBindingObserver {
       const SizedBox(height: 8),
       FairPriceCard(rules: _data?['fair_price']),
       if (reqs.isEmpty) _empty('No open requests right now. Pull down to refresh.', 'இப்போது கோரிக்கைகள் இல்லை.'),
-      for (final b in reqs) _requestCard(b),
+      for (final (i, b) in reqs.indexed) FadeIn(index: i, child: Press(child: _requestCard(b))),
     ]);
   }
 
@@ -463,7 +503,7 @@ class _PilotShellState extends State<PilotShell> with WidgetsBindingObserver {
           SectionTitle(context.tr('Your rides', 'உங்க ரைடுகள்')),
         ],
         if (rides.isEmpty) _empty('No rides offered yet.', 'இன்னும் ரைடு இல்லை.'),
-        for (final r in rides) _rideCard(r),
+        for (final (i, r) in rides.indexed) FadeIn(index: i, child: _rideCard(r)),
       ],
       fab: FloatingActionButton.extended(onPressed: _offerRide, icon: const Icon(Icons.add), label: Text(context.tr('Offer a ride', 'ரைடு வழங்கு'))),
     );
@@ -490,6 +530,19 @@ class _PilotShellState extends State<PilotShell> with WidgetsBindingObserver {
           Text('${rupees(r['fare'])}/${context.tr('seat', 'சீட்')} · ${r['seats_left']}/${r['seats_total']} ${context.tr('seats left', 'சீட் மீதம்')}',
               style: const TextStyle(fontWeight: FontWeight.w700)),
           if (r['seat_prices'] is Map) Text('💺 ${(r['seat_prices'] as Map).entries.map((e) => '${e.key} ${rupees(e.value)}').join(' · ')}'),
+          if ((r['bookings'] as num? ?? 0) > 0) Text('👥 ${r['bookings']} ${context.tr('booking(s)', 'புக்கிங்')}', style: const TextStyle(fontWeight: FontWeight.w600)),
+          if (r['cancel_requested'] == true) ...[
+            const SizedBox(height: 8),
+            Chip(avatar: const Icon(Icons.hourglass_top, size: 18), label: Text(context.tr('Cancellation asked — waiting for UniGo', 'ரத்து கேட்டாச்சு — UniGo பதிலுக்கு காத்திருக்கு'))),
+          ] else if (r['can_request_cancel'] == true) ...[
+            const SizedBox(height: 4),
+            TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: Brand.red),
+              onPressed: () => _rideCancel(r),
+              icon: const Icon(Icons.report_outlined),
+              label: Text(context.tr("Can't do this ride? Ask UniGo to cancel", 'இந்த ரைடு முடியாதா? ரத்து பண்ண UniGo-விடம் கேளுங்க')),
+            ),
+          ],
           if (open) ...[
             const SizedBox(height: 10),
             SizedBox(

@@ -143,8 +143,31 @@ Do these steps for **each** app. **Everything to copy and paste is ready in `doc
 - My rides: offer empty seats. Admin approves them.
 - Earnings, account, and delete account.
 
-## 7. Not included yet (later)
-- **Push notifications** (for example "Pilot assigned", "new request"). These need Firebase Cloud Messaging; the server already stores a device field for it. Until then, WhatsApp and email updates continue as now.
+## 7. App notifications (phone alerts) — Firebase, one time, about 15 minutes
+Without this, the apps still show pop-ups while they are open (they check for news every 25 seconds),
+and an **online** Pilot also gets alerts in the background. With Firebase, every phone gets alerts even when the app is closed:
+Pilots for **every new ride request**, passengers when a Pilot **accepts**, sends a **price**, the trip is **confirmed** or **cancelled**.
+
+1. Open **console.firebase.google.com** → **Create a project** (name: UniGo). Google Analytics is not needed.
+2. In the project: **Add app → Android**, package name `com.unicorntravelandtourism.unigo` (nickname UniGo) → Register.
+   You do **not** need to download `google-services.json`; skip the remaining steps.
+3. Again **Add app → Android**, package name `com.unicorntravelandtourism.unigo.pilot` (nickname UniGo Pilot).
+4. ⚙️ **Project settings → General**. Note:
+   - **Project ID** (e.g. `unigo-12345`)
+   - **Web API key** (starts with `AIza…`)
+   - **Project number** (digits) — this is the *sender ID*
+   - under *Your apps*, the **App ID** of each Android app (looks like `1:1234567890:android:abc123…`)
+5. GitHub → the repository → **Settings → Secrets and variables → Actions → Variables** tab → **New repository variable**, add five:
+   `FB_PROJECT_ID`, `FB_API_KEY`, `FB_SENDER_ID`, `FB_APP_ID_PASSENGER`, `FB_APP_ID_PILOT`.
+   (These are variables, not secrets: Google ships these IDs inside every app.)
+6. ⚙️ **Project settings → Service accounts → Generate new private key** → a `.json` file downloads.
+   Then on the website: **Admin → Site settings → 🔔 App notifications** → choose that file → **Save**.
+   It is stored encrypted. Keep the file private and delete it from your computer afterwards.
+7. GitHub → **Actions → Android apps → Run workflow**, then upload the new `.aab` files to Play (closed testing → Create new release).
+
+When a user opens the new app, Android asks "Allow UniGo to send notifications?" — they tap **Allow**.
+
+## 8. Not included yet (later)
 - **Phone OTP** at booking (see section 1).
-- **In-app payment screen.** Payment opens the website's secure payment page, which is the same Razorpay/UPI flow.
+- **Card payments inside the app.** UPI payment now happens inside the app (opens the phone's UPI app, then the 12-digit UTR is entered). Card / net banking still opens the secure website page (Razorpay).
 - **iPhone apps.** The code supports iOS, but it needs a Mac and an Apple Developer account (US$99/year).

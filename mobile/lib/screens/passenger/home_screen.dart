@@ -7,6 +7,7 @@ import '../../core/session.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 import 'book_screen.dart';
+import 'trip_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.onBooked});
@@ -17,6 +18,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   Map<String, dynamic>? _home;
+  Map<String, dynamic>? _next;   // the passenger's next active trip (shown on top)
   String? _err;
 
   @override
@@ -31,12 +33,66 @@ class _HomeScreenState extends State<HomeScreen> {
       if (mounted) setState(() { _home = r; _err = null; });
     } on ApiError catch (e) {
       if (mounted) setState(() => _err = e.message);
+      return;
     }
+    try {
+      final t = await Api.instance.get('bookings');
+      final act = List<Map>.from(t['bookings'] ?? const [])
+          .where((b) => !['completed', 'cancelled'].contains(b['status']))
+          .map((b) => Map<String, dynamic>.from(b))
+          .toList()
+        ..sort((a, b) => '${a['date']} ${a['time']}'.compareTo('${b['date']} ${b['time']}'));
+      if (mounted) setState(() => _next = act.isEmpty ? null : act.first);
+    } catch (_) {/* the next-trip card is optional */}
   }
 
   Future<void> _book(BookingStart start) async {
     final done = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => BookScreen(start: start)));
     if (done == true) widget.onBooked();
+    _load();
+  }
+
+  Widget _nextTrip(BuildContext context, Map<String, dynamic> b) {
+    final offers = (b['offers'] as List?)?.length ?? 0;
+    final todo = offers > 0
+        ? context.tr('💰 $offers Pilot price(s) waiting — tap to choose', '💰 $offers பைலட் விலை காத்திருக்கு — தேர்ந்தெடுக்க டேப் பண்ணுங்க')
+        : b['can_pay'] == true
+            ? context.tr('💳 Pilot accepted — pay to confirm', '💳 பைலட் ஒத்துக்கிட்டார் — பணம் செலுத்துங்க')
+            : b['status'] == 'paid'
+                ? context.tr('✅ Confirmed — see Pilot & live location', '✅ உறுதி — பைலட் & லைவ் லொகேஷன் பாருங்க')
+                : context.tr('⏳ Looking for a Pilot… raise your price to get one faster', '⏳ பைலட்டை தேடுறோம்… சீக்கிரம் கிடைக்க விலையை கூட்டுங்க');
+    return FadeIn(
+      child: Press(
+        onTap: () async {
+          await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TripScreen(id: (b['id'] as num).toInt())));
+          _load();
+        },
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(colors: [Brand.gold, Brand.gold2], begin: Alignment.topLeft, end: Alignment.bottomRight),
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [BoxShadow(color: Brand.gold.withValues(alpha: .35), blurRadius: 16, offset: const Offset(0, 6))],
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Text(context.tr('YOUR NEXT TRIP', 'உங்க அடுத்த பயணம்'), style: const TextStyle(color: Brand.navy, fontWeight: FontWeight.w900, fontSize: 12, letterSpacing: 1.2)),
+              const Spacer(),
+              StatusChip('${b['status']}', '${b['status_label']}'),
+            ]),
+            const SizedBox(height: 6),
+            Text('${b['from']} → ${b['to']}', style: const TextStyle(color: Brand.navy2, fontWeight: FontWeight.w900, fontSize: 19)),
+            Text('${niceDate(b['date'])} · ${niceTime(b['time'])}', style: const TextStyle(color: Brand.navy)),
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(child: Text(todo, style: const TextStyle(color: Brand.navy2, fontWeight: FontWeight.w700))),
+              const Icon(Icons.arrow_forward_rounded, color: Brand.navy),
+            ]),
+          ]),
+        ),
+      ),
+    );
   }
 
   @override
@@ -87,6 +143,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ]),
           ),
         ),
+        if (_next != null) SliverToBoxAdapter(child: _nextTrip(context, _next!)),
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
           sliver: SliverGrid.count(
@@ -225,7 +282,8 @@ class _Tile extends StatelessWidget {
   final String emoji, title, sub;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => Card(
+  Widget build(BuildContext context) => Press(
+      child: Card(
         child: InkWell(
           borderRadius: BorderRadius.circular(18),
           onTap: onTap,
@@ -240,5 +298,5 @@ class _Tile extends StatelessWidget {
             ]),
           ),
         ),
-      );
+      ));
 }

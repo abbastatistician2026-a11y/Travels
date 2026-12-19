@@ -8,6 +8,7 @@ import '../core/i18n.dart';
 import '../core/session.dart';
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
+import 'pilot/payment_screen.dart';
 
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key});
@@ -106,6 +107,16 @@ class _AccountScreenState extends State<AccountScreen> {
             if (u['rating'] != null) ListTile(leading: const Icon(Icons.star, color: Brand.gold), title: Text((u['rating'] as num).toStringAsFixed(1))),
           ])),
           Padding(padding: const EdgeInsets.only(top: 8), child: Text(context.tr('To change these details, call UniGo.', 'இவற்றை மாற்ற UniGo-வை அழையுங்க.'), style: const TextStyle(color: Brand.muted))),
+          const SizedBox(height: 10),
+          Card(
+            child: ListTile(
+              leading: const CircleAvatar(backgroundColor: Brand.gold, child: Icon(Icons.account_balance_wallet_outlined, color: Brand.navy)),
+              title: Text(context.tr('Payment details', 'பேமென்ட் விவரம்'), style: const TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: Text(context.tr('UPI or bank account to get paid (optional)', 'பணம் பெற UPI / வங்கி கணக்கு (விருப்பம்)')),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PaymentDetailsScreen())),
+            ),
+          ),
         ],
         SectionTitle(context.tr('Settings & help', 'அமைப்புகள் & உதவி')),
         Card(child: Column(children: [

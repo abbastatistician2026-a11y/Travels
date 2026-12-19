@@ -55,7 +55,11 @@ class TripsScreenState extends State<TripsScreen> {
                           separatorBuilder: (_, _) => const SizedBox(height: 10),
                           itemBuilder: (_, i) {
                             final b = _list![i];
-                            return Card(
+                            final offers = (b['offers'] as List?)?.length ?? 0;
+                            return FadeIn(index: i, child: Press(child: Card(
+                              shape: offers > 0 || b['can_pay'] == true
+                                  ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Brand.gold, width: 1.6))
+                                  : null,
                               child: InkWell(
                                 borderRadius: BorderRadius.circular(18),
                                 onTap: () async {
@@ -76,12 +80,33 @@ class TripsScreenState extends State<TripsScreen> {
                                     Text('${niceDate(b['date'])} · ${niceTime(b['time'])} · ${b['type_label']}${b['type'] != 'full' ? ' · ${b['seats']} ${context.tr('seat(s)', 'சீட்')}' : ''}',
                                         style: const TextStyle(color: Brand.muted)),
                                     if (b['total'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(b['fare_mode'] == 'offer' && b['status'] == 'requested' ? '${context.tr('Your offer', 'உங்க விலை')}: ${rupees(b['total'])}' : rupees(b['total']), style: const TextStyle(fontWeight: FontWeight.w800))),
+                                    if (offers > 0)
+                                      _Nudge('💰', context.tr('$offers Pilot price(s) — tap to accept', '$offers பைலட் விலை — ஓகே பண்ண டேப் பண்ணுங்க')),
+                                    if (b['can_pay'] == true) _Nudge('💳', context.tr('Pilot accepted — tap to pay and confirm', 'பைலட் ஒத்துக்கிட்டார் — பணம் செலுத்தி உறுதி பண்ணுங்க')),
                                   ]),
                                 ),
                               ),
-                            );
+                            )));
                           },
                         ),
         ),
+      );
+}
+
+/// Gold strip on a trip card when the passenger has something to do (accept a price, pay).
+class _Nudge extends StatelessWidget {
+  const _Nudge(this.icon, this.text);
+  final String icon, text;
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(top: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(color: Brand.gold.withValues(alpha: .16), borderRadius: BorderRadius.circular(12)),
+        child: Row(children: [
+          Text(icon),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text, style: TextStyle(fontWeight: FontWeight.w700, color: context.head))),
+          const Icon(Icons.chevron_right, color: Brand.gold),
+        ]),
       );
 }

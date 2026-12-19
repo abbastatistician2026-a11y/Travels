@@ -56,10 +56,24 @@ class _TripScreenState extends State<TripScreen> with WidgetsBindingObserver {
       if (_b!['status'] == 'paid') {
         _track();
         _poll = Timer.periodic(const Duration(seconds: 15), (_) => _track());
+      } else if (['requested', 'confirmed', 'matched', 'payment_review'].contains(_b!['status'])) {
+        // Waiting for a Pilot / prices / payment check: refresh quietly so new offers appear by themselves.
+        _poll = Timer.periodic(const Duration(seconds: 20), (_) => _refresh());
       }
     } on ApiError catch (e) {
       if (mounted) setState(() => _err = e.message);
     }
+  }
+
+  Future<void> _refresh() async {
+    try {
+      final r = await Api.instance.get('booking', {'id': '${widget.id}'});
+      if (!mounted) return;
+      final nb = Map<String, dynamic>.from(r['booking']);
+      final changed = nb['status'] != _b?['status'];
+      setState(() => _b = nb);
+      if (changed) _load();
+    } catch (_) {}
   }
 
   Future<void> _track() async {
@@ -92,32 +106,63 @@ class _TripScreenState extends State<TripScreen> with WidgetsBindingObserver {
     final b0 = _b!;
     final ref = b0['refund'] as Map?;
     final paid = (ref?['paid'] as num?)?.toInt() ?? 0;
-    final reason = TextEditingController();
-    final ok = await showDialog<bool>(
+    final info = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const SizedBox(height: 10),
+      if ('${ref?['free'] ?? ''}'.isNotEmpty)
+        Text('✅ ${context.tr('Free cancellation', 'இலவச ரத்து')}', style: const TextStyle(color: Brand.green, fontWeight: FontWeight.w700))
+      else if (b0['pay_choice'] == 'cash' && b0['pilot'] != null)
+        Text(context.tr('A Pilot is already on this trip. Late cancellations of cash trips are counted — after 2, you must pay in advance.',
+            'ஒரு பைலட் ஏற்கனவே இந்த ட்ரிப்பில் இருக்கார். கடைசி நேர ரத்துகள் கணக்கில் வரும் — 2-க்கு அப்புறம் முன்பணம் கட்டணும்.')),
+      if (paid > 0) Text('${context.tr('Refund', 'திரும்ப கிடைக்கும்')}: ${rupees(ref?['amount'])} (${ref?['percent']}%)', style: const TextStyle(fontWeight: FontWeight.w700)),
+      TextButton(style: TextButton.styleFrom(padding: EdgeInsets.zero), onPressed: _policy, child: Text(context.tr('See cancellation policy', 'ரத்து விதிகளை பார்'))),
+    ]);
+    final pick = await pickReason(context,
+        reasons: SessionScope.read(context).config['cancel_reasons'] as List? ?? const [],
+        title: context.tr('Cancel this booking?', 'இந்த புக்கிங்கை ரத்து செய்யவா?'),
+        extra: info,
+        confirm: context.tr('Yes, cancel my booking', 'ஆம், ரத்து பண்ணு'));
+    if (pick != null) await _act('booking.cancel', pick);
+  }
+
+  /// Pay inside the app: open the phone's UPI app with the amount filled in, then enter the 12-digit UTR.
+  Future<void> _payUpi() async {
+    final u = Map<String, dynamic>.from(_b!['upi_pay'] as Map);
+    await openUrl('${u['link']}');
+    if (!mounted) return;
+    await _enterUtr(u);
+  }
+
+  Future<void> _enterUtr(Map u) async {
+    final c = TextEditingController();
+    String? err;
+    final utr = await showModalBottomSheet<String>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: Text(context.tr('Cancel this booking?', 'இந்த புக்கிங்கை ரத்து செய்யவா?')),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if ('${ref?['free'] ?? ''}'.isNotEmpty)
-            Text('✅ ${context.tr('Free cancellation', 'இலவச ரத்து')}', style: const TextStyle(color: Brand.green, fontWeight: FontWeight.w700))
-          else if (b0['pay_choice'] == 'cash' && b0['pilot'] != null)
-            Text(context.tr('A Pilot is already on this trip. Late cancellations of cash trips are counted — after 2, you must pay in advance.',
-                'ஒரு பைலட் ஏற்கனவே இந்த ட்ரிப்பில் இருக்கார். கடைசி நேர ரத்துகள் கணக்கில் வரும் — 2-க்கு அப்புறம் முன்பணம் கட்டணும்.')),
-          if (paid > 0) Text('${context.tr('Refund', 'திரும்ப கிடைக்கும்')}: ${rupees(ref?['amount'])} (${ref?['percent']}%)', style: const TextStyle(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 8),
-          InkWell(onTap: () { Navigator.pop(context, false); _policy(); },
-              child: Text(context.tr('See cancellation policy', 'ரத்து விதிகளை பார்'), style: const TextStyle(decoration: TextDecoration.underline, color: Brand.gold))),
-          const SizedBox(height: 10),
-          TextField(controller: reason, decoration: InputDecoration(labelText: context.tr('Reason (optional)', 'காரணம் (விருப்பம்)'))),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(context.tr('Keep booking', 'வேணாம்'))),
-          FilledButton(style: FilledButton.styleFrom(backgroundColor: Brand.red, foregroundColor: Colors.white), onPressed: () => Navigator.pop(context, true),
-              child: Text(context.tr('Yes, cancel', 'ஆம், ரத்து'))),
-        ],
-      ),
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, set) => Padding(
+            padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(context.tr('Paid? Enter the transaction ID', 'பணம் அனுப்பிட்டீங்களா? பரிவர்த்தனை ID-யை போடுங்க'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              Text(context.tr('Pay ${rupees(_b!['total'])} to ${u['vpa']} (${u['payee']}). Then copy the 12-digit UPI reference (UTR) from your UPI app.',
+                  '${rupees(_b!['total'])}-ஐ ${u['vpa']} (${u['payee']})-க்கு அனுப்புங்க. அப்புறம் UPI ஆப்பில் இருக்குற 12 இலக்க UTR எண்ணை போடுங்க.'),
+                  style: const TextStyle(color: Brand.muted)),
+              const SizedBox(height: 12),
+              TextField(controller: c, keyboardType: TextInputType.number, maxLength: 12, autofocus: true,
+                  decoration: InputDecoration(labelText: context.tr('12-digit UTR / reference number', '12 இலக்க UTR எண்'), errorText: err)),
+              FilledButton(
+                onPressed: () {
+                  final d = c.text.replaceAll(RegExp(r'\D'), '');
+                  if (d.length != 12) return set(() => err = context.tr('Enter all 12 digits.', '12 இலக்கத்தையும் போடுங்க.'));
+                  Navigator.pop(ctx, d);
+                },
+                child: Text(context.tr('Submit payment', 'பேமென்ட் சமர்ப்பி')),
+              ),
+              TextButton(onPressed: () => openUrl('${u['link']}'), child: Text(context.tr('Open UPI app again', 'UPI ஆப்பை மீண்டும் திற'))),
+            ]),
+          )),
     );
-    if (ok == true) await _act('booking.cancel', {'reason': reason.text});
+    if (utr != null) await _act('booking.upi', {'utr': utr});
   }
 
   void _policy() {
@@ -299,8 +344,8 @@ class _TripScreenState extends State<TripScreen> with WidgetsBindingObserver {
       // ---- Pilot prices (counter-offers) ----
       if ((b['offers'] as List?)?.isNotEmpty == true) ...[
         SectionTitle(context.tr('Prices from Pilots', 'பைலட்ஸ் சொன்ன விலை')),
-        for (final o in List<Map>.from(b['offers']))
-          Card(
+        for (final (i, o) in List<Map>.from(b['offers']).indexed)
+          FadeIn(index: i, child: Card(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Brand.gold, width: 1.2)),
             child: Padding(
               padding: const EdgeInsets.all(12),
@@ -316,17 +361,40 @@ class _TripScreenState extends State<TripScreen> with WidgetsBindingObserver {
                 FilledButton(onPressed: () => _acceptOffer(o), child: Text(context.tr('Accept', 'ஓகே'))),
               ]),
             ),
-          ),
+          )),
         Text(context.tr('Not happy? Raise your own price below and Pilots can accept it.', 'பிடிக்கலையா? கீழே உங்க விலையை கூட்டுங்க, பைலட்ஸ் ஓகே பண்ணலாம்.'),
             style: const TextStyle(color: Brand.muted, fontSize: 12.5)),
       ],
       if (b['can_pay'] == true) ...[
         const SizedBox(height: 12),
-        BigButton(context.tr('Pay now ${rupees(total)}', 'இப்போது செலுத்து ${rupees(total)}'), icon: Icons.lock, onPressed: () => openUrl('${b['web_url']}#pay')),
-        const SizedBox(height: 4),
-        Text(context.tr('Opens the secure UniGo payment page. Come back here after paying.', 'பாதுகாப்பான UniGo பேமென்ட் பக்கம் திறக்கும். பணம் செலுத்தியதும் இங்கே திரும்புங்க.'),
-            style: const TextStyle(color: Brand.muted, fontSize: 12.5), textAlign: TextAlign.center),
+        FadeIn(
+          child: Card(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Brand.gold, width: 1.6)),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(context.tr('🎉 A Pilot accepted — pay to confirm', '🎉 பைலட் ஒத்துக்கிட்டார் — உறுதி பண்ண பணம் செலுத்துங்க'),
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: context.head)),
+                const SizedBox(height: 10),
+                if (b['upi_pay'] != null) ...[
+                  BigButton(context.tr('Pay ${rupees(total)} with UPI', 'UPI-ல் ${rupees(total)} செலுத்து'), icon: Icons.qr_code_2, onPressed: _payUpi),
+                  TextButton(onPressed: () => _enterUtr(Map.from(b['upi_pay'])), child: Text(context.tr('Already paid? Enter the UTR', 'ஏற்கனவே செலுத்திட்டீங்களா? UTR போடுங்க'))),
+                ],
+                if (SessionScope.read(context).config['razorpay'] == true || b['upi_pay'] == null)
+                  OutlinedButton.icon(onPressed: () => openUrl('${b['web_url']}#pay'), icon: const Icon(Icons.credit_card),
+                      label: Text(context.tr('Card / net banking (secure page)', 'கார்டு / நெட் பேங்கிங் (பாதுகாப்பான பக்கம்)'))),
+              ]),
+            ),
+          ),
+        ),
       ],
+      if (b['status'] == 'payment_review')
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Card(child: ListTile(leading: const Icon(Icons.hourglass_top, color: Brand.gold),
+              title: Text(context.tr('We are checking your payment', 'உங்க பேமென்டை சரிபார்க்கிறோம்')),
+              subtitle: Text(context.tr('You get the e-ticket as soon as it is confirmed.', 'உறுதியானதும் இ-டிக்கெட் வரும்.')))),
+        ),
       // ---- pilot ----
       if (pilot != null) ...[
         SectionTitle(context.tr('Your Pilot', 'உங்க பைலட்')),

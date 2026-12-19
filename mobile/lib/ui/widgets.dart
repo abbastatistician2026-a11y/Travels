@@ -397,3 +397,70 @@ class _PlaceFieldState extends State<PlaceField> {
           ),
       ]);
 }
+
+/// Bottom sheet: pick a reason from categories (English / Tamil as per the app language) + "Other — tell us".
+/// Returns {'reason_key': ..., 'reason': ...} or null when closed.
+Future<Map<String, String>?> pickReason(BuildContext context,
+    {required List reasons, required String title, String intro = '', required String confirm, bool danger = true, Widget? extra}) {
+  String? key;
+  final more = TextEditingController();
+  String? err;
+  return showModalBottomSheet<Map<String, String>>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+      final list = reasons.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      return Padding(
+        padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            if (intro.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(intro, style: const TextStyle(color: Brand.muted))),
+            ?extra,
+            const SizedBox(height: 8),
+            Text(context.tr('Why?', 'ஏன்?'), style: const TextStyle(fontWeight: FontWeight.w700)),
+            RadioGroup<String>(
+              groupValue: key,
+              onChanged: (v) => set(() { key = v; err = null; }),
+              child: Column(children: [
+                for (final r in list)
+                  RadioListTile<String>(
+                    value: '${r['key']}',
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    activeColor: Brand.gold,
+                    title: Text(context.tr('${r['en']}', '${r['ta']}')),
+                  ),
+              ]),
+            ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 200),
+              child: key == null
+                  ? const SizedBox.shrink()
+                  : TextField(
+                      controller: more,
+                      maxLength: 180,
+                      autofocus: key == 'other',
+                      decoration: InputDecoration(
+                          labelText: key == 'other' ? context.tr('Please tell us the reason', 'காரணத்தை சொல்லுங்க') : context.tr('More details (optional)', 'கூடுதல் விவரம் (விருப்பம்)')),
+                    ),
+            ),
+            if (err != null) Text(err!, style: const TextStyle(color: Brand.red)),
+            const SizedBox(height: 8),
+            FilledButton(
+              style: danger ? FilledButton.styleFrom(backgroundColor: Brand.red, foregroundColor: Colors.white) : null,
+              onPressed: () {
+                if (key == null) return set(() => err = context.tr('Please choose a reason.', 'ஒரு காரணத்தை தேர்ந்தெடுங்க.'));
+                if (key == 'other' && more.text.trim().length < 4) return set(() => err = context.tr('Please write the reason in a few words.', 'காரணத்தை கொஞ்சம் எழுதுங்க.'));
+                Navigator.pop(ctx, {'reason_key': key!, 'reason': more.text.trim()});
+              },
+              child: Text(confirm),
+            ),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(context.tr('Go back', 'திரும்பு'))),
+          ]),
+        ),
+      );
+    }),
+  );
+}

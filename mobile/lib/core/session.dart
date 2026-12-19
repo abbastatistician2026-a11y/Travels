@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'alerts.dart';
 import 'api.dart';
 import 'config.dart';
 
@@ -85,7 +86,7 @@ class Session extends ChangeNotifier {
 
   Future<void> logout() async {
     try {
-      await Api.instance.post('logout');
+      await Api.instance.post('logout', {'push_token': Alerts.instance.token ?? ''});
     } catch (_) {}
     await Api.instance.clearToken();
     user = null;

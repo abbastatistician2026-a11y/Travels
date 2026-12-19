@@ -1,7 +1,10 @@
 // ignore_for_file: deprecated_member_use
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'core/alerts.dart';
 import 'core/config.dart';
 import 'core/i18n.dart';
 import 'core/session.dart';
@@ -17,6 +20,7 @@ Future<void> runUniGo(AppRole role) async {
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(statusBarColor: Colors.transparent));
   final session = Session(role);
   runApp(UniGoApp(session: session));
+  unawaited(Alerts.instance.init());
   await session.start();
 }
 

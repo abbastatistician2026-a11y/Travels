@@ -13,12 +13,26 @@ val keyProps = Properties().apply {
 }
 fun signing(name: String, env: String): String? = keyProps.getProperty(name) ?: System.getenv(env)
 
+// Firebase (phone alerts) without google-services.json: the IDs come from the CI variables.
+// They are written as the same Android resources the Google plugin would make, so alerts also work while the app is closed.
+fun env(name: String): String = System.getenv(name) ?: ""
+fun com.android.build.api.dsl.ProductFlavor.firebase(appIdVar: String) {
+    val appId = env(appIdVar)
+    if (env("FB_API_KEY").isEmpty() || appId.isEmpty()) return
+    resValue("string", "google_api_key", env("FB_API_KEY"))
+    resValue("string", "google_app_id", appId)
+    resValue("string", "gcm_defaultSenderId", env("FB_SENDER_ID"))
+    resValue("string", "project_id", env("FB_PROJECT_ID"))
+}
+
 android {
     namespace = "com.unicorntravelandtourism.unigo"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // Needed by flutter_local_notifications (phone alerts).
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -42,11 +56,13 @@ android {
             dimension = "app"
             applicationId = "com.unicorntravelandtourism.unigo"
             resValue("string", "app_name", "UniGo")
+            firebase("FB_APP_ID_PASSENGER")
         }
         create("pilot") {
             dimension = "app"
             applicationId = "com.unicorntravelandtourism.unigo.pilot"
             resValue("string", "app_name", "UniGo Pilot")
+            firebase("FB_APP_ID_PILOT")
         }
     }
 
@@ -82,4 +98,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

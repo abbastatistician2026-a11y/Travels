@@ -1,5 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Phone alerts: new ride requests, accepted / confirmed / cancelled trips (Android 13+ asks the user). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.VIBRATE"/>
     <!-- Passengers: pick the pickup point near them. Pilots: share live location while online. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
@@ -9,6 +12,10 @@
         android:usesCleartextTraffic="false"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- Phone alerts from UniGo (Firebase): our channel, small icon and gold colour. -->
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="unigo_alerts"/>
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_unigo"/>
+        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/unigo_gold"/>
         <activity
             android:name=".MainActivity"
             android:exported="true"
