@@ -86,6 +86,7 @@ require __DIR__ . '/otp.php';
 require __DIR__ . '/bookings.php';
 require __DIR__ . '/rides.php';
 require __DIR__ . '/market.php';
+require __DIR__ . '/push.php';
 require __DIR__ . '/booking_submit.php';
 require __DIR__ . '/payment.php';
 require __DIR__ . '/pdf.php';

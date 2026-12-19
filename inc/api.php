@@ -145,6 +145,8 @@ function booking_json(array $b, string $for = 'customer'): array {
             'pay_choice' => $b['pay_choice'], 'pay_mode' => pay_mode(), 'paid' => (bool) $b['paid_at'],
             'can_cancel' => can_cancel($b), 'can_edit_seats' => can_edit_seats($b), 'can_bump' => can_bump($b),
             'can_pay' => $b['status'] === 'matched' && !is_cash($b) && (int) $b['total_amount'] > 0,
+            'upi_pay' => $b['status'] === 'matched' && !is_cash($b) && (int) $b['total_amount'] > 0 && cfg('upi.enabled')
+                ? ['link' => upi_link($b), 'vpa' => (string) cfg('upi.vpa'), 'payee' => (string) cfg('upi.payee', 'UniGo')] : null,
             'refund' => can_cancel($b) ? refund_policy($b) : null,
             'offers' => booking_offers($b), 'cash_allowed' => cash_allowed_for(customer_of($b)),
             // The Pilot's number only when Admin → Site settings allows it; otherwise the app shows "Call UniGo".

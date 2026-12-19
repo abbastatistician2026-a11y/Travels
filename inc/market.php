@@ -258,3 +258,119 @@ function event_title(array $e, string $role): string {
         default => $e['status'] === 'requested' ? 'New ride request' : 'Booking update' };
     return match ($k) { 'cancel' => 'Booking cancelled', 'price' => 'New price for your trip', 'accept' => $e['status'] === 'paid' ? 'Trip confirmed' : 'A Pilot accepted your trip', default => 'Booking update' };
 }
+
+/* ---------- Cancellation reasons (shown in the passenger's / Pilot's language) ---------- */
+const CUSTOMER_CANCEL_REASONS = [
+    'plans' => ['My plans changed', 'என் திட்டம் மாறிடுச்சு'],
+    'other_ride' => ['Found another vehicle', 'வேற வண்டி கிடைச்சுது'],
+    'price' => ['The price is too high', 'விலை அதிகம்'],
+    'wait' => ['Waited too long for a Pilot', 'பைலட்டுக்கு ரொம்ப நேரம் காத்திருந்தேன்'],
+    'time' => ['Pickup time does not suit me', 'பிக்கப் நேரம் சரிப்படல'],
+    'mistake' => ['Booked by mistake', 'தவறா புக் பண்ணிட்டேன்'],
+    'pilot' => ['Problem with the Pilot', 'பைலட்டுடன் பிரச்சனை'],
+    'other' => ['Other — please tell us', 'வேற காரணம் — சொல்லுங்க'],
+];
+const PILOT_CANCEL_REASONS = [
+    'breakdown' => ['Vehicle breakdown / repair', 'வண்டி பழுது / ரிப்பேர்'],
+    'health' => ['Health problem', 'உடல்நலக் குறைவு'],
+    'emergency' => ['Family emergency', 'குடும்ப அவசரம்'],
+    'passenger' => ['Passenger not reachable / asked to cancel', 'பயணியை தொடர்பு கொள்ள முடியல / அவரே ரத்து கேட்டார்'],
+    'road' => ['Road or weather problem', 'சாலை / வானிலை பிரச்சனை'],
+    'clash' => ['Time clash with another trip', 'இன்னொரு ட்ரிப்புடன் நேரம் மோதுது'],
+    'other' => ['Other — please explain', 'வேற காரணம் — விளக்குங்க'],
+];
+function cancel_reasons_json(array $list): array {
+    $out = [];
+    foreach ($list as $k => [$en, $ta]) $out[] = ['key' => $k, 'en' => $en, 'ta' => $ta];
+    return $out;
+}
+/**
+ * Reason text saved with the booking (English label for the admin) + the person's own words.
+ * @return array [text, error]
+ */
+function cancel_reason_from(array $list, string $key, string $detail, bool $required): array {
+    $detail = mb_substr(trim(preg_replace('/\s+/', ' ', $detail)), 0, 180);
+    if ($key === '' || !isset($list[$key])) {
+        if ($required) return ['', 'Please choose a reason.'];
+        return [$detail, ''];   // older app versions send free text only
+    }
+    if ($key === 'other' && mb_strlen($detail) < 4) return ['', 'Please write the reason in a few words.'];
+    return [$list[$key][0] . ($detail !== '' ? ' — ' . $detail : ''), ''];
+}
+
+/* ---------- A Pilot asks UniGo to cancel a whole ride (it already has bookings) ---------- */
+function ride_active_bookings(int $rideId): array {
+    return rows("SELECT * FROM bookings WHERE ride_id = ? AND status NOT IN ('cancelled','completed')", [$rideId]);
+}
+function ride_can_request_cancel(array $r): bool {
+    return in_array($r['status'], ['pending', 'published', 'closed'], true) && empty($r['cancel_req_at'])
+        && $r['ride_date'] >= date('Y-m-d', time() - 86400) && ride_active_bookings((int) $r['id']);
+}
+function ride_cancel_request(array $r, array $pilot, string $reason): string {
+    if ((int) $r['pilot_id'] !== (int) $pilot['id']) return 'Ride not found.';
+    if (!ride_active_bookings((int) $r['id'])) {   // nobody booked: the Pilot just closes it
+        update('rides', (int) $r['id'], ['status' => 'closed', 'updated_at' => now()]);
+        return '';
+    }
+    if (!ride_can_request_cancel($r)) return 'This ride cannot be changed now. Please call UniGo.';
+    update('rides', (int) $r['id'], ['cancel_reason' => mb_substr($reason, 0, 255), 'cancel_req_at' => now(), 'updated_at' => now()]);
+    $n = count(ride_active_bookings((int) $r['id']));
+    $line = $r['from_place'] . ' → ' . $r['to_place'] . ', ' . date('d M', strtotime($r['ride_date'])) . ($r['ride_time'] ? ' ' . date('g:i A', strtotime($r['ride_time'])) : '');
+    $link = url('admin/rides.php?status=cancelreq');
+    notify_whatsapp(null, (string) cfg('owner.phone'), 'owner', "Pilot {$pilot['name']} asks to CANCEL the ride $line ($n booking" . ($n > 1 ? 's' : '') . "): $reason. Approve or reject: $link");
+    notify_email(null, (string) cfg('owner.email'), 'owner', '[UniGo] Pilot asks to cancel a ride — please approve or reject',
+        email_layout('Pilot asks to cancel a ride', '<p>Pilot <b>' . e($pilot['name']) . '</b> asked to cancel the ride <b>' . e($line) . "</b> with $n booking(s).</p><p>Reason: " . e($reason)
+            . '</p><p>If you approve, every booking on this ride is cancelled with a full refund and the passengers are told.</p><p><a href="' . e($link) . '">Open in admin</a></p>'));
+    return '';
+}
+function ride_cancel_approve(array $r): void {
+    update('rides', (int) $r['id'], ['status' => 'closed', 'cancel_req_at' => null, 'updated_at' => now(),
+        'admin_note' => mb_substr('Cancelled at the Pilot\'s request: ' . (string) $r['cancel_reason'], 0, 255)]);
+    foreach (ride_active_bookings((int) $r['id']) as $b) booking_cancel($b, 'owner', 'The Pilot could not do this ride — cancelled by UniGo (full refund)', 100);
+    $pl = row('SELECT * FROM pilots WHERE id = ?', [$r['pilot_id']]);
+    if ($pl) notify_whatsapp(null, $pl['phone'], 'pilot', bi("UniGo approved cancelling your ride {$r['from_place']} → {$r['to_place']} (" . date('d M', strtotime($r['ride_date'])) . '). The passengers were told.',
+        "உங்க ரைடு {$r['from_place']} → {$r['to_place']} ரத்து கோரிக்கையை UniGo ஏத்துக்கிச்சு. பயணிகளுக்கு சொல்லிட்டோம்."));
+}
+function ride_cancel_reject(array $r, string $note = ''): void {
+    update('rides', (int) $r['id'], ['cancel_req_at' => null, 'cancel_reason' => null, 'updated_at' => now()]);
+    $pl = row('SELECT * FROM pilots WHERE id = ?', [$r['pilot_id']]);
+    if ($pl) notify_whatsapp(null, $pl['phone'], 'pilot', bi("UniGo could not approve cancelling your ride {$r['from_place']} → {$r['to_place']} (" . date('d M', strtotime($r['ride_date'])) . '). Please do the ride, or call UniGo.' . ($note !== '' ? " Note: $note" : ''),
+        "உங்க ரைடை ரத்து பண்ண முடியாது. ரைடை பண்ணுங்க, இல்லன்னா UniGo-வை கூப்பிடுங்க."));
+}
+
+/* ---------- Pilot payment details (optional; stored encrypted) ---------- */
+function pilot_pay_get(array $p): array {
+    $bank = json_decode(unseal($p['pay_bank'] ?? null), true);
+    return ['upi' => unseal($p['pay_upi'] ?? null)] + (is_array($bank) ? $bank : []) + ['holder' => '', 'account' => '', 'ifsc' => '', 'bank' => ''];
+}
+/** Same, but the account number is masked (for screens). */
+function pilot_pay_public(array $p): array {
+    $d = pilot_pay_get($p);
+    $a = (string) $d['account'];
+    $d['account_masked'] = $a === '' ? '' : str_repeat('•', max(0, strlen($a) - 4)) . substr($a, -4);
+    unset($d['account']);
+    $d['has'] = $d['upi'] !== '' || $a !== '';
+    return $d;
+}
+/** @return array [data for update(), errors] — empty fields remove that detail; a masked account number keeps the old one. */
+function pilot_pay_input(array $in, ?array $old): array {
+    $err = [];
+    $prev = $old ? pilot_pay_get($old) : ['account' => ''];
+    $upi = trim((string) ($in['pay_upi'] ?? ''));
+    $digits = preg_replace('/\D/', '', $upi);
+    if ($upi !== '') {
+        if (preg_match('/^[\w.\-]{2,64}@[a-zA-Z][\w.\-]{1,40}$/', $upi)) $upi = strtolower($upi);
+        elseif (strlen($digits) === 10 || (strlen($digits) === 12 && str_starts_with($digits, '91'))) $upi = substr($digits, -10);
+        else $err['pay_upi'] = 'Enter a UPI ID (like name@okaxis) or a 10-digit UPI mobile number.';
+    }
+    $holder = mb_substr(trim((string) ($in['pay_holder'] ?? '')), 0, 80);
+    $acct = preg_replace('/\s+/', '', (string) ($in['pay_account'] ?? ''));
+    if ($acct !== '' && str_contains($acct, '•')) $acct = (string) $prev['account'];   // unchanged (shown masked)
+    elseif ($acct !== '' && !preg_match('/^\d{9,18}$/', $acct)) $err['pay_account'] = 'Account number: 9 to 18 digits.';
+    $ifsc = strtoupper(trim((string) ($in['pay_ifsc'] ?? '')));
+    if ($ifsc !== '' && !preg_match('/^[A-Z]{4}0[A-Z0-9]{6}$/', $ifsc)) $err['pay_ifsc'] = 'IFSC looks like SBIN0001234 (11 letters/numbers).';
+    $bank = mb_substr(trim((string) ($in['pay_bankname'] ?? '')), 0, 60);
+    if ($acct !== '' && $ifsc === '' && !isset($err['pay_ifsc'])) $err['pay_ifsc'] = 'Add the IFSC code for this account.';
+    $bankJson = ($acct . $ifsc . $holder . $bank) === '' ? '' : json_encode(['holder' => $holder, 'account' => $acct, 'ifsc' => $ifsc, 'bank' => $bank]);
+    return [['pay_upi' => $upi === '' ? null : seal($upi), 'pay_bank' => $bankJson === '' ? null : seal($bankJson)], $err];
+}

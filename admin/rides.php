@@ -6,6 +6,11 @@ if (is_post()) {
     csrf_check();
     $r = ride_get((int) post('id'));
     $a = post('action');
+    if ($r && in_array($a, ['rcancel_ok', 'rcancel_no'], true) && !empty($r['cancel_req_at'])) {
+        if ($a === 'rcancel_ok') { ride_cancel_approve($r); flash('Ride cancelled. Passengers were told and get a full refund.'); }
+        else { ride_cancel_reject($r, mb_substr(post('admin_note'), 0, 200)); flash('Cancellation not approved. The Pilot was told.'); }
+        redirect(url('admin/rides.php?status=open'));
+    }
     if ($r) {
         $pilotFare = max(0, (int) post('pilot_fare'));
         $fare = post('fare_per_seat') !== '' ? max(0, (int) post('fare_per_seat')) : customer_price_for($pilotFare);
@@ -41,21 +46,27 @@ if (is_post()) {
 }
 
 $st = get('status', 'open');
-$where = $st === 'open' ? "r.status IN ('pending','published') AND r.ride_date >= ?" : 'r.status = ?';
-$par = $st === 'open' ? [date('Y-m-d')] : [$st];
+$where = $st === 'open' ? "(r.status IN ('pending','published') AND r.ride_date >= ? OR r.cancel_req_at IS NOT NULL)" : ($st === 'cancelreq' ? 'r.cancel_req_at IS NOT NULL' : 'r.status = ?');
+$par = $st === 'open' ? [date('Y-m-d')] : ($st === 'cancelreq' ? [] : [$st]);
 $list = rows("SELECT r.*, p.name AS pname, p.phone AS pphone, p.vehicle_type, p.vehicle_no,
     (SELECT COUNT(*) FROM bookings b WHERE b.ride_id = r.id AND b.status <> 'cancelled') AS nbook
-    FROM rides r JOIN pilots p ON p.id = r.pilot_id WHERE $where ORDER BY r.status = 'pending' DESC, r.ride_date, r.ride_time", $par);
+    FROM rides r JOIN pilots p ON p.id = r.pilot_id WHERE $where ORDER BY r.cancel_req_at IS NOT NULL DESC, r.status = 'pending' DESC, r.ride_date, r.ride_time", $par);
 admin_head('Pilot rides');
 ?>
 <h1>Pilot rides</h1>
 <p class="small" style="margin-bottom:12px">Trips offered by Pilots. Check and edit the details. Leave the customer price empty to use the commission &amp; offer from <a href="settings.php#rides">Site settings</a>, then <b>Publish</b> — it appears in “Available rides” on the home page. Customers book seats and can add extra for faster confirmation. Bookings still come to you to call and confirm.</p>
-<div class="filters"><?php foreach (['open' => 'Pending & live', 'pending' => 'Pending', 'published' => 'Live', 'closed' => 'Closed', 'rejected' => 'Rejected'] as $k => $l): ?>
+<div class="filters"><?php foreach (['cancelreq' => '⚠️ Cancel requests', 'open' => 'Pending & live', 'pending' => 'Pending', 'published' => 'Live', 'closed' => 'Closed', 'rejected' => 'Rejected'] as $k => $l): ?>
   <a class="<?= $st === $k ? 'on' : '' ?>" href="?status=<?= $k ?>"><?= e($l) ?></a><?php endforeach; ?></div>
 
 <?php foreach ($list as $r): $fid = 'ride' . (int) $r['id']; ?>
   <form method="post" class="panel ride-admin" id="<?= $fid ?>">
     <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $r['id'] ?>">
+    <?php if (!empty($r['cancel_req_at'])): ?>
+      <div class="alert alert-err" style="margin-bottom:10px"><b>⚠️ Pilot asks to cancel this ride</b> (<?= e(date('d M, g:i A', strtotime($r['cancel_req_at']))) ?>) — <?= e((string) $r['cancel_reason']) ?><br>
+        <span class="small">Approve: the ride closes and all <?= (int) $r['nbook'] ?> booking(s) are cancelled with a full refund; passengers are told. Reject: the Pilot is told to do the ride.</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn btn-gold" name="action" value="rcancel_ok" onclick="return confirm('Cancel this ride and all its bookings?')">Approve cancellation</button>
+          <button class="btn btn-ghost" name="action" value="rcancel_no">Reject</button></div></div>
+    <?php endif; ?>
     <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px">
       <div><strong>🧑‍✈️ <?= e($r['pname']) ?></strong> · <a href="tel:+<?= e($r['pphone']) ?>"><?= e(show_phone($r['pphone'])) ?></a> · <?= e($r['vehicle_type'] . ' ' . $r['vehicle_no']) ?>
         <?php if ($r['note']): ?><div class="small">Pilot's note: <?= e($r['note']) ?></div><?php endif; ?></div>

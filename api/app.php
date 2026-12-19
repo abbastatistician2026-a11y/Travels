@@ -33,6 +33,8 @@ case 'config':
         'whatsapp' => whatsapp_number(), 'support_phone' => support_phone(), 'auto_mode' => auto_mode_on(),
         'fair_price' => ['en' => FAIR_PRICE_EN, 'ta' => FAIR_PRICE_TA], 'cancel_policy' => array_map(fn($l) => ['en' => $l[0], 'ta' => $l[1]], cancel_policy_lines()),
         'pay_mode' => pay_mode(), 'adv_offer' => adv_offer_text(),
+        'cancel_reasons' => cancel_reasons_json(CUSTOMER_CANCEL_REASONS), 'pilot_cancel_reasons' => cancel_reasons_json(PILOT_CANCEL_REASONS),
+        'push' => push_on(), 'upi' => (bool) cfg('upi.enabled'), 'razorpay' => rzp_enabled(),
         // Admin → Site settings → Rides, prices & privacy
         'seat_select' => seat_select_on(), 'show_pilot_phone' => show_pilot_phone(), 'auto_share' => auto_share_on(),
         'seat_layouts' => SEAT_LAYOUTS, 'seat_layouts_ta' => SEAT_LAYOUTS_TA, 'max_seats' => ['sedan' => 4, 'suv' => 7],
@@ -133,6 +135,7 @@ case 'me':
 
 case 'logout':
     $needPost();
+    push_forget(in_str('push_token'));
     $t = api_bearer();
     if ($t) q('DELETE FROM api_tokens WHERE token_hash = ?', [hash('sha256', $t)]);
     api_ok();
@@ -219,6 +222,26 @@ case 'book':
         : ($b['status'] === 'matched' || $b['status'] === 'paid' ? 'Booking received! Your Pilot has your trip details.'
         : (auto_mode_on() ? 'Request sent to our Pilots! You will get a message when a Pilot accepts.' : 'Booking received! Our team will call you shortly to confirm.'))]);
 
+case 'booking.upi':   // the passenger paid with their UPI app and enters the 12-digit transaction ID
+    $needPost();
+    [, $me] = api_auth('customer');
+    $b = row('SELECT * FROM bookings WHERE id = ? AND customer_id = ?', [in_int('id'), $me['id']]);
+    if (!$b) api_fail('Booking not found.', 404);
+    if ($b['status'] !== 'matched' || $b['total_amount'] === null || !cfg('upi.enabled')) api_fail('Payment is not open for this booking.', 409);
+    $utr = preg_replace('/\D/', '', in_str('utr'));
+    if (strlen($utr) !== 12) api_fail('Enter the 12-digit UPI transaction ID (UTR).', 422, ['fields' => ['utr' => 'Enter the 12-digit UPI transaction ID (UTR).']]);
+    if (val('SELECT 1 FROM bookings WHERE payment_ref = ? AND id <> ?', [$utr, $b['id']])) api_fail('This transaction ID was already used.', 409);
+    $b = booking_set_status($b, 'payment_review', ['payment_method' => 'upi', 'payment_ref' => $utr], "UPI UTR $utr submitted (app)", 'customer');
+    notify_payment_review($b);
+    api_ok(['booking' => booking_json(booking_get((int) $b['id'])), 'message' => 'Thanks! We are checking your payment — you will get your e-ticket soon.']);
+
+case 'push.register':   // the phone's notification token (Firebase)
+    $needPost();
+    $role = in_str('role') === 'pilot' ? 'pilot' : 'customer';
+    [, $me] = api_auth($role);
+    push_register($role, (int) $me['id'], in_str('token'), in_str('tamil') === '1');
+    api_ok();
+
 case 'booking.cancel':
 case 'booking.seats':
 case 'booking.bump':
@@ -231,7 +254,9 @@ case 'booking.accept_offer':
     if (!$b) api_fail('Booking not found.', 404);
     if ($a === 'booking.cancel') {
         if (!can_cancel($b)) api_fail('This booking can no longer be cancelled.', 409);
-        $b = booking_cancel($b, 'customer', mb_substr(in_str('reason') ?: 'Cancelled by customer (app)', 0, 200));
+        [$why, $err] = cancel_reason_from(CUSTOMER_CANCEL_REASONS, in_str('reason_key'), in_str('reason'), false);
+        if ($err) api_fail($err, 422, ['fields' => ['reason' => $err]]);
+        $b = booking_cancel($b, 'customer', mb_substr($why ?: 'Cancelled by customer (app)', 0, 200));
         api_ok(['booking' => booking_json(booking_get((int) $b['id'])), 'message' => 'Your booking has been cancelled.']);
     }
     if ($a === 'booking.accept_offer') {
@@ -320,7 +345,7 @@ case 'pilot.home':
         'suggested' => (int) $b['pilot_fare'], 'ride_fare' => (int) $b['ride_pilot_fare'], 'units' => units($b),
         'suggested_total' => pilot_total($b), 'own_offer' => $b['fare_mode'] === 'offer', 'normal' => booking_ref_in_hand($b)], seg_requests($pid));
     api_ok([
-        'me' => pilot_json($me),
+        'me' => pilot_json($me), 'pay' => pilot_pay_public($me),
         'trips' => array_map($trip, $trips),
         'seg_requests' => $seg, 'seat_select' => seat_select_on(), 'max_seats' => vehicle_max_seats((string) $me['vehicle_type']),
         'seat_layout' => seat_layout((string) $me['vehicle_type']),
@@ -332,7 +357,8 @@ case 'pilot.home':
         'support_phone' => support_phone(),
         'rides' => array_map(fn($r) => ['id' => (int) $r['id'], 'from' => $r['from_place'], 'to' => $r['to_place'], 'date' => $r['ride_date'], 'time' => $r['ride_time'],
             'fare' => (int) $r['pilot_fare'], 'seats_total' => (int) $r['seats_total'], 'seats_left' => (int) $r['seats_left'], 'status' => $r['status'], 'note' => $r['note'],
-            'seat_prices' => $r['seat_prices'] ? json_decode($r['seat_prices'], true) : null],
+            'seat_prices' => $r['seat_prices'] ? json_decode($r['seat_prices'], true) : null,
+            'bookings' => count(ride_active_bookings((int) $r['id'])), 'can_request_cancel' => ride_can_request_cancel($r), 'cancel_requested' => !empty($r['cancel_req_at'])],
             rows('SELECT * FROM rides WHERE pilot_id = ? ORDER BY ride_date DESC, id DESC LIMIT 30', [$pid])),
     ]);
 
@@ -376,8 +402,30 @@ case 'pilot.cancel_request':   // Pilots cannot cancel an accepted trip — they
     [, $me] = api_auth('pilot');
     $b = row('SELECT * FROM bookings WHERE id = ? AND pilot_id = ?', [in_int('id'), $me['id']]);
     if (!$b) api_fail('Trip not found.', 404);
-    if ($err = pilot_cancel_request($b, $me, in_str('reason'))) api_fail($err, 409);
+    // New apps send a reason category; older ones only free text.
+    [$why, $err] = cancel_reason_from(PILOT_CANCEL_REASONS, in_str('reason_key'), in_str('reason'), in_str('reason_key') !== '' || in_str('reason') === '');
+    if ($err) api_fail($err, 422, ['fields' => ['reason' => $err]]);
+    if ($err = pilot_cancel_request($b, $me, $why)) api_fail($err, 409);
     api_ok(['message' => 'Your request was sent to UniGo. The trip stays yours until UniGo approves.']);
+
+case 'pilot.ride_cancel_request':   // a ride with bookings: ask UniGo (without bookings it simply closes)
+    $needPost();
+    [, $me] = api_auth('pilot');
+    $r = row('SELECT * FROM rides WHERE id = ? AND pilot_id = ?', [in_int('id'), $me['id']]);
+    if (!$r) api_fail('Ride not found.', 404);
+    $has = (bool) ride_active_bookings((int) $r['id']);
+    [$why, $err] = cancel_reason_from(PILOT_CANCEL_REASONS, in_str('reason_key'), in_str('reason'), $has);
+    if ($err) api_fail($err, 422, ['fields' => ['reason' => $err]]);
+    if ($err = ride_cancel_request($r, $me, $why)) api_fail($err, 409);
+    api_ok(['message' => $has ? 'Your request was sent to UniGo. The ride stays as it is until UniGo approves.' : 'Ride closed.']);
+
+case 'pilot.pay_update':   // optional UPI / bank details for payouts (stored encrypted)
+    $needPost();
+    [, $me] = api_auth('pilot');
+    [$data, $errs] = pilot_pay_input(api_input(), $me);
+    if ($errs) api_fail(reset($errs), 422, ['fields' => $errs]);
+    update('pilots', (int) $me['id'], $data);
+    api_ok(['pay' => pilot_pay_public(row('SELECT * FROM pilots WHERE id = ?', [$me['id']])), 'message' => 'Payment details saved.']);
 
 case 'pilot.complete':
     $needPost();

@@ -278,3 +278,10 @@ function ads_ticker(): string {
     $row = implode('<i>•</i>', $items);
     return '<div class="ticker" aria-label="Offers"><div class="ticker-track">' . $row . '<i>•</i>' . $row . '<i>•</i></div></div>';
 }
+
+/** Reason drop-down for cancellations (+ a box for their own words). Labels switch to Tamil with the site language. */
+function reason_select(array $list, string $prefix, bool $required = true): string {
+    $h = '<div class="field"><label data-i18n="cr.label">Reason</label><select name="reason_key"' . ($required ? ' required' : '') . '><option value="" data-i18n="cr.choose">— Choose a reason —</option>';
+    foreach ($list as $k => [$en]) $h .= '<option value="' . e($k) . '" data-i18n="' . $prefix . '.' . e($k) . '">' . e($en) . '</option>';
+    return $h . '</select></div><div class="field"><label data-i18n="cr.more">More details (needed for “Other”)</label><input name="reason" maxlength="180"></div>';
+}

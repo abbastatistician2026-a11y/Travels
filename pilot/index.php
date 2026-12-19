@@ -31,7 +31,8 @@ if (is_post()) {
 
     if ($a === 'cancel_request') {   // Pilots cannot cancel an accepted trip — they ask UniGo
         $b = row('SELECT * FROM bookings WHERE id = ? AND pilot_id = ?', [(int) post('booking_id'), $pid]);
-        $err = $b ? pilot_cancel_request($b, $me, post('reason')) : 'Trip not found.';
+        [$why, $err] = cancel_reason_from(PILOT_CANCEL_REASONS, post('reason_key'), post('reason'), true);
+        if (!$err) $err = $b ? pilot_cancel_request($b, $me, $why) : 'Trip not found.';
         flash($err ?: 'Your request was sent to UniGo. The trip stays yours until UniGo approves.', $err ? 'err' : 'ok');
     }
 
@@ -71,6 +72,13 @@ if (is_post()) {
         $err = pilot_rate_passenger($pid, (int) post('booking_id'), (int) post('rating'), post('note'));
         flash($err ?: 'Thank you!', $err ? 'err' : 'ok');
         $tab = 'money';
+    }
+
+    if ($a === 'ride_cancel_request') {   // a ride with bookings: UniGo decides
+        $r = row('SELECT * FROM rides WHERE id = ? AND pilot_id = ?', [(int) post('ride_id'), $pid]);
+        [$why, $err] = cancel_reason_from(PILOT_CANCEL_REASONS, post('reason_key'), post('reason'), true);
+        if (!$err) $err = $r ? ride_cancel_request($r, $me, $why) : 'Ride not found.';
+        flash($err ?: 'Your request was sent to UniGo. The ride stays as it is until UniGo approves.', $err ? 'err' : 'ok'); $tab = 'rides';
     }
 
     if ($a === 'close_ride') {
@@ -151,7 +159,7 @@ page_head('Pilot app', ['noindex' => true]);
               <details class="decline"><summary class="small danger-link" data-i18n="pa.cantDo">Can't do this trip? Ask UniGo</summary>
                 <p class="small" data-i18n="pa.noCancel">You cannot cancel an accepted trip yourself. UniGo checks your reason and decides.</p>
                 <form method="post" data-confirm="Send your cancellation request to UniGo?"><?= csrf_field() ?><input type="hidden" name="action" value="cancel_request"><input type="hidden" name="booking_id" value="<?= (int) $b['id'] ?>">
-                  <select name="reason"><option>Not available on that day</option><option>Vehicle problem</option><option>Health / family emergency</option><option>Other</option></select>
+                  <?= reason_select(PILOT_CANCEL_REASONS, 'pr') ?>
                   <button class="btn btn-ghost btn-sm" data-i18n="pa.askCancel">Request cancellation</button></form></details>
             <?php endif; ?>
           </div>
@@ -218,6 +226,14 @@ page_head('Pilot app', ['noindex' => true]);
           <div style="text-align:right"><span class="badge <?= ['published' => 'green live-dot', 'rejected' => 'red'][$r['status']] ?? '' ?>"><?= e(RIDE_STATUSES[$r['status']]) ?></span>
             <?php if (in_array($r['status'], ['pending', 'published'], true)): ?>
               <form method="post" style="margin-top:6px" data-confirm="Close this ride? Customers can no longer book it."><?= csrf_field() ?><input type="hidden" name="action" value="close_ride"><input type="hidden" name="ride_id" value="<?= (int) $r['id'] ?>"><button class="btn-close-ride" data-i18n="pa.closeRide">■ Close booking</button></form>
+            <?php endif; ?>
+            <?php if (!empty($r['cancel_req_at'])): ?><div class="small" style="margin-top:6px">⏳ <span data-i18n="pa.rideCancelAsked">Cancellation asked — waiting for UniGo</span></div>
+            <?php elseif (ride_can_request_cancel($r)): ?>
+              <details class="decline" style="margin-top:6px;text-align:left"><summary class="small danger-link" data-i18n="pa.rideCantDo">Can't do this ride? Ask UniGo to cancel</summary>
+                <p class="small" data-i18n="pa.rideNoCancel">Passengers have booked this ride, so UniGo checks your reason and decides. If approved, they get a full refund.</p>
+                <form method="post" data-confirm="Send your cancellation request to UniGo?"><?= csrf_field() ?><input type="hidden" name="action" value="ride_cancel_request"><input type="hidden" name="ride_id" value="<?= (int) $r['id'] ?>">
+                  <?= reason_select(PILOT_CANCEL_REASONS, 'pr') ?>
+                  <button class="btn btn-ghost btn-sm" data-i18n="pa.askCancel">Request cancellation</button></form></details>
             <?php endif; ?></div>
         </div>
       <?php endforeach; ?>

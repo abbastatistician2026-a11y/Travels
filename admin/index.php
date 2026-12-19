@@ -20,6 +20,7 @@ $list = rows($sql, $p);
 $k = [
     'call' => (int) val("SELECT COUNT(*) FROM bookings WHERE status = 'requested'"),
     'pcancel' => (int) val('SELECT COUNT(*) FROM bookings WHERE pilot_cancel_at IS NOT NULL'),
+    'rcancel' => (int) val('SELECT COUNT(*) FROM rides WHERE cancel_req_at IS NOT NULL'),
     'verify' => (int) val("SELECT COUNT(*) FROM bookings WHERE status = 'payment_review'"),
     'assign' => (int) val("SELECT COUNT(*) FROM bookings WHERE status = 'confirmed' AND pilot_id IS NULL"),
     'rides' => (int) val("SELECT COUNT(*) FROM rides WHERE status = 'pending'"),
@@ -32,6 +33,7 @@ admin_head('Bookings');
 <h1>Bookings</h1>
 <?php if (auto_mode_on()): ?><p class="small" style="margin:-6px 0 12px">⚡ Automatic mode is on — Pilots accept requests themselves. You only need to act on Pilot cancellation requests. <a href="settings.php#rides">Change</a></p><?php endif; ?>
 <div class="kpis">
+  <?php if ($k['rcancel']): ?><a class="kpi kpi-hot" href="rides.php?status=cancelreq"><span>⚠️ Ride cancel requests</span><strong><?= $k['rcancel'] ?></strong></a><?php endif; ?>
   <?php if ($k['pcancel'] || auto_mode_on()): ?><a class="kpi<?= $k['pcancel'] ? ' kpi-hot' : '' ?>" href="?status=pcancel"><span>⚠️ Pilot cancel requests</span><strong><?= $k['pcancel'] ?></strong></a><?php endif; ?>
   <a class="kpi<?= $k['call'] && !auto_mode_on() ? ' kpi-hot' : '' ?>" href="?status=requested"><span><?= auto_mode_on() ? '🎫 Open requests (on the board)' : '📞 To call & confirm' ?></span><strong><?= $k['call'] ?></strong></a>
   <a class="kpi<?= $k['assign'] ? ' kpi-hot' : '' ?>" href="?status=confirmed"><span>🧑‍✈️ Need a Pilot</span><strong><?= $k['assign'] ?></strong></a>

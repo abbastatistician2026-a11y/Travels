@@ -38,6 +38,10 @@ if (is_post()) {
         'experience' => max(0, (int) post('experience')), 'notes' => $str('notes', 500),
         'status' => in_array(post('status'), ['approved', 'pending', 'blocked'], true) ? post('status') : 'approved',
     ];
+    // Optional payout details (UPI / bank) — stored encrypted.
+    [$payData, $payErr] = pilot_pay_input($_POST, $p);
+    $errors += $payErr;
+    $data += $payData;
     if ($acct['password'] !== '') $data['password_hash'] = password_hash($acct['password'], PASSWORD_DEFAULT);
     // Optional photos: Pilot's face and their car (shown to the customer once this Pilot is assigned).
     foreach (['photo' => 'pilots', 'car_photo' => 'cars'] as $pf => $dir) {
@@ -116,6 +120,20 @@ $fe = fn($k) => isset($errors[$k]) ? '<span class="field-err">' . e($errors[$k])
       <div class="alert alert-err"><?= $l ?> <?= $p[$k] < date('Y-m-d') ? 'has EXPIRED' : 'expires soon' ?> (<?= e(date('d M Y', strtotime($p[$k]))) ?>).</div>
     <?php endif; endforeach; ?>
     <?php if (!empty($p['last_loc_at'])): ?><p class="small">Last live location: <?= e(date('d M, g:i A', strtotime($p['last_loc_at']))) ?> · <a href="<?= e(gmaps_link($p['last_lat'], $p['last_lng'])) ?>" target="_blank" rel="noopener">open map</a></p><?php endif; ?>
+  </div>
+  <?php $pay = $p ? pilot_pay_get($p) : ['upi' => '', 'holder' => '', 'account' => '', 'ifsc' => '', 'bank' => '']; ?>
+  <div class="panel" style="grid-column:1/-1">
+    <h3>💳 Payment details <span class="small">(optional — for paying this Pilot; stored encrypted, never shown to passengers)</span></h3>
+    <div class="row">
+      <div class="field"><label>UPI ID or UPI mobile number</label><input name="pay_upi" value="<?= e($pay['upi']) ?>" placeholder="name@okaxis or 9876543210" autocomplete="off"><?= $fe('pay_upi') ?></div>
+      <div class="field"><label>Account holder name</label><input name="pay_holder" value="<?= e($pay['holder']) ?>" autocomplete="off"></div>
+    </div>
+    <div class="row">
+      <div class="field"><label>Bank account number</label><input name="pay_account" value="<?= e($pay['account']) ?>" inputmode="numeric" autocomplete="off"><?= $fe('pay_account') ?></div>
+      <div class="field"><label>IFSC code</label><input name="pay_ifsc" value="<?= e($pay['ifsc']) ?>" placeholder="SBIN0001234" style="text-transform:uppercase" autocomplete="off"><?= $fe('pay_ifsc') ?></div>
+      <div class="field"><label>Bank &amp; branch</label><input name="pay_bankname" value="<?= e($pay['bank']) ?>" autocomplete="off"></div>
+    </div>
+    <p class="small">Leave a field empty to remove it. The Pilot can also fill these in the UniGo Pilot app (Account → Payment details).</p>
   </div>
   <div style="grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap">
     <button class="btn btn-gold"><?= $id ? 'Save Pilot' : 'Add Pilot' ?></button>

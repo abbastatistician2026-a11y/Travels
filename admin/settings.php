@@ -36,6 +36,17 @@ if (is_post()) {
         flash('App login settings saved.');
         redirect(url('admin/settings.php#apps'));
     }
+    if ($a === 'push') {   // Firebase key file for app notifications (stored encrypted)
+        if (post('push_remove')) { setting_set('fcm_sa', ''); setting_set('fcm_token', ''); flash('App notifications turned off.'); redirect(url('admin/settings.php#push')); }
+        $f = $_FILES['fcm_key'] ?? null;
+        if (!$f || ($f['error'] ?? 4) !== UPLOAD_ERR_OK || $f['size'] > 20000) { flash('Choose the Firebase key file (.json, from Firebase → Project settings → Service accounts).', 'err'); redirect(url('admin/settings.php#push')); }
+        [$sa, $err] = fcm_parse_key((string) file_get_contents($f['tmp_name']));
+        if (!$sa) { flash($err, 'err'); redirect(url('admin/settings.php#push')); }
+        setting_set('fcm_sa', seal(json_encode($sa)));
+        setting_set('fcm_token', ''); setting_set('fcm_fail_at', '');
+        flash('App notifications are on for project ' . $sa['project_id'] . '.');
+        redirect(url('admin/settings.php#push'));
+    }
     if ($a === 'rides') {
         setting_set('commission_type', post('commission_type') === 'pct' ? 'pct' : 'amt');
         $cv = max(0, (int) post('commission_value'));
@@ -175,6 +186,23 @@ admin_head('Website');
       <label class="check" style="display:inline-flex;margin-left:12px"><input type="checkbox" name="review_new" value="1"> make a new code</label></p>
   <?php endif; ?>
   <button class="btn btn-gold">Save app settings</button>
+</form>
+
+<!-- App notifications -->
+<form method="post" enctype="multipart/form-data" class="panel" id="push"><?= csrf_field() ?><input type="hidden" name="action" value="push">
+  <h3>🔔 App notifications (phone alerts)</h3>
+  <?php $sa = fcm_account(); $nDev = (int) val('SELECT COUNT(*) FROM device_tokens'); ?>
+  <?php if ($sa): ?>
+    <p>✅ <b>On</b> — Firebase project <code><?= e($sa['project_id']) ?></code> · <?= $nDev ?> phone(s) registered.
+      Pilots get an alert for every new ride request; passengers when a Pilot accepts, sends a price, confirms or cancels.</p>
+    <label class="check"><input type="checkbox" name="push_remove" value="1"> Turn off and delete the key</label>
+  <?php else: ?>
+    <p class="small">Off. The apps still show pop-ups while they are open. To send alerts to phones (even when the app is closed),
+      upload the <b>service-account key file</b> from Firebase → ⚙️ Project settings → <b>Service accounts</b> → <b>Generate new private key</b>.
+      It is stored encrypted. Steps: <code>docs/APP-GUIDE.md</code> → “App notifications”.</p>
+  <?php endif; ?>
+  <div class="field"><label><?= $sa ? 'Replace key file' : 'Firebase key file (.json)' ?></label><input type="file" name="fcm_key" accept=".json,application/json"></div>
+  <button class="btn btn-gold">Save</button>
 </form>
 
 <!-- Contacts -->

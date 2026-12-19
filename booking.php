@@ -65,7 +65,9 @@ if (is_post()) {
 
     if ($action === 'cancel' && can_cancel($b)) {
         if (!post('confirm')) { flash('Tick the box to confirm cancellation.', 'err'); redirect($self . '#cancel'); }
-        booking_cancel($b, 'customer', post('reason') ?: 'Cancelled by customer');
+        [$why, $err] = cancel_reason_from(CUSTOMER_CANCEL_REASONS, post('reason_key'), post('reason'), true);
+        if ($err) { flash($err, 'err'); redirect($self . '#cancel'); }
+        booking_cancel($b, 'customer', $why);
         flash('Your booking has been cancelled.', 'ok', 'bv.cancelOk');
         redirect($self);
     }
@@ -303,7 +305,7 @@ page_head('Booking ' . $b['ref'], ['noindex' => true]);
     <?php endif; ?>
     <form method="post">
       <?= csrf_field() ?><input type="hidden" name="action" value="cancel">
-      <div class="field"><label data-i18n="bv.reason">Reason (optional)</label><input name="reason" maxlength="200"></div>
+      <?= reason_select(CUSTOMER_CANCEL_REASONS, 'cr') ?>
       <label class="check"><input type="checkbox" name="confirm" value="1"><span data-i18n="bv.confirmCancel">Yes, cancel my booking</span></label>
       <button class="btn btn-danger" data-i18n="bv.cancelBtn">Cancel booking</button>
     </form>

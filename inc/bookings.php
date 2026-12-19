@@ -372,6 +372,7 @@ function booking_recalc(int $id): array {
 
 function booking_log(int $id, string $status, string $note = '', string $actor = ''): void {
     insert('booking_events', ['booking_id' => $id, 'status' => $status, 'note' => mb_substr($note, 0, 250), 'actor' => $actor, 'created_at' => now()]);
+    try { push_booking_event($id, $status, $note, $actor); } catch (Throwable $e) { error_log('UniGo push: ' . $e->getMessage()); }   // inc/push.php
 }
 function booking_set_status(array $b, string $status, array $extra = [], string $note = '', string $actor = ''): array {
     update('bookings', (int) $b['id'], array_merge(['status' => $status, 'updated_at' => now()], $extra));

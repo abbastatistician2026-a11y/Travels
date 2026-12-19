@@ -48,6 +48,8 @@ CREATE TABLE IF NOT EXISTS pilots (
   photo VARCHAR(120) NULL,
   car_photo VARCHAR(120) NULL,
   google_sub VARCHAR(40) NULL,
+  pay_upi TEXT NULL,
+  pay_bank TEXT NULL,
   created_at DATETIME NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE UNIQUE INDEX idx_pilots_username ON pilots (username);
@@ -258,10 +260,24 @@ CREATE TABLE IF NOT EXISTS rides (
   note VARCHAR(255) NOT NULL DEFAULT '',
   status VARCHAR(12) NOT NULL DEFAULT 'pending',
   admin_note VARCHAR(255) NOT NULL DEFAULT '',
+  cancel_reason VARCHAR(255) NULL,
+  cancel_req_at DATETIME NULL,
   created_at DATETIME NOT NULL,
   updated_at DATETIME NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE INDEX idx_rides_status ON rides (status, ride_date);
+
+-- Phones that get app notifications (Firebase Cloud Messaging tokens).
+CREATE TABLE IF NOT EXISTS device_tokens (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  role VARCHAR(10) NOT NULL,
+  user_id INT NOT NULL,
+  token VARCHAR(255) NOT NULL,
+  tamil TINYINT NOT NULL DEFAULT 0,
+  updated_at DATETIME NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE UNIQUE INDEX idx_device_token ON device_tokens (token);
+CREATE INDEX idx_device_user ON device_tokens (role, user_id);
 
 -- A Pilot's own costs (diesel, maintenance, toll, ...) so the Pilot can see the profit. Optional.
 CREATE TABLE IF NOT EXISTS pilot_expenses (
