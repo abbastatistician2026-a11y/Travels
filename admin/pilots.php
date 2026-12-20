@@ -7,6 +7,8 @@ if (is_post()) {
     $to = ['approve' => 'approved', 'block' => 'blocked', 'pending' => 'pending'][post('action')] ?? null;
     if ($pl && $to) {
         update('pilots', (int) $pl['id'], ['status' => $to, 'online' => $to === 'approved' ? $pl['online'] : 0]);
+        if ($to === 'approved' && $pl['status'] !== 'approved') push_user('pilot', [$pl['id']], ['Your UniGo Pilot account is approved ✅', 'You can now accept ride requests and publish rides.'],
+            ['உங்க UniGo பைலட் கணக்கு அனுமதிக்கப்பட்டது ✅', 'இப்போ ட்ரிப் கோரிக்கைகளை ஏற்கலாம், ரைடுகளை வெளியிடலாம்.'], ['kind' => 'account']);
         if ($to === 'approved' && $pl['status'] !== 'approved') {
             notify_whatsapp(null, $pl['phone'], 'pilot', bi("Welcome to UniGo, {$pl['name']}! You are now an approved Pilot. Log in with your mobile number, email or username and your password:",
                 "UniGo-க்கு வரவேற்குறோம், {$pl['name']}! நீங்க இப்போது அங்கீகரிக்கப்பட்ட பைலட். உங்க மொபைல் எண் / இமெயில் / யூசர்நேம் மற்றும் பாஸ்வேர்டு கொண்டு உள்நுழையுங்க:") . "\n" . url('login.php?role=pilot'));

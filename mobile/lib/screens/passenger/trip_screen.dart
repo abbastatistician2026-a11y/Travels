@@ -302,6 +302,20 @@ class _TripScreenState extends State<TripScreen> with WidgetsBindingObserver {
     final total = b['total'];
     return ListView(padding: const EdgeInsets.all(16), children: [
       Row(children: [StatusChip('${b['status']}', '${b['status_label']}'), const Spacer(), Text('${b['type_label']}', style: const TextStyle(color: Brand.muted))]),
+      if (b['cancel'] is Map) ...[
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: Brand.red.withValues(alpha: .08), borderRadius: BorderRadius.circular(14)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(b['cancel']['by'] == 'customer' ? context.tr('You cancelled this booking', 'நீங்க இந்த புக்கிங்கை ரத்து செய்தீங்க') : context.tr('UniGo cancelled this booking', 'UniGo இந்த புக்கிங்கை ரத்து செய்தது'),
+                style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.red)),
+            if ('${b['cancel']['reason']}'.isNotEmpty) Text('${context.tr('Reason', 'காரணம்')}: ${b['cancel']['reason']}'),
+            if ((b['cancel']['refund'] as num? ?? 0) > 0)
+              Text('${context.tr('Refund', 'திரும்ப கிடைக்கும்')}: ${rupees(b['cancel']['refund'])} · ${b['cancel']['refund_status'] == 'refunded' ? context.tr('sent', 'அனுப்பப்பட்டது') : context.tr('in progress', 'நடைபெறுகிறது')}'),
+          ]),
+        ),
+      ],
       const SizedBox(height: 12),
       Text('${b['from']} → ${b['to']}', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: context.head)),
       const SizedBox(height: 6),

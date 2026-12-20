@@ -403,7 +403,7 @@ function booking_cancel(array $b, string $by, string $reason, ?int $overridePct 
         'cancelled_at' => now(), 'cancelled_by' => $by, 'cancel_reason' => mb_substr($reason, 0, 250),
         'refund_percent' => $pct, 'refund_amount' => $amount,
         'refund_status' => $amount > 0 ? 'pending' : ($pol['paid'] > 0 ? 'none' : null),
-    ], "Cancelled by $by. Refund $pct% (" . money($amount) . ')', $by);
+    ], "Cancelled by $by" . ($reason !== '' ? ' — Reason: ' . mb_substr($reason, 0, 150) : '') . ". Refund $pct% (" . money($amount) . ')', $by);
     if ($b['coupon_code']) coupon_use($b['coupon_code'], +1);
     // Cash trips can't charge a fee: count late cancellations by the passenger (after the limit, cash is turned off for them).
     if ($by === 'customer' && is_cash($b) && $b['pilot_id'] && $pol['hours'] < 6 && free_cancel_reason($b) === '') q('UPDATE customers SET late_cancels = late_cancels + 1 WHERE id = ?', [$b['customer_id']]);
@@ -578,6 +578,8 @@ function notify_tracking_started(int $pilotId): void {
         notify_customer($b, bi("Your UniGo Pilot for {$b['ref']} has started. See the car live (you can share this link with family):",
             "உங்க UniGo பைலட் கிளம்பிவிட்டார். காரை நேரலையாக பாருங்க (இந்த லிங்கை குடும்பத்துடன் பகிரலாம்):") . "\n" . track_link($b),
             'Your Pilot is on the way / பைலட் வருகுறாங்க');
+        push_user('customer', [$b['customer_id']], ['Your Pilot is on the way — track live', trip_line($b) . ' · ' . $b['ref'] . ' · Tap to see the car on the map.'],
+            ['உங்க பைலட் வருகிறார் — நேரலையில் பாருங்க', trip_line($b) . ' · ' . $b['ref']], ['kind' => 'track', 'ref' => $b['ref'], 'booking' => (int) $b['id']]);
     }
 }
 function notify_completed(array $b, ?array $coupon): void {

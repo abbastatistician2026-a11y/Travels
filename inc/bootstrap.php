@@ -87,6 +87,7 @@ require __DIR__ . '/bookings.php';
 require __DIR__ . '/rides.php';
 require __DIR__ . '/market.php';
 require __DIR__ . '/push.php';
+require __DIR__ . '/app_pages.php';
 require __DIR__ . '/booking_submit.php';
 require __DIR__ . '/payment.php';
 require __DIR__ . '/pdf.php';
@@ -95,3 +96,4 @@ require __DIR__ . '/migrate.php';
 require __DIR__ . '/layout.php';
 
 if (PHP_SAPI !== 'cli' || getenv('UNIGO_MIGRATE')) maybe_migrate();
+if (PHP_SAPI !== 'cli') { try { push_tick(); } catch (Throwable $e) {} }

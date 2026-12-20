@@ -36,6 +36,10 @@ if (post('service_pick') !== '') $details['Service'] = mb_substr(post('service_p
 $title = mb_substr(post('title') ?: (ENQ_SERVICES[$service]), 0, 200);
 if ($service === 'callback' && isset($details['Service'])) $title = 'Callback: ' . $details['Service'];
 $date = valid_date(post('travel_date')) ? post('travel_date') : null;
+foreach ($details as $k => $v) {   // no bookings for a past date
+    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) && $v < date('Y-m-d')) $out(['ok' => false, 'msg' => 'Please choose a date from today onwards — we cannot book for a past date.'], 422);
+}
+if ($date && $date < date('Y-m-d')) $out(['ok' => false, 'msg' => 'Please choose a date from today onwards — we cannot book for a past date.'], 422);
 
 $enq = enquiry_create(compact('service', 'title', 'details', 'name', 'email', 'message') + ['phone' => $digits, 'travel_date' => $date]);
 $out(['ok' => true, 'ref' => $enq['ref'], 'unigo' => on('unigo_show') && in_array($service, ['flight', 'umrah'], true) ? unigo_link($enq) : null]);

@@ -189,7 +189,7 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
         };
         $inp = 'w-full bg-transparent text-slate-800 dark:text-white font-bold text-sm focus:outline-none';
         $text = fn($id, $label, $ph, $value = '') => '<input type="text" id="' . $id . '" data-label="' . e($label) . '" value="' . e($value) . '" placeholder="' . e($ph) . '" class="' . $inp . '">';
-        $date = fn($id, $label) => '<input type="date" id="' . $id . '" data-label="' . e($label) . '" class="' . $inp . '">';
+        $date = fn($id, $label) => '<input type="date" id="' . $id . '" min="' . date('Y-m-d') . '" data-label="' . e($label) . '" class="' . $inp . '">';
         $sel = function ($id, $label, array $opts) use ($inp) {
             $h = '<select id="' . $id . '" data-label="' . e($label) . '" class="' . $inp . ' cursor-pointer">';
             foreach ($opts as $o) $h .= '<option class="dark:bg-brand-navy">' . e($o) . '</option>';
@@ -204,7 +204,7 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
           <div class="sm:col-span-2 lg:col-span-4 flex items-center gap-4 text-xs text-slate-600 dark:text-slate-300 font-bold">
             <label class="flex items-center gap-1.5"><input type="radio" name="trip" value="One way" checked class="accent-brand-royal"> One way</label>
             <label class="flex items-center gap-1.5"><input type="radio" name="trip" value="Round trip" class="accent-brand-royal"> Round trip</label>
-            <span id="returnWrap" class="hidden items-center gap-1.5">Return: <input type="date" id="flightReturn" data-label="Return date" class="bg-transparent border-b border-slate-300 dark:border-brand-royalLight/40 focus:outline-none"></span>
+            <span id="returnWrap" class="hidden items-center gap-1.5">Return: <input type="date" id="flightReturn" min="<?= date('Y-m-d') ?>" data-label="Return date" class="bg-transparent border-b border-slate-300 dark:border-brand-royalLight/40 focus:outline-none"></span>
           </div>
         </div>
         <div id="tab-panel-hotel" class="tab-panel hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

@@ -173,6 +173,7 @@ CREATE TABLE IF NOT EXISTS bookings (
   completed_at DATETIME NULL,
   reward_coupon VARCHAR(30) NULL,
   tracking_notified TINYINT NOT NULL DEFAULT 0,
+  reminded TINYINT NOT NULL DEFAULT 0,
   est_km INT NULL,
   vehicle VARCHAR(10) NULL,
   round_trip TINYINT NOT NULL DEFAULT 0,

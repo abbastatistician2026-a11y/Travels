@@ -262,6 +262,9 @@ admin_head('Booking ' . $b['ref']);
   </div>
 
   <div class="actions">
+    <?php if ($b['status'] === 'cancelled'): ?>
+      <div class="alert alert-err" style="margin-bottom:10px"><b>❌ Cancelled by <?= e($b['cancelled_by'] === 'owner' ? 'UniGo' : ($b['cancelled_by'] ?: '—')) ?></b><?= $b['cancelled_at'] ? ' · ' . e(date('d M, g:i A', strtotime($b['cancelled_at']))) : '' ?><br>Reason: <?= e($b['cancel_reason'] ?: '—') ?></div>
+    <?php endif; ?>
     <?php if (!empty($b['pilot_cancel_at'])): ?>
       <form method="post" class="hot"><?= csrf_field() ?>
         <h4>⚠️ Pilot asks to cancel</h4>

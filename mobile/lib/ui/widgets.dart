@@ -183,6 +183,8 @@ Future<void> callPhone(String phone) async {
   } catch (_) {}
 }
 
+/// True when the day + time is already in the past (no bookings / rides for past times).
+bool isPastTime(DateTime day, TimeOfDay t) => DateTime(day.year, day.month, day.day, t.hour, t.minute).isBefore(DateTime.now());
 String hm(TimeOfDay t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
 class Busy extends StatelessWidget {
@@ -411,6 +413,7 @@ Future<Map<String, String>?> pickReason(BuildContext context,
     showDragHandle: true,
     builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
       final list = reasons.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      if (list.isEmpty) list.add({'key': 'other', 'en': 'Other — please tell us', 'ta': 'வேற காரணம் — சொல்லுங்க'});   // config not loaded yet
       return Padding(
         padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
         child: SingleChildScrollView(

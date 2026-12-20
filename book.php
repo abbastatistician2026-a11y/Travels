@@ -160,7 +160,7 @@ page_head('Book a ride', ['body' => 'page-book']);
           <strong data-i18n="bf.flightInfo2">Flight details — date &amp; time required</strong>
           <div class="row3">
             <div class="field"><label for="flight_date"><span data-show-dir="drop" data-i18n="bf.depDate">Departure date</span><span data-show-dir="pickup" data-i18n="bf.arrDate">Arrival date</span></label>
-              <input id="flight_date" name="flight_date" type="date" value="<?= e($v['flight_date']) ?>"><?= err($errors, 'flight_date') ?></div>
+              <input id="flight_date" name="flight_date" type="date" min="<?= date('Y-m-d') ?>" value="<?= e($v['flight_date']) ?>"><?= err($errors, 'flight_date') ?></div>
             <div class="field"><label for="flight_time"><span data-show-dir="drop" data-i18n="bf.depTime">Departure time</span><span data-show-dir="pickup" data-i18n="bf.arrTime">Arrival time</span></label>
               <input id="flight_time" name="flight_time" type="time" value="<?= e($v['flight_time']) ?>"><?= err($errors, 'flight_time') ?></div>
             <div class="field"><label for="flight_no" data-i18n="bf.flightNoOpt">Flight number (optional)</label>

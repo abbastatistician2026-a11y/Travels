@@ -43,6 +43,11 @@ case 'config':
         'airports' => array_map(fn($k, $v) => ['code' => $k, 'name' => $v], array_keys(cfg('airports', [])), cfg('airports', [])),
     ]);
 
+case 'page':   // in-app Terms / Privacy / Help / Cancellation policy, per app
+    $pg = app_page(in_str('role') === 'pilot' ? 'pilot' : 'customer', in_str('page'));
+    if (!$pg) api_fail('Page not found.', 404);
+    api_ok(['page' => $pg]);
+
 case 'home':
     $routes = array_map(function ($r) {
         $p = route_price($r, 'shared');

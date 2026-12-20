@@ -118,6 +118,11 @@ function handleSearchSubmit(e) {
     if (el.value) details[el.dataset.label] = el.value;
     if (el.type === 'date' && !date && el.value) date = el.value;
   });
+  const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const past = [...panel.querySelectorAll('input[type=date]')].find(el => el.value && el.value < today && !(el.closest('.hidden') && el.closest('.hidden') !== panel));
+  if (past) { alert('Please choose a date from today onwards — we cannot book for a past date.'); past.focus(); return; }
+  const dep = details['Departure'] || details['Travel date'] || date;
+  if (details['Return date'] && dep && details['Return date'] < dep) { alert('The return date must be on or after the travel date.'); return; }
   if (activeTab === 'flight') {
     details['Trip'] = document.querySelector('input[name=trip]:checked').value;
     if (details['Trip'] === 'One way') delete details['Return date'];

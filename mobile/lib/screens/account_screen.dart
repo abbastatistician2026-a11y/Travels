@@ -8,6 +8,7 @@ import '../core/i18n.dart';
 import '../core/session.dart';
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
+import 'info_page_screen.dart';
 import 'pilot/payment_screen.dart';
 
 class AccountScreen extends StatefulWidget {
@@ -140,10 +141,10 @@ class _AccountScreenState extends State<AccountScreen> {
           ),
           ListTile(leading: const Icon(Icons.support_agent), title: Text(context.tr('Call UniGo', 'UniGo-வை அழைக்க')), onTap: () => callPhone('${s.config['support_phone']}')),
           ListTile(leading: const Icon(Icons.chat_outlined), title: const Text('WhatsApp'), onTap: () => openUrl('https://wa.me/${s.config['whatsapp']}')),
-          if (!pilot) ListTile(leading: const Icon(Icons.help_outline), title: Text(context.tr('Help', 'உதவி')), onTap: () => openUrl('${s.config['help']}')),
-          ListTile(leading: const Icon(Icons.description_outlined), title: Text(context.tr('Terms & passenger rules', 'விதிமுறைகள்')), onTap: () => openUrl('${s.config['terms']}')),
-          ListTile(leading: const Icon(Icons.undo), title: Text(context.tr('Cancellation & refund policy', 'ரத்து & பணம் திரும்ப')), onTap: () => openUrl('${s.config['policy']}')),
-          ListTile(leading: const Icon(Icons.privacy_tip_outlined), title: Text(context.tr('Privacy policy', 'தனியுரிமைக் கொள்கை')), onTap: () => openUrl('${s.config['privacy']}')),
+          ListTile(leading: const Icon(Icons.help_outline), title: Text(pilot ? context.tr('Pilot help', 'பைலட் உதவி') : context.tr('Help', 'உதவி')), onTap: () => openInfoPage(context, 'help')),
+          ListTile(leading: const Icon(Icons.description_outlined), title: Text(pilot ? context.tr('Pilot terms & rules', 'பைலட் விதிமுறைகள்') : context.tr('Terms & passenger rules', 'விதிமுறைகள் & பயணி விதிகள்')), onTap: () => openInfoPage(context, 'terms')),
+          ListTile(leading: const Icon(Icons.undo), title: Text(pilot ? context.tr('Pilot cancellation policy', 'பைலட் ரத்து கொள்கை') : context.tr('Cancellation & refund policy', 'ரத்து & பணம் திரும்ப')), onTap: () => openInfoPage(context, 'cancel')),
+          ListTile(leading: const Icon(Icons.privacy_tip_outlined), title: Text(context.tr('Privacy policy', 'தனியுரிமைக் கொள்கை')), onTap: () => openInfoPage(context, 'privacy')),
         ])),
         const SizedBox(height: 16),
         OutlinedButton.icon(onPressed: s.logout, icon: const Icon(Icons.logout), label: Text(context.tr('Log out', 'வெளியேறு'))),

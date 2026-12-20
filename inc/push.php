@@ -186,6 +186,12 @@ const PUSH_TITLES_TA = [
     'New ride request' => 'புது ட்ரிப் கோரிக்கை', 'Trip confirmed' => 'ட்ரிப் உறுதி', 'Trip cancelled' => 'ட்ரிப் ரத்து',
     'Price update' => 'விலை மாற்றம்', 'Booking update' => 'புக்கிங் அப்டேட்', 'Booking cancelled' => 'புக்கிங் ரத்து',
     'New price for your trip' => 'உங்க ட்ரிப்புக்கு புது விலை', 'A Pilot accepted your trip' => 'ஒரு பைலட் உங்க ட்ரிப்பை ஒத்துக்கிட்டார்',
+    'Passenger cancelled the trip' => 'பயணி ட்ரிப்பை ரத்து செய்தார்', 'Cancel request not approved' => 'ரத்து கோரிக்கை ஏற்கப்படவில்லை',
+    'Cancel request sent to UniGo' => 'ரத்து கோரிக்கை UniGo-க்கு அனுப்பப்பட்டது', 'Passenger offered more money' => 'பயணி கூடுதல் பணம் தருகிறார்',
+    'Passenger accepted your price' => 'பயணி உங்க விலையை ஏற்றார்', 'Trip completed' => 'ட்ரிப் முடிந்தது',
+    'UniGo cancelled your trip' => 'UniGo உங்க ட்ரிப்பை ரத்து செய்தது', 'Refund update' => 'பணம் திரும்ப — அப்டேட்',
+    'Finding you another Pilot' => 'உங்களுக்கு வேறு பைலட்டை தேடுகிறோம்',
+    'Thanks for riding — rate your trip' => 'பயணத்துக்கு நன்றி — மதிப்பிடுங்க',
 ];
 /** Called from booking_log(): tells the passenger and the Pilot(s) on their phones (once per booking per page). */
 function push_booking_event(int $bookingId, string $status, string $note, string $actor): void {
@@ -195,7 +201,9 @@ function push_booking_event(int $bookingId, string $status, string $note, string
     if (!$b) return;
     $e = ['status' => $status, 'note' => $note, 'actor' => $actor];
     $body = $b['from_place'] . ' → ' . $b['to_place'] . ' · ' . date('d M', strtotime($b['travel_date'])) . ' ' . date('g:i A', strtotime($b['travel_time'])) . ' · ' . $b['ref'];
+    if (preg_match('/Reason: (.+?)\. Refund/u', (string) $e['note'], $m)) $body = '“' . $m[1] . '” · ' . $body;
     $send = function (string $role, array $ids) use (&$sent, $b, $e, $body) {
+        if (event_title($e, $role) === '') return;
         $ids = array_values(array_filter($ids, function ($id) use (&$sent, $role, $b) {
             $k = "$role:$id:{$b['id']}";
             if (isset($sent[$k])) return false;
@@ -213,5 +221,47 @@ function push_booking_event(int $bookingId, string $status, string $note, string
     elseif ($status === 'requested' && $actor === 'customer') {
         // A new open request: every approved Pilot with the app hears about it.
         $send('pilot', array_map('intval', array_column(rows("SELECT DISTINCT d.user_id FROM device_tokens d JOIN pilots p ON p.id = d.user_id AND p.status = 'approved' WHERE d.role = 'pilot'"), 'user_id')));
+    }
+}
+
+/** One alert to some users. $en / $ta = [title, body]. */
+function push_user(string $role, array $ids, array $en, array $ta, array $data = []): void {
+    $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+    if (!$ids || !push_on()) return;
+    push_queue(array_map(fn($id) => [$role, $id], $ids), ['en' => $en, 'ta' => $ta, 'data' => $data + ['role' => $role]]);
+}
+
+/* ---- Reminders: 1 day and 1 hour before each accepted trip (passenger + Pilot) ----
+   No cron needed: checked at most every 5 minutes after any page / app request has been answered. */
+function push_tick(): void {
+    if (!push_on() || (int) setting('remind_run') > time() - 300) return;
+    setting_set('remind_run', (string) time());
+    register_shutdown_function(function () {
+        try { push_reminders(); push_flush(); } catch (Throwable $e) { error_log('UniGo reminders: ' . $e->getMessage()); }
+    });
+}
+function push_reminders(): void {
+    $list = rows("SELECT b.id, b.ref, b.from_place, b.to_place, b.travel_date, b.travel_time, b.customer_id, b.pilot_id, b.reminded, r.pilot_id AS ride_pilot
+        FROM bookings b LEFT JOIN rides r ON r.id = b.ride_id
+        WHERE b.status IN ('matched','paid','payment_review') AND (b.pilot_id IS NOT NULL OR b.ride_id IS NOT NULL)
+          AND b.travel_date BETWEEN ? AND ? AND b.reminded < 3", [date('Y-m-d'), date('Y-m-d', strtotime('+2 days'))]);
+    foreach ($list as $b) {
+        $left = strtotime($b['travel_date'] . ' ' . $b['travel_time']) - time();
+        $r = (int) $b['reminded'];
+        if ($left <= 0) continue;
+        $when = date('D d M, g:i A', time() + $left);
+        $trip = $b['from_place'] . ' → ' . $b['to_place'] . ' · ' . $when . ' · ' . $b['ref'];
+        $pilot = (int) ($b['pilot_id'] ?: $b['ride_pilot']);
+        $data = ['kind' => 'remind', 'ref' => $b['ref'], 'booking' => (int) $b['id']];
+        if ($left <= 75 * 60 && !($r & 2)) {
+            update('bookings', (int) $b['id'], ['reminded' => 3]);
+            push_user('customer', [$b['customer_id']], ['Your trip starts in about 1 hour', $trip . ' · Please be ready at the pickup point.'],
+                ['இன்னும் சுமார் 1 மணி நேரத்தில் உங்க பயணம்', $trip . ' · பிக்கப் இடத்தில் தயாராக இருங்க.'], $data);
+            push_user('pilot', [$pilot], ['Trip in about 1 hour — please start on time', $trip], ['சுமார் 1 மணி நேரத்தில் ட்ரிப் — நேரத்துக்கு கிளம்புங்க', $trip], $data);
+        } elseif ($left <= 26 * 3600 && $left > 12 * 3600 && !($r & 1)) {
+            update('bookings', (int) $b['id'], ['reminded' => $r | 1]);
+            push_user('customer', [$b['customer_id']], ['Reminder: your UniGo trip is coming up', $trip], ['நினைவூட்டல்: உங்க UniGo பயணம் விரைவில்', $trip], $data);
+            push_user('pilot', [$pilot], ['Reminder: you have a trip coming up', $trip], ['நினைவூட்டல்: உங்களுக்கு விரைவில் ஒரு ட்ரிப்', $trip], $data);
+        }
     }
 }

@@ -939,7 +939,7 @@ class _OfferRideScreenState extends State<_OfferRideScreen> {
                     label: Text(niceDate(ymd(_date))),
                     onPressed: () async {
                       final d = await showDatePicker(context: context, initialDate: _date, firstDate: DateTime.now(), lastDate: DateTime.now().add(const Duration(days: 90)));
-                      if (d != null) setState(() => _date = d);
+                      if (d != null) setState(() { _date = d; if (_time != null && isPastTime(d, _time!)) _time = null; });
                     })),
             const SizedBox(width: 10),
             Expanded(
@@ -948,7 +948,12 @@ class _OfferRideScreenState extends State<_OfferRideScreen> {
                     label: Text(_time == null ? context.tr('Time', 'நேரம்') : _time!.format(context)),
                     onPressed: () async {
                       final t = await showTimePicker(context: context, initialTime: _time ?? const TimeOfDay(hour: 6, minute: 0));
-                      if (t != null) setState(() => _time = t);
+                      if (t == null || !context.mounted) return;
+                      if (isPastTime(_date, t)) {
+                        toast(context, context.tr('That time has already passed. Please choose a later time.', 'அந்த நேரம் கடந்துவிட்டது. பிந்தைய நேரத்தைத் தேர்வு செய்யுங்க.'), error: true);
+                        return;
+                      }
+                      setState(() => _time = t);
                     })),
           ]),
           if (_err['date'] != null) Text(_err['date']!, style: const TextStyle(color: Brand.red)),

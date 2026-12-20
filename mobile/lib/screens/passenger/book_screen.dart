@@ -10,6 +10,7 @@ import '../../core/session.dart';
 import '../../ui/map.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
+import '../info_page_screen.dart';
 
 class BookingStart {
   const BookingStart({this.type = 'shared', this.dir = 'drop', this.from = '', this.to = '', this.pkg = '', this.ride});
@@ -131,12 +132,18 @@ class _BookScreenState extends State<BookScreen> {
     final now = DateTime.now();
     final d = await showDatePicker(context: context, firstDate: DateTime(now.year, now.month, now.day), lastDate: now.add(const Duration(days: 120)),
         initialDate: (flight ? _flightDate : _date) ?? now.add(const Duration(days: 1)));
-    if (d != null) setState(() => flight ? _flightDate = d : _date = d);
+    if (d != null) setState(() { if (flight) { _flightDate = d; } else { _date = d; if (_time != null && isPastTime(d, _time!)) _time = null; } });
   }
 
   Future<void> _pickTime({bool flight = false}) async {
     final t = await showTimePicker(context: context, initialTime: (flight ? _flightTime : _time) ?? const TimeOfDay(hour: 6, minute: 0));
-    if (t != null) setState(() => flight ? _flightTime = t : _time = t);
+    if (t == null || !mounted) return;
+    final day = flight ? _flightDate : _date;
+    if (!flight && day != null && isPastTime(day, t)) {
+      toast(context, context.tr('That time has already passed. Please choose a later time.', 'அந்த நேரம் கடந்துவிட்டது. பிந்தைய நேரத்தைத் தேர்வு செய்யுங்க.'), error: true);
+      return;
+    }
+    setState(() => flight ? _flightTime = t : _time = t);
   }
 
   Future<void> _pin({bool drop = false}) async {
@@ -513,7 +520,7 @@ class _BookScreenState extends State<BookScreen> {
           onChanged: (v) => setState(() => _agree = v ?? false),
           title: Text(context.tr('I agree to the Terms, passenger rules and cancellation policy', 'விதிமுறைகள், பயணி விதிகள், ரத்து கொள்கையை ஏற்குறேன்')),
           subtitle: _err['agree'] != null ? Text(_err['agree']!, style: const TextStyle(color: Brand.red)) : null,
-          secondary: IconButton(icon: const Icon(Icons.open_in_new, size: 20), onPressed: () => openUrl('${s.config['terms']}')),
+          secondary: IconButton(icon: const Icon(Icons.open_in_new, size: 20), onPressed: () => openInfoPage(context, 'terms')),
         ),
         if (_err['form'] != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(_err['form']!, style: const TextStyle(color: Brand.red))),
         _gap(6),

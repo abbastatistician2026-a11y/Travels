@@ -14,14 +14,19 @@ Goal: users can do everything in the apps that the website does, simple and attr
 - Auto-publish rides & requests; per-seat price; bargaining rule; seat limits sedan 4 / SUV 7.
 - Cancellation policy like major travel apps; admin approval for Pilot cancellations (full refund to passengers).
 - Data stored safely (encryption for payment details/keys); no leaks.
-- Alerts: new request → all Pilots; accepted/confirmed → passenger (app push + email).
+- No booking, ride or enquiry for a past date/time (server + app + web checks).
+- Alerts (app push, `inc/push.php`; titles in `event_title()` `inc/market.php`):
+  Pilot — new request, passenger added money / accepted price, passenger cancelled (with reason), 1 day + 1 hour before, cancel request approved/not, account approved.
+  Passenger — Pilot accepted / price, confirmed, live tracking started, 1 day + 1 hour before, UniGo cancelled, another Pilot being found, refund, trip done → rate, offers.
+  Reminders: `push_tick()` (every 5 min after any request; `bookings.reminded` bits 1=day, 2=hour).
+- In-app pages per app (Terms, Privacy, Help, Cancellation): `inc/app_pages.php`, API `page`, app `info_page_screen.dart`.
 
 ## UTT site (unicorntravelandtourism.com)
 Enquiries for flights, hotels, trains, visa, Umrah, holidays. **Bus tickets page**: request → fare → pay (UPI/UTR) → e-ticket; team books via AbhiBus agent portal.
 Future: live bus search + instant booking once AbhiBus gives API access.
 
 ## Current status
-All above built and live; build 28 apps ready. Push alerts need Firebase setup by the user.
+All above built and live. Push alerts on (Firebase project unigo-41265). Apps need the next build for in-app pages + cancel-reason view.
 
 ## Open / ideas
 - (add new user requests here at the start of a task; move to "Current status" when done)

@@ -40,6 +40,9 @@ if (is_post()) {
                 if ($cu['email']) notify_email(null, $cu['email'], 'customer', 'A UniGo offer for you', email_layout('A UniGo offer for you', '<p>' . nl2br(e($text)) . '</p>'));
                 $n++;
             }
+            $plain = str_replace('{name}', '', $msg);
+            push_user('customer', array_column(rows("SELECT DISTINCT d.user_id FROM device_tokens d JOIN customers c ON c.id = d.user_id AND c.offers_optin = 1 WHERE d.role = 'customer'"), 'user_id'),
+                ['🎁 A UniGo offer for you', mb_substr($plain, 0, 180)], ['🎁 உங்களுக்கு ஒரு UniGo சலுகை', mb_substr($plain, 0, 180)], ['kind' => 'offer']);
             flash("Offer queued for $n customer(s). " . (cfg('whatsapp.enabled') ? 'WhatsApp messages are being sent.' : 'Open Messages to send each WhatsApp with one tap.'));
         }
     }

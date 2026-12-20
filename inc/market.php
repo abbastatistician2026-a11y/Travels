@@ -180,6 +180,8 @@ function pilot_cancel_approve(array $b): array {
     $b = booking_get((int) $b['id']);
     if (!$pl) return $b;
     $b = booking_pilot_declined($b, $pl, 'cancellation approved by UniGo');
+    push_user('pilot', [$pl['id']], ['Cancel request approved', trip_line($b) . ' · ' . $b['ref'] . ' · This trip is no longer yours.'],
+        ['ரத்து கோரிக்கை ஏற்கப்பட்டது', trip_line($b) . ' · ' . $b['ref']], ['kind' => 'cancelreq', 'ref' => $b['ref']]);
     notify_whatsapp((int) $b['id'], $pl['phone'], 'pilot', bi("UniGo approved your cancellation for {$b['ref']} (" . trip_line($b) . ').', "{$b['ref']} ரத்து கோரிக்கையை UniGo ஏத்துக்கிச்சு."), $b['ref']);
     return $b;
 }
@@ -241,22 +243,46 @@ function live_events(string $role, int $uid, int $since): array {
               OR (b.ride_id IN (SELECT id FROM rides WHERE pilot_id = ?)))
             ORDER BY e.id DESC LIMIT 5", [$since, $uid, $uid]);
     }
+    $ev = array_values(array_filter($ev, fn($e) => event_title($e, $role) !== ''));
     return array_map(fn($e) => ['id' => (int) $e['id'], 'kind' => event_kind($e), 'title' => event_title($e, $role),
         'text' => $e['from_place'] . ' → ' . $e['to_place'] . ' · ' . $e['ref'], 'ref' => $e['ref']], $ev);
 }
 function event_kind(array $e): string {
     $n = strtolower((string) $e['note']);
+    if (str_contains($n, 'asked to cancel') || str_contains($n, 'cancellation not approved')) return 'cancelreq';   // Pilot ↔ UniGo only
+    if (str_starts_with($n, 'cancelled by')) return 'cancel';
+    if (str_contains($n, ' released')) return 'released';   // the Pilot left the trip; it goes back to the board
+    if (str_contains($n, 'refund')) return 'refund';
     if ($e['status'] === 'cancelled' || str_contains($n, 'cancel')) return 'cancel';
-    if (str_contains($n, 'offered') || str_contains($n, 'added')) return 'price';
-    if (in_array($e['status'], ['matched', 'paid'], true)) return 'accept';
+    if (str_starts_with($n, 'customer added')) return 'bump';
+    if (str_contains($n, 'offered') || str_contains($n, 'set the price')) return 'price';
+    if ($e['status'] === 'completed') return 'done';
+    if (in_array($e['status'], ['matched', 'paid'], true) || str_starts_with($n, 'passenger accepted')) return 'accept';
     return 'booking';
 }
+/** Short title for the phone alert / in-app pop-up ('' = this person is not told). */
 function event_title(array $e, string $role): string {
     $k = event_kind($e);
+    $actor = (string) ($e['actor'] ?? '');
+    $n = strtolower((string) $e['note']);
     if ($role === 'pilot') return match ($k) {
-        'cancel' => 'Trip cancelled', 'price' => 'Price update', 'accept' => 'Trip confirmed',
+        'cancel' => $actor === 'customer' ? 'Passenger cancelled the trip' : 'Trip cancelled',
+        'cancelreq' => str_contains($n, 'not approved') ? 'Cancel request not approved' : 'Cancel request sent to UniGo',
+        'bump' => 'Passenger offered more money',
+        'price' => 'Price update',
+        'accept' => str_starts_with($n, 'passenger accepted') ? 'Passenger accepted your price' : 'Trip confirmed',
+        'done' => 'Trip completed',
+        'refund', 'released' => '',
         default => $e['status'] === 'requested' ? 'New ride request' : 'Booking update' };
-    return match ($k) { 'cancel' => 'Booking cancelled', 'price' => 'New price for your trip', 'accept' => $e['status'] === 'paid' ? 'Trip confirmed' : 'A Pilot accepted your trip', default => 'Booking update' };
+    return match ($k) {
+        'cancelreq', 'bump' => '',
+        'released' => 'Finding you another Pilot',
+        'cancel' => in_array($actor, ['owner', 'pilot'], true) ? 'UniGo cancelled your trip' : 'Booking cancelled',
+        'refund' => 'Refund update',
+        'price' => 'New price for your trip',
+        'accept' => $e['status'] === 'paid' ? 'Trip confirmed' : 'A Pilot accepted your trip',
+        'done' => 'Thanks for riding — rate your trip',
+        default => 'Booking update' };
 }
 
 /* ---------- Cancellation reasons (shown in the passenger's / Pilot's language) ---------- */

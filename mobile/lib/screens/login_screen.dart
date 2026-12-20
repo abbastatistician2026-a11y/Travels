@@ -9,6 +9,7 @@ import '../core/i18n.dart';
 import '../core/session.dart';
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
+import 'info_page_screen.dart';
 import 'pilot/pilot_register_screen.dart';
 
 /// Log in with Google or with a 6-digit code sent to the email. Same screen for both apps.
@@ -219,8 +220,8 @@ class _LoginScreenState extends State<LoginScreen> {
             style: const TextStyle(color: Colors.white60, fontSize: 12.5),
           ),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            TextButton(onPressed: () => openUrl('${s.config['terms'] ?? '${AppConfig.site}/terms.php'}'), child: Text(context.tr('Terms', 'விதிமுறைகள்'), style: const TextStyle(color: Brand.gold2))),
-            TextButton(onPressed: () => openUrl('${s.config['privacy'] ?? '${AppConfig.site}/privacy.php'}'), child: Text(context.tr('Privacy', 'தனியுரிமை'), style: const TextStyle(color: Brand.gold2))),
+            TextButton(onPressed: () => openInfoPage(context, 'terms'), child: Text(context.tr('Terms', 'விதிமுறைகள்'), style: const TextStyle(color: Brand.gold2))),
+            TextButton(onPressed: () => openInfoPage(context, 'privacy'), child: Text(context.tr('Privacy', 'தனியுரிமை'), style: const TextStyle(color: Brand.gold2))),
           ]),
         ]),
       ),
