@@ -22,11 +22,10 @@ update "Last change" and "Next", then commit.
 - PHP: `php -l`; local sqlite copy + `php -S` (scratchpad `ci/`, `smoke4.py`, `smoke5.py`) if still present.
 - App: `export PATH=/opt/flutter/bin:$PATH; cd mobile; flutter analyze; flutter test`. No Android SDK locally → rely on CI.
 
-## Last change (2026-12-19)
-Push alerts simplified: admin accepts **google-services.json** (setting `fcm_app`, plain) + service-account key (sealed); API `config.firebase`
-gives IDs; app `Alerts.init(role)` builds FirebaseOptions from it (no GitHub vars needed). Key-upload errors explained, paste box, openssl fallback for seal().
-smoke4 + smoke5 pass; flutter analyze clean.
+## Last change (2026-12-20)
+Android workflow: new `publish` job → Play closed testing (`r0adkll/upload-google-play`, track `vars.PLAY_TRACK` or `alpha`) after build + emulator pass;
+skips without secret `PLAY_SERVICE_ACCOUNT_JSON`. Guide: APP-GUIDE §7b. Push alerts live (unigo-41265, both apps configured on server).
 
 ## Next
 - User: set UPI ID in UTT admin; ask AbhiBus for B2B API (then build live search/seat map/auto-booking).
-- User: upload google-services.json + private key in UniGo admin (APP-GUIDE §7); install/upload app build 31 (closed testing).
+- User: add PLAY_SERVICE_ACCOUNT_JSON secret (APP-GUIDE §7b) → builds go to Play automatically; check phones register for alerts.

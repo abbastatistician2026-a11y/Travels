@@ -160,6 +160,27 @@ Pilots for **every new ride request**, passengers when a Pilot **accepts**, send
 
 When a user opens the new app, Android asks "Allow UniGo to send notifications?" — they tap **Allow**.
 
+## 7b. Automatic Play upload (no more .aab uploads by hand) — one time, about 15 minutes
+After this, every app change pushed to GitHub is built, tested on the emulator, and sent to your
+**closed-testing track** as a new release for both apps. Testers' phones update from Play as usual
+(Play may still review each release before testers get it).
+
+1. **console.cloud.google.com** → select the Firebase project **unigo-41265** (or any project you own).
+2. **APIs & Services → Library** → search **Google Play Android Developer API** → **Enable**.
+3. **IAM & Admin → Service accounts → Create service account** → name `github-play-upload` → Done (no roles needed here).
+4. Open it → **Keys → Add key → Create new key → JSON** → a `.json` file downloads. Keep it private.
+5. **Play Console → Users and permissions → Invite new users** → paste the service account's email
+   (`github-play-upload@….iam.gserviceaccount.com`) → **App permissions → Add app** → add **UniGo** and **UniGo Pilot** →
+   tick **Release apps to testing tracks** (and *View app information*) → **Invite user**.
+6. GitHub → repository → **Settings → Secrets and variables → Actions → Secrets → New repository secret**:
+   name `PLAY_SERVICE_ACCOUNT_JSON`, value = paste the whole contents of the `.json` file → **Add secret**.
+   Then delete the file from your computer.
+7. (Only if your closed-testing track is not the default one) **Variables** tab → `PLAY_TRACK` = the track's name.
+8. GitHub → **Actions → Android apps → Run workflow**. When it finishes, Play Console shows a new release
+   "Build N" in closed testing for both apps.
+
+If the "publish" step fails with *"The caller does not have permission"*, wait up to 24 hours after step 5 (Google takes time to apply new access) and run it again.
+
 ## 8. Not included yet (later)
 - **Phone OTP** at booking (see section 1).
 - **Card payments inside the app.** UPI payment now happens inside the app (opens the phone's UPI app, then the 12-digit UTR is entered). Card / net banking still opens the secure website page (Razorpay).
