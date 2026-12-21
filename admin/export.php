@@ -10,7 +10,7 @@ $q = [
                     c.name AS customer_name, c.phone AS customer_phone, c.email AS customer_email,
                     b.pickup_address, b.drop_address, b.flight_no, b.flight_date, b.flight_time, b.fare_mode, b.fare_per_seat, b.list_fare, b.extra_per_seat, b.discount, b.offer_discount, b.coupon_code,
                     b.total_amount, b.pilot_fare, p.name AS pilot_name, p.vehicle_no, b.payment_method, b.payment_ref, b.paid_at,
-                    b.refund_percent, b.refund_amount, b.refund_status, b.cancel_reason, b.cancelled_by, b.created_at
+                    b.refund_percent, b.refund_amount, b.refund_status, b.cancel_reason, CASE b.cancelled_by WHEN 'owner' THEN 'admin' ELSE b.cancelled_by END AS cancelled_by, b.created_at
                     FROM bookings b JOIN customers c ON c.id = b.customer_id LEFT JOIN pilots p ON p.id = b.pilot_id ORDER BY b.id DESC",
     'Customers' => 'SELECT * FROM customers ORDER BY id DESC',
     'Pilots'    => 'SELECT * FROM pilots ORDER BY id DESC',

@@ -492,6 +492,13 @@ function initMisc() {
     navigator.clipboard?.writeText(el.dataset.copy);
     el.classList.add('copied'); setTimeout(() => el.classList.remove('copied'), 1200);
   }));
+  // Pilot ride share: phone share sheet (Instagram, WhatsApp status, Facebook…) or copy as a fallback.
+  $$('[data-share-text]').forEach(el => el.addEventListener('click', async () => {
+    const text = el.dataset.shareText;
+    if (navigator.share) { try { await navigator.share({ title: 'UniGo ride', text }); } catch {} return; }
+    navigator.clipboard?.writeText(text);
+    alert('Text and booking link copied. Paste it in your Instagram, WhatsApp status or Facebook post.');
+  }));
   $$('form[data-confirm]').forEach(f => f.addEventListener('submit', e => { if (!confirm(f.dataset.confirm)) e.preventDefault(); }));
   $$('[data-autosubmit]').forEach(el => el.addEventListener('change', () => el.form.submit()));
 }

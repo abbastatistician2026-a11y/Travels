@@ -511,3 +511,16 @@ function pilot_guide(int $pid, string $from, string $to, int $seats = 4): array 
     return ['ok' => true, 'suggest' => $s, 'low' => round10($s * 0.9), 'high' => round10($s * 1.1), 'km' => $km,
         'passenger_pays' => customer_price_for($s), 'cost_km' => $costKm ? round($costKm, 1) : null, 'lines' => $lines, 'enough' => $enough];
 }
+
+/** Share pack for a Pilot's open ride: booking link + ready-made text for WhatsApp status, Instagram, Facebook. null = not shareable now. */
+function ride_share(array $r): ?array {
+    if ($r['status'] !== 'published' || (int) $r['seats_left'] < 1 || $r['ride_date'] < date('Y-m-d')) return null;
+    if ($r['ride_date'] === date('Y-m-d') && $r['ride_time'] && strtotime($r['ride_date'] . ' ' . $r['ride_time']) < time()) return null;
+    $link = url('book.php?ride=' . (int) $r['id']);
+    $price = (int) $r['fare_per_seat'] ?: customer_price_for((int) $r['pilot_fare']);
+    $when = date('D d M', strtotime($r['ride_date'])) . ($r['ride_time'] ? ', ' . date('g:i A', strtotime($r['ride_time'])) : '');
+    $seats = (int) $r['seats_left'];
+    $en = "🚕 Share taxi {$r['from_place']} → {$r['to_place']}\n📅 $when\n💺 $seats seat" . ($seats > 1 ? 's' : '') . ' left · ' . money($price) . "/seat\nBook your seat on UniGo 👉 $link";
+    $ta = "🚕 ஷேர் டாக்ஸி {$r['from_place']} → {$r['to_place']}\n📅 $when\n💺 $seats சீட் மீதம் · ஒரு சீட் " . money($price) . "\nUniGo-வில் சீட் புக் பண்ணுங்க 👉 $link";
+    return ['url' => $link, 'price' => $price, 'when' => $when, 'text' => $en, 'text_ta' => $ta];
+}

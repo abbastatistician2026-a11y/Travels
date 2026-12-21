@@ -37,7 +37,7 @@ if (!$hasAdmin && is_post()) {
     } else {
         run_schema();
         seed_routes();
-        insert('admins', ['email' => $email, 'name' => post('name') ?: 'Owner', 'password_hash' => password_hash($pass, PASSWORD_DEFAULT), 'created_at' => now()]);
+        insert('admins', ['email' => $email, 'name' => post('name') ?: 'Admin', 'password_hash' => password_hash($pass, PASSWORD_DEFAULT), 'created_at' => now()]);
         $hasAdmin = true;
         $msg = 'done';
     }
@@ -48,24 +48,24 @@ if (!$hasAdmin && is_post()) {
 <div class="auth-box">
 <?php if ($msg === 'done'): ?>
   <h2>✅ UniGo is installed</h2>
-  <p class="sub">Tables, sample routes and your owner login are ready.</p>
+  <p class="sub">Tables, sample routes and your admin login are ready.</p>
   <div class="alert alert-err"><b>Now delete <code>install.php</code></b> from the server (Hostinger File Manager).</div>
-  <a class="btn btn-gold btn-block" href="admin/login.php">Go to owner login</a>
+  <a class="btn btn-gold btn-block" href="admin/login.php">Go to admin login</a>
 <?php elseif ($msg === 'upgraded'): ?>
   <h2>✅ Database updated</h2><p class="sub">New tables were added. Now delete <code>install.php</code> again.</p>
 <?php elseif ($hasAdmin && user('admin')): ?>
   <h2>Update database</h2><p class="sub">Adds any new tables from the latest version. Existing data is kept.</p>
   <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="upgrade"><button class="btn btn-gold btn-block">Update database</button></form>
 <?php elseif ($hasAdmin): ?>
-  <h2>Already installed</h2><p class="sub">Delete <code>install.php</code> from the server. (To update the database after a new version, log in as owner first.)</p>
+  <h2>Already installed</h2><p class="sub">Delete <code>install.php</code> from the server. (To update the database after a new version, log in as admin first.)</p>
 <?php else: ?>
   <h2>Install UniGo</h2>
-  <p class="sub">Creates the database tables and your owner (main head) login.</p>
+  <p class="sub">Creates the database tables and your admin login.</p>
   <?php if ($msg): ?><div class="alert alert-err"><?= e($msg) ?></div><?php endif; ?>
   <form method="post">
     <?= csrf_field() ?>
-    <div class="field"><label>Owner name</label><input name="name" required></div>
-    <div class="field"><label>Owner email (login)</label><input name="email" type="email" required></div>
+    <div class="field"><label>Admin name</label><input name="name" required></div>
+    <div class="field"><label>Admin email (login)</label><input name="email" type="email" required></div>
     <div class="field"><label>Password (min 10 characters)</label><input name="password" type="password" minlength="10" required></div>
     <button class="btn btn-gold btn-block">Install</button>
   </form>

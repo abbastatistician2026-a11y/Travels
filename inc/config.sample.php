@@ -32,7 +32,7 @@ return [
 
     // The owner / main head. Gets an email for every booking event.
     'owner' => [
-        'name'  => 'UniGo Owner',
+        'name'  => 'UniGo Admin',
         'email' => 'owner@example.com',
         'phone' => '919999999999',      // country code + number, no +
     ],

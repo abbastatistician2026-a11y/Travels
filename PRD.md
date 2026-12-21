@@ -19,7 +19,10 @@ Goal: users can do everything in the apps that the website does, simple and attr
   Pilot — new request, passenger added money / accepted price, passenger cancelled (with reason), 1 day + 1 hour before, cancel request approved/not, account approved.
   Passenger — Pilot accepted / price, confirmed, live tracking started, 1 day + 1 hour before, UniGo cancelled, another Pilot being found, refund, trip done → rate, offers.
   Reminders: `push_tick()` (every 5 min after any request; `bookings.reminded` bits 1=day, 2=hour).
-- In-app pages per app (Terms, Privacy, Help, Cancellation): `inc/app_pages.php`, API `page`, app `info_page_screen.dart`.
+- Admin is always called "Admin" in text (never owner).
+- Pilots share open rides (WhatsApp status, Instagram, Facebook) with a booking link.
+- Login kept until logout / reinstall (apps).
+- In-app pages per app (Terms, Privacy, Help, Cancellation): `inc/app_pages.php`, API `page`, app `info_page_screen.dart`; web: passenger terms/privacy/policy/help.php, Pilot pilot-*.php.
 
 ## UTT site (unicorntravelandtourism.com)
 Enquiries for flights, hotels, trains, visa, Umrah, holidays. **Bus tickets page**: request → fare → pay (UPI/UTR) → e-ticket; team books via AbhiBus agent portal.

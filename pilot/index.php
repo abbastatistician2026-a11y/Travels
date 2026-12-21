@@ -222,7 +222,16 @@ page_head('Pilot app', ['noindex' => true]);
           <div><strong><?= e($r['from_place']) ?> → <?= e($r['to_place']) ?></strong>
             <div class="small"><?= e(date('D d M', strtotime($r['ride_date']))) ?><?= $r['ride_time'] ? ' · ' . e(date('g:i A', strtotime($r['ride_time']))) : '' ?> · <?= (int) $r['seats_left'] ?>/<?= (int) $r['seats_total'] ?> seats left · <span data-i18n="pa.youGet">You get</span> <?= money($r['pilot_fare']) ?>/person</div>
             <?php if ($r['seat_prices'] && ($sp = json_decode($r['seat_prices'], true))): ?><div class="small">💺 <?= e(implode(' · ', array_map(fn($c, $v) => ($layout[$c] ?? $c) . ' ' . money((int) $v), array_keys($sp), $sp))) ?></div><?php endif; ?>
-            <?php if ($r['admin_note']): ?><div class="small">💬 UniGo: <?= e($r['admin_note']) ?></div><?php endif; ?></div>
+            <?php if ($r['admin_note']): ?><div class="small">💬 UniGo: <?= e($r['admin_note']) ?></div><?php endif; ?>
+            <?php if ($sh = ride_share($r)): ?>
+              <div class="share-row">
+                <span class="small" data-i18n="pa.shareRide">📣 Share this ride — passengers book from the link:</span>
+                <a class="btn btn-sm wa-btn" target="_blank" rel="noopener" href="https://wa.me/?text=<?= rawurlencode($sh['text']) ?>">WhatsApp</a>
+                <a class="btn btn-sm btn-ghost" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=<?= rawurlencode($sh['url']) ?>">Facebook</a>
+                <button type="button" class="btn btn-sm btn-ghost" data-share-text="<?= e($sh['text']) ?>" data-share-url="<?= e($sh['url']) ?>" data-i18n="pa.shareMore">Instagram / Status / more</button>
+                <button type="button" class="btn btn-sm btn-ghost" data-copy="<?= e($sh['text']) ?>" data-i18n="pa.copyLink">Copy text + link</button>
+              </div>
+            <?php endif; ?></div>
           <div style="text-align:right"><span class="badge <?= ['published' => 'green live-dot', 'rejected' => 'red'][$r['status']] ?? '' ?>"><?= e(RIDE_STATUSES[$r['status']]) ?></span>
             <?php if (in_array($r['status'], ['pending', 'published'], true)): ?>
               <form method="post" style="margin-top:6px" data-confirm="Close this ride? Customers can no longer book it."><?= csrf_field() ?><input type="hidden" name="action" value="close_ride"><input type="hidden" name="ride_id" value="<?= (int) $r['id'] ?>"><button class="btn-close-ride" data-i18n="pa.closeRide">■ Close booking</button></form>
@@ -373,4 +382,5 @@ page_head('Pilot app', ['noindex' => true]);
   });
 })();
 </script>
+<p class="small" style="text-align:center;margin:20px 0"><?= legal_links_html('pilot') ?></p>
 <?php page_foot();

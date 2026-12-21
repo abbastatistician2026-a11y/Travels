@@ -53,7 +53,10 @@ if (is_post()) {
 function err(array $errors, string $k): string {
     return isset($errors[$k]) ? '<span class="field-err">' . e($errors[$k]) . '</span>' : '';
 }
-page_head('Book a ride', ['body' => 'page-book']);
+$og = [];
+if ($ride && ($sh = ride_share($ride))) $og = ['og_title' => '🚕 ' . $ride['from_place'] . ' → ' . $ride['to_place'] . ' · ' . $sh['when'],
+    'desc' => $ride['seats_left'] . ' seat(s) left · ' . money($sh['price']) . '/seat · Book your seat on UniGo'];
+page_head('Book a ride', ['body' => 'page-book'] + $og);
 ?>
 <section class="page-top">
   <div class="container">

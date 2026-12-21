@@ -390,6 +390,8 @@ table.tbl{width:100%;border-collapse:collapse;font-size:.9rem}
 .actions form h4{color:var(--head);font-size:.95rem}
 .actions .row{gap:8px}
 .wa-btn{background:#25D366;color:#fff}
+.share-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}.share-row .small{flex-basis:100%}
+[data-copy].copied::after{content:' ✓'}
 .wa-btn:hover{background:#1DA851}
 .timeline{list-style:none;display:grid;gap:10px;font-size:.88rem}
 .timeline li{border-left:3px solid var(--gold);padding-left:10px}

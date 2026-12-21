@@ -12,6 +12,7 @@ import '../../core/session.dart';
 import '../../ui/map.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
+import '../info_page_screen.dart';
 
 class TripScreen extends StatefulWidget {
   const TripScreen({super.key, required this.id});
@@ -489,7 +490,7 @@ class _TripScreenState extends State<TripScreen> with WidgetsBindingObserver {
         const SizedBox(height: 8),
         Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
           TextButton.icon(onPressed: _cancel, style: TextButton.styleFrom(foregroundColor: Brand.red), icon: const Icon(Icons.cancel_outlined), label: Text(context.tr('Cancel booking', 'புக்கிங் ரத்து'))),
-          TextButton(onPressed: _policy, child: Text(context.tr('Cancellation policy', 'ரத்து விதிகள்'))),
+          TextButton(onPressed: () => openInfoPage(context, 'cancel'), child: Text(context.tr('Cancellation policy', 'ரத்து விதிகள்'))),
         ]),
       ],
       // ---- timeline ----

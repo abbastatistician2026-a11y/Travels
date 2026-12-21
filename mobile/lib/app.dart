@@ -68,6 +68,18 @@ class _Gate extends StatelessWidget {
     if (s.config.isEmpty && s.startupError != null && !s.loggedIn) {
       return ('error', Scaffold(body: ErrorView(s.startupError!, onRetry: s.retry)));
     }
+    if (!s.loggedIn && s.savedLogin) {
+      // Logged in on this phone, but the account can't be opened right now — never show the login screen for that.
+      return ('wait', Scaffold(
+        body: SafeArea(
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Expanded(child: ErrorView(s.blockedMessage ?? s.startupError ?? context.tr('Could not reach UniGo. Please try again.', 'UniGo-வை அணுக முடியவில்லை. மீண்டும் முயற்சிக்கவும்.'), onRetry: s.retry)),
+            TextButton(onPressed: s.logout, child: Text(context.tr('Log out', 'வெளியேறு'))),
+            const SizedBox(height: 16),
+          ]),
+        ),
+      ));
+    }
     if (!s.loggedIn) return s.langChosen ? ('login', const LoginScreen()) : ('lang', const LanguageScreen());
     return ('app', s.role == AppRole.pilot ? const PilotShell() : const PassengerShell());
   }

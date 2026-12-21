@@ -6,6 +6,7 @@ import '../../core/i18n.dart';
 import '../../core/session.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
+import '../info_page_screen.dart';
 
 /// "Become a Pilot" form, shown after a verified email/Google login that has no Pilot account yet.
 /// Only name + mobile are required; the rest is optional but helps UniGo verify the Pilot by hand.
@@ -157,6 +158,11 @@ class _PilotRegisterScreenState extends State<PilotRegisterScreen> {
                 TextField(controller: _notes, decoration: InputDecoration(labelText: _opt(context, 'Anything else?', 'வேறு ஏதாவது?'))),
                 const SizedBox(height: 20),
                 BigButton(context.tr('Send application', 'விண்ணப்பம் அனுப்பு'), onPressed: _submit),
+                Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  Text(context.tr('By applying you agree to the', 'விண்ணப்பிப்பதன் மூலம் நீங்க ஏற்பது:'), style: const TextStyle(color: Brand.muted, fontSize: 13)),
+                  TextButton(onPressed: () => openInfoPage(context, 'terms'), child: Text(context.tr('Pilot terms', 'பைலட் விதிமுறைகள்'))),
+                  TextButton(onPressed: () => openInfoPage(context, 'privacy'), child: Text(context.tr('Privacy', 'தனியுரிமை'))),
+                ]),
                 const SizedBox(height: 18),
                 _help(context),
               ]),

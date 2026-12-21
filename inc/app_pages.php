@@ -74,7 +74,8 @@ function app_pages_passenger(): array {
             ['Payments go through your UPI app / payment gateway — we never see your card number or UPI PIN.', 'பணம் உங்க UPI ஆப் / பேமெண்ட் கேட்வே மூலம் — உங்க கார்டு எண், UPI PIN எங்களுக்கு தெரியாது.']]],
         ['h' => ['Security & your choices', 'பாதுகாப்பு & உங்க விருப்பம்'], 'items' => [
             ['Data is kept on our secured server (HTTPS). Your login stays encrypted on your phone.', 'தகவல் பாதுகாப்பான சர்வரில் (HTTPS). உங்க லாகின் போனில் என்கிரிப்ட் செய்யப்பட்டுள்ளது.'],
-            ['Delete your account: Account → Delete my account. Records needed for tax/accounts are kept as the law requires.', 'கணக்கை நீக்க: கணக்கு → என் கணக்கை நீக்கு. வரி/கணக்குக்கு தேவையான பதிவுகள் சட்டப்படி வைக்கப்படும்.']]],
+            ['Delete your account: Account → Delete my account. Records needed for tax/accounts are kept as the law requires.', 'கணக்கை நீக்க: கணக்கு → என் கணக்கை நீக்கு. வரி/கணக்குக்கு தேவையான பதிவுகள் சட்டப்படி வைக்கப்படும்.'],
+            ['Delete your account without the app: ' . url('delete-account.php'), 'ஆப் இல்லாமல் கணக்கை நீக்க: ' . url('delete-account.php')]]],
     ]],
 
     'help' => ['title' => ['Help', 'உதவி'],
@@ -153,7 +154,8 @@ function app_pages_pilot(): array {
             ['Payout details are stored encrypted and seen only by UniGo admin. We never sell your data.', 'பணம் பெறும் விவரங்கள் என்கிரிப்ட் செய்து சேமிக்கப்படும்; UniGo அட்மின் மட்டும் பார்க்கலாம். உங்க தகவலை விற்பதில்லை.']]],
         ['h' => ['Your choices', 'உங்க விருப்பம்'], 'items' => [
             ['Go Offline any time to stop sharing location.', 'இருப்பிடம் பகிர்வதை நிறுத்த எப்போ வேணும்னாலும் ஆஃப்லைன் ஆகுங்க.'],
-            ['Delete your account: Account → Delete my account. Records needed for tax/accounts are kept as the law requires.', 'கணக்கை நீக்க: கணக்கு → என் கணக்கை நீக்கு. வரி/கணக்குக்கு தேவையான பதிவுகள் சட்டப்படி வைக்கப்படும்.']]],
+            ['Delete your account: Account → Delete my account. Records needed for tax/accounts are kept as the law requires.', 'கணக்கை நீக்க: கணக்கு → என் கணக்கை நீக்கு. வரி/கணக்குக்கு தேவையான பதிவுகள் சட்டப்படி வைக்கப்படும்.'],
+            ['Delete your account without the app: ' . url('delete-account.php'), 'ஆப் இல்லாமல் கணக்கை நீக்க: ' . url('delete-account.php')]]],
     ]],
 
     'help' => ['title' => ['Pilot help', 'பைலட் உதவி'],
@@ -193,4 +195,30 @@ function app_pages_pilot(): array {
             ['Late cancellations by passengers are recorded; repeat cash cancellers must pay online in advance.', 'பயணிகளின் கடைசி நேர ரத்துகள் பதிவாகும்; திரும்ப திரும்ப ரத்து செய்யும் கேஷ் பயணிகள் முன்பணம் கட்ட வேண்டும்.']]],
     ]],
     ];
+}
+
+/** Website version of an in-app page (English, Tamil switches with the site's language button). */
+function app_page_web(string $role, string $page): void {
+    $p = app_page($role, $page);
+    $t = fn(array $pair, string $tag, string $attrs = '') => "<$tag$attrs data-ta=\"" . e($pair[1]) . '">' . e($pair[0]) . "</$tag>";
+    page_head($p['title'][0], ['desc' => $p['intro'][0]]);
+    echo '<section class="page-top"><div class="container">' . $t($p['title'], 'h1') . $t($p['intro'], 'p', ' class="sub"') . '</div></section>';
+    echo '<div class="container narrow" style="padding-bottom:60px">';
+    echo '<p class="small">' . ($role === 'pilot' ? '🚖 <span data-ta="பைலட்களுக்கான பக்கம்">For UniGo Pilots (drivers)</span>' : '🧳 <span data-ta="பயணிகளுக்கான பக்கம்">For passengers</span>')
+        . ' · <span data-ta="கடைசியாக புதுப்பித்தது">Last updated</span>: ' . e($p['updated']) . '</p>';
+    foreach ($p['sections'] as $s) {
+        echo '<div class="panel">' . $t($s['h'], 'h3') . '<ul class="policy-list">';
+        foreach ($s['items'] as $it) echo $t($it, 'li');
+        echo '</ul></div>';
+    }
+    echo '<p class="small">' . legal_links_html($role) . '</p></div>';
+    page_foot();
+}
+
+/** Links to the other pages for the same group of people. */
+function legal_links_html(string $role): string {
+    $l = $role === 'pilot'
+        ? [['pilot-terms.php', 'Pilot terms', 'பைலட் விதிமுறைகள்'], ['pilot-privacy.php', 'Pilot privacy', 'பைலட் தனியுரிமை'], ['pilot-cancellation.php', 'Pilot cancellation policy', 'பைலட் ரத்து கொள்கை'], ['pilot-help.php', 'Pilot help', 'பைலட் உதவி']]
+        : [['terms.php', 'Terms & passenger rules', 'விதிமுறைகள்'], ['privacy.php', 'Privacy', 'தனியுரிமை'], ['policy.php', 'Cancellation & refund', 'ரத்து & ரீஃபண்ட்'], ['help.php', 'Help', 'உதவி']];
+    return implode(' · ', array_map(fn($x) => '<a href="' . e(url($x[0])) . '" data-ta="' . e($x[2]) . '">' . e($x[1]) . '</a>', $l));
 }

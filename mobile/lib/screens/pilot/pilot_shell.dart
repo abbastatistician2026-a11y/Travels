@@ -13,6 +13,7 @@ import '../../core/session.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 import '../account_screen.dart';
+import 'ride_share.dart';
 
 /// Home of the UniGo Pilot app: trips, open requests, ride offers, earnings and account.
 class PilotShell extends StatefulWidget {
@@ -531,6 +532,18 @@ class _PilotShellState extends State<PilotShell> with WidgetsBindingObserver {
               style: const TextStyle(fontWeight: FontWeight.w700)),
           if (r['seat_prices'] is Map) Text('💺 ${(r['seat_prices'] as Map).entries.map((e) => '${e.key} ${rupees(e.value)}').join(' · ')}'),
           if ((r['bookings'] as num? ?? 0) > 0) Text('👥 ${r['bookings']} ${context.tr('booking(s)', 'புக்கிங்')}', style: const TextStyle(fontWeight: FontWeight.w600)),
+          if (r['share'] is Map) ...[
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF25D366), foregroundColor: Colors.white),
+                onPressed: () => shareRide(context, r),
+                icon: const Icon(Icons.share),
+                label: Text(context.tr('Share ride — WhatsApp status, Insta, Facebook', 'ரைடை பகிர் — வாட்ஸ்அப் ஸ்டேட்டஸ், இன்ஸ்டா, ஃபேஸ்புக்')),
+              ),
+            ),
+          ],
           if (r['cancel_requested'] == true) ...[
             const SizedBox(height: 8),
             Chip(avatar: const Icon(Icons.hourglass_top, size: 18), label: Text(context.tr('Cancellation asked — waiting for UniGo', 'ரத்து கேட்டாச்சு — UniGo பதிலுக்கு காத்திருக்கு'))),

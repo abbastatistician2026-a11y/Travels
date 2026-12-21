@@ -255,7 +255,7 @@ admin_head('Booking ' . $b['ref']);
       <h3>History</h3>
       <ul class="timeline">
         <?php foreach ($events as $ev): ?>
-          <li><strong><?= e(status_label($ev['status'])) ?></strong> — <?= e($ev['note']) ?><small><?= e(date('d M Y, g:i A', strtotime($ev['created_at']))) ?> · <?= e($ev['actor']) ?></small></li>
+          <li><strong><?= e(status_label($ev['status'])) ?></strong> — <?= e($ev['note']) ?><small><?= e(date('d M Y, g:i A', strtotime($ev['created_at']))) ?> · <?= e(who_label($ev['actor'])) ?></small></li>
         <?php endforeach; ?>
       </ul>
     </div>

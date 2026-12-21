@@ -29,7 +29,7 @@ if (is_post()) {
                 setting_set('pwreset_' . $a['id'], json_encode(['h' => hash('sha256', $t), 'exp' => time() + 1800]));
                 $link = url('admin/reset.php?id=' . $a['id'] . '&t=' . $t);
                 send_email($a['email'], 'Reset your admin password — Unicorn Travel & Tourism', email_layout('Reset your admin password',
-                    '<p>Hi ' . e($a['name'] ?: 'there') . ',</p><p>Someone asked to reset the admin password (UniGo owner + UTT admin) for <b>' . e($a['email']) . '</b>.</p>'
+                    '<p>Hi ' . e($a['name'] ?: 'there') . ',</p><p>Someone asked to reset the admin password (UniGo admin + UTT admin) for <b>' . e($a['email']) . '</b>.</p>'
                     . '<p><a href="' . e($link) . '" style="display:inline-block;background:#14213D;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:bold">Set a new password</a></p>'
                     . '<p style="font-size:13px;color:#6B7280">This link works once and expires in 30 minutes. If you did not ask for this, ignore this email: your password stays the same.</p>'));
             }
@@ -58,7 +58,7 @@ if (is_post()) {
   <?php if ($err): ?><div class="alert alert-err"><?= e($err) ?></div><?php endif; ?>
   <?php if ($msg): ?><div class="alert alert-ok"><?= e($msg) ?></div><?php endif; ?>
   <?php if ($mode === 'ask' && !$msg): ?>
-    <p>We'll email a reset link to the admin email address. The new password works for both the UTT admin and the UniGo owner login. You don't need to remember it: the email tells you.</p>
+    <p>We'll email a reset link to the admin email address. The new password works for both the UTT admin and the UniGo admin login. You don't need to remember it: the email tells you.</p>
     <form method="post"><?= csrf_field() ?><button class="btn">Email me a reset link</button></form>
   <?php elseif ($mode === 'set'): ?>
     <form method="post"><?= csrf_field() ?>

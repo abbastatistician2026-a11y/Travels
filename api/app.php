@@ -363,7 +363,8 @@ case 'pilot.home':
         'rides' => array_map(fn($r) => ['id' => (int) $r['id'], 'from' => $r['from_place'], 'to' => $r['to_place'], 'date' => $r['ride_date'], 'time' => $r['ride_time'],
             'fare' => (int) $r['pilot_fare'], 'seats_total' => (int) $r['seats_total'], 'seats_left' => (int) $r['seats_left'], 'status' => $r['status'], 'note' => $r['note'],
             'seat_prices' => $r['seat_prices'] ? json_decode($r['seat_prices'], true) : null,
-            'bookings' => count(ride_active_bookings((int) $r['id'])), 'can_request_cancel' => ride_can_request_cancel($r), 'cancel_requested' => !empty($r['cancel_req_at'])],
+            'bookings' => count(ride_active_bookings((int) $r['id'])), 'can_request_cancel' => ride_can_request_cancel($r), 'cancel_requested' => !empty($r['cancel_req_at']),
+            'share' => ride_share($r)],
             rows('SELECT * FROM rides WHERE pilot_id = ? ORDER BY ride_date DESC, id DESC LIMIT 30', [$pid])),
     ]);
 

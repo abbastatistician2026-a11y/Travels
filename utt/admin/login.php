@@ -17,7 +17,7 @@ if (is_post()) {
 <body class="login"><div class="box">
   <img src="<?= e(url('assets/img/utt-logo-wide.webp')) ?>" alt="Unicorn Travel & Tourism" style="width:100%;border-radius:12px;margin-bottom:14px">
   <h3>Admin login</h3>
-  <p style="margin-top:-4px;color:#6B7280;font-size:14px">Use the same email and password as the UniGo owner login.</p>
+  <p style="margin-top:-4px;color:#6B7280;font-size:14px">Use the same email and password as the UniGo admin login.</p>
   <?= flashes() ?>
   <?php if ($err): ?><div class="alert alert-err"><?= e($err) ?></div><?php endif; ?>
   <form method="post"><?= csrf_field() ?>

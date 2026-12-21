@@ -33,7 +33,7 @@ admin_head('Messages');
   <?php foreach ($list as $m): ?>
   <tr>
     <td class="small"><?= e(date('d M, g:i A', strtotime($m['created_at']))) ?></td>
-    <td><span class="badge"><?= e($m['recipient_label']) ?></span><br><small class="small"><?= e($m['channel'] === 'email' ? $m['recipient'] : show_phone($m['recipient'])) ?></small></td>
+    <td><span class="badge"><?= e(who_label($m['recipient_label'])) ?></span><br><small class="small"><?= e($m['channel'] === 'email' ? $m['recipient'] : show_phone($m['recipient'])) ?></small></td>
     <td><?= $m['ref'] ? '<a href="booking.php?id=' . (int) $m['booking_id'] . '">' . e($m['ref']) . '</a>' : '—' ?></td>
     <td><div class="msg-body"><?= $m['channel'] === 'email' ? '<b>' . e($m['subject']) . '</b>' : e($m['body']) ?></div><?= $m['error'] ? '<small style="color:#B91C1C">' . e($m['error']) . '</small>' : '' ?></td>
     <td><span class="badge <?= ['sent' => 'green', 'failed' => 'red'][$m['status']] ?? '' ?>"><?= e($m['status']) ?></span></td>

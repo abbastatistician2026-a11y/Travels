@@ -22,11 +22,13 @@ update "Last change" and "Next", then commit.
 - PHP: `php -l`; local sqlite copy + `php -S` (scratchpad `ci/`, `smoke4.py`, `smoke5.py`) if still present.
 - App: `export PATH=/opt/flutter/bin:$PATH; cd mobile; flutter analyze; flutter test`. No Android SDK locally → rely on CI.
 
-## Last change (2026-12-20)
-More app alerts + 1-day/1-hour reminders (schema 16 `reminded`); event titles fixed (bump, cancel by whom, Pilot released, cancel req).
-Cancel reason now shown to Pilot (push), admin booking page, passenger trip screen. In-app role-specific Terms/Privacy/Help/Cancel pages.
-Past dates/times blocked: app pickers, UTT enquiry form + `enquire.php`.
+## Last change (2026-12-21)
+Shown text says "Admin", never "owner" (internal role key stays `owner`; `who_label()` maps it). Pilot ride share: `ride_share()` (inc/rides.php),
+API rides[].share, web buttons (WhatsApp/Facebook/share sheet/copy), app `pilot/ride_share.dart` (poster image + link), OG tags on book.php?ride=.
+Separate legal pages: web `pilot-{terms,privacy,cancellation,help}.php` + passenger privacy from `inc/app_pages.php` (`app_page_web`).
+Pilot app login kept: no login screen on network error / pending account (`Session.savedLogin`, cached user).
 
 ## Next
 - User: set UPI ID in UTT admin; ask AbhiBus for B2B API (then build live search/seat map/auto-booking).
+- User: Play Console → UniGo Pilot privacy URL = /pilot-privacy.php.
 - User: add PLAY_SERVICE_ACCOUNT_JSON secret (APP-GUIDE §7b) → builds go to Play automatically; check phones register for alerts.

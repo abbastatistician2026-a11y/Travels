@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -19,8 +21,24 @@ class Session extends ChangeNotifier {
   /// 'system' (same as the phone, default), 'light' or 'dark'.
   String theme = 'system';
   String? startupError;
+  /// A login is saved on this phone (kept until Log out, app data cleared or reinstall).
+  bool savedLogin = false;
+  /// Server message when the account can't be used right now (e.g. Pilot still under review).
+  String? blockedMessage;
 
   bool get loggedIn => user != null;
+
+  static const _userKey = 'last_user_json';
+  Future<void> _cacheUser() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (user == null) {
+        await prefs.remove(_userKey);
+      } else {
+        await prefs.setString(_userKey, jsonEncode(user));
+      }
+    } catch (_) {}
+  }
 
   Future<void> start() async {
     // The showcase loading screen stays at least this long, so it can be seen.
@@ -33,7 +51,9 @@ class Session extends ChangeNotifier {
     } catch (_) {}
     Api.instance.onLoggedOut = () {
       user = null;
+      savedLogin = false;
       notifyListeners();
+      _cacheUser();
     };
     try {
       config = await Api.instance.get('config');
@@ -42,20 +62,35 @@ class Session extends ChangeNotifier {
       startupError = e.message;
     }
     String? token;
-    try {
-      token = await Api.instance.loadToken();
-    } catch (_) {
-      // Secure storage unreadable (e.g. phone restored from another device): start logged out.
+    for (var i = 0; i < 2 && token == null; i++) {
       try {
-        await Api.instance.clearToken();
-      } catch (_) {}
+        token = await Api.instance.loadToken();
+        break;
+      } catch (_) {
+        // Secure storage busy / unreadable for a moment: try once more, and never wipe the saved login here.
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+      }
     }
-    if (token != null) {
+    savedLogin = token != null && token.isNotEmpty;
+    blockedMessage = null;
+    if (savedLogin) {
       try {
         final r = await Api.instance.get('me', {'role': role.api});
         user = Map<String, dynamic>.from(r['user'] as Map);
+        await _cacheUser();
       } on ApiError catch (e) {
-        if (!e.needsLogin) startupError ??= e.message;
+        if (e.needsLogin) {
+          savedLogin = false;   // the server really ended this login
+        } else if (e.code == 'blocked') {
+          blockedMessage = e.message;
+        } else {
+          // No internet / slow server: open the app with the last known account instead of asking to log in again.
+          try {
+            final cached = (await SharedPreferences.getInstance()).getString(_userKey);
+            if (cached != null) user = Map<String, dynamic>.from(jsonDecode(cached) as Map);
+          } catch (_) {}
+          if (user == null) startupError ??= e.message;
+        }
       }
     }
     await minSplash;
@@ -76,12 +111,16 @@ class Session extends ChangeNotifier {
   Future<void> loggedInWith(Map<String, dynamic> r) async {
     await Api.instance.saveToken('${r['token']}');
     user = Map<String, dynamic>.from(r['user'] as Map);
+    savedLogin = true;
+    blockedMessage = null;
     notifyListeners();
+    await _cacheUser();
   }
 
   void setUser(Map<String, dynamic> u) {
     user = u;
     notifyListeners();
+    _cacheUser();
   }
 
   Future<void> logout() async {
@@ -90,7 +129,10 @@ class Session extends ChangeNotifier {
     } catch (_) {}
     await Api.instance.clearToken();
     user = null;
+    savedLogin = false;
+    blockedMessage = null;
     notifyListeners();
+    await _cacheUser();
   }
 
   Future<void> setTheme(String v) async {

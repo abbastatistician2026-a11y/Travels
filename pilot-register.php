@@ -101,4 +101,5 @@ page_head('Become a Pilot');
   </main>
   <?= places_datalist() ?>
 </div>
+<p class="small" style="text-align:center;margin:20px 0"><?= legal_links_html('pilot') ?></p>
 <?php page_foot();

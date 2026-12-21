@@ -28,8 +28,8 @@ if (is_post()) {
                 $t = rand_token(32);
                 setting_set('pwreset_' . $a['id'], json_encode(['h' => hash('sha256', $t), 'exp' => time() + 1800]));
                 $link = url('admin/reset.php?id=' . $a['id'] . '&t=' . $t);
-                send_email($a['email'], 'Reset your owner password — UniGo', email_layout('Reset your admin password',
-                    '<p>Hi ' . e($a['name'] ?: 'there') . ',</p><p>Someone asked to reset the admin password (UniGo owner + UTT admin) for <b>' . e($a['email']) . '</b>.</p>'
+                send_email($a['email'], 'Reset your admin password — UniGo', email_layout('Reset your admin password',
+                    '<p>Hi ' . e($a['name'] ?: 'there') . ',</p><p>Someone asked to reset the admin password (UniGo admin + UTT admin) for <b>' . e($a['email']) . '</b>.</p>'
                     . '<p><a href="' . e($link) . '" style="display:inline-block;background:#14213D;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:bold">Set a new password</a></p>'
                     . '<p style="font-size:13px;color:#6B7280">This link works once and expires in 30 minutes. If you did not ask for this, ignore this email: your password stays the same.</p>'));
             }
@@ -54,11 +54,11 @@ if (is_post()) {
 <title>Reset password — UniGo</title><link rel="icon" href="<?= e(asset('img/favicon.png')) ?>"><link rel="stylesheet" href="<?= e(asset('css/style.css')) ?>"></head>
 <body class="auth-main" style="min-height:100vh"><div class="auth-box">
   <img src="<?= e(asset('img/unigo-logo.png')) ?>" alt="UniGo" style="height:56px;margin-bottom:18px">
-  <h2>Reset owner password</h2>
+  <h2>Reset admin password</h2>
   <?php if ($err): ?><div class="alert alert-err"><?= e($err) ?></div><?php endif; ?>
   <?php if ($msg): ?><div class="alert alert-ok"><?= e($msg) ?></div><?php endif; ?>
   <?php if ($mode === 'ask' && !$msg): ?>
-    <p class="sub">We'll email a reset link to the owner email address. The new password works for both the UniGo owner login and the UTT website admin.</p>
+    <p class="sub">We'll email a reset link to the admin email address. The new password works for both the UniGo admin login and the UTT website admin.</p>
     <form method="post"><?= csrf_field() ?><button class="btn btn-gold btn-block">Email me a reset link</button></form>
   <?php elseif ($mode === 'set'): ?>
     <form method="post"><?= csrf_field() ?>

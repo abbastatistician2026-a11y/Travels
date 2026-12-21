@@ -403,7 +403,7 @@ function booking_cancel(array $b, string $by, string $reason, ?int $overridePct 
         'cancelled_at' => now(), 'cancelled_by' => $by, 'cancel_reason' => mb_substr($reason, 0, 250),
         'refund_percent' => $pct, 'refund_amount' => $amount,
         'refund_status' => $amount > 0 ? 'pending' : ($pol['paid'] > 0 ? 'none' : null),
-    ], "Cancelled by $by" . ($reason !== '' ? ' — Reason: ' . mb_substr($reason, 0, 150) : '') . ". Refund $pct% (" . money($amount) . ')', $by);
+    ], 'Cancelled by ' . who_label($by) . ($reason !== '' ? ' — Reason: ' . mb_substr($reason, 0, 150) : '') . ". Refund $pct% (" . money($amount) . ')', $by);
     if ($b['coupon_code']) coupon_use($b['coupon_code'], +1);
     // Cash trips can't charge a fee: count late cancellations by the passenger (after the limit, cash is turned off for them).
     if ($by === 'customer' && is_cash($b) && $b['pilot_id'] && $pol['hours'] < 6 && free_cancel_reason($b) === '') q('UPDATE customers SET late_cancels = late_cancels + 1 WHERE id = ?', [$b['customer_id']]);
@@ -453,6 +453,9 @@ function booking_rows(array $b, ?array $c = null, ?array $p = null, bool $forCus
     if ($p) $r['Pilot'] = implode(' — ', array_filter([$p['name'], $forCustomer ? pilot_contact_en($p) : show_phone($p['phone']), trim($p['vehicle_type'] . ' ' . $p['vehicle_model'] . ' ' . $p['vehicle_no'])]));
     return $r;
 }
+/** How an actor / recipient is shown to people: the internal "owner" role is called Admin everywhere. */
+function who_label(?string $w): string { return $w === 'owner' ? 'admin' : (string) $w; }
+
 function owner_email(array $b, string $subject, string $intro): void {
     $html = email_layout($subject, '<p>' . e($intro) . '</p>' . email_table(booking_rows($b))
         . '<p style="margin-top:16px"><a href="' . e(admin_link($b)) . '" style="background:#D4A23A;color:#0A1128;padding:10px 18px;border-radius:999px;text-decoration:none;font-weight:bold">Open in admin</a></p>');
@@ -599,7 +602,7 @@ function notify_cancelled(array $b): void {
     notify_customer($b, bi("Your UniGo booking {$b['ref']} (" . trip_line($b) . ") is cancelled. $refund", "உங்க UniGo புக்கிங் {$b['ref']} ரத்து ஆனது. $refundTa"),
         'Booking cancelled / புக்கிங் ரத்து');
     if ($p = pilot_of($b)) notify_whatsapp((int) $b['id'], $p['phone'], 'pilot', bi("UniGo trip {$b['ref']} (" . trip_line($b) . ') is CANCELLED.', "UniGo பயணம் {$b['ref']} ரத்து ஆனது."), $b['ref']);
-    owner_email($b, 'Booking cancelled by ' . $b['cancelled_by'], "Reason: {$b['cancel_reason']}. $refund");
+    owner_email($b, 'Booking cancelled by ' . who_label($b['cancelled_by']), "Reason: {$b['cancel_reason']}. $refund");
 }
 
 /** Approximate town centres (lat, lng), used for distance estimates when the customer has not pinned a point. */

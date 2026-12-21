@@ -26,7 +26,8 @@ function page_head(string $title, array $o = []): void {
   <link rel="manifest" href="<?= e(url('manifest.webmanifest')) ?>">
   <meta name="base" content="<?= e(url('')) ?>">
   <meta property="og:image" content="<?= e(url('assets/img/unigo-poster.webp')) ?>">
-  <meta property="og:title" content="UniGo — <?= e($title) ?>">
+  <meta property="og:title" content="<?= e($o['og_title'] ?? 'UniGo — ' . $title) ?>">
+  <meta property="og:description" content="<?= e($desc) ?>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="<?= e(asset('css/style.css')) ?>">
@@ -111,8 +112,9 @@ function page_foot(): void {
           <li><a href="<?= e(url('pilot-register.php')) ?>" data-i18n="pi.join">Join as Pilot</a></li>
           <li><a href="<?= e(url('help.php')) ?>" data-i18n="nav.help">Help</a></li>
           <li><a href="<?= e(url('policy.php')) ?>" data-i18n="nav.policy">Cancellation policy</a></li>
-          <li><a href="<?= e(url('terms.php')) ?>">Terms</a> · <a href="<?= e(url('privacy.php')) ?>">Privacy</a></li>
-          <li><a href="<?= e(url('admin/')) ?>">Owner login</a></li>
+          <li><a href="<?= e(url('terms.php')) ?>" data-i18n="nav.terms">Terms</a> · <a href="<?= e(url('privacy.php')) ?>" data-i18n="nav.privacy">Privacy</a></li>
+          <li><span data-i18n="nav.forPilots">For Pilots:</span> <a href="<?= e(url('pilot-terms.php')) ?>" data-i18n="nav.terms">Terms</a> · <a href="<?= e(url('pilot-privacy.php')) ?>" data-i18n="nav.privacy">Privacy</a> · <a href="<?= e(url('pilot-cancellation.php')) ?>" data-i18n="nav.cancel">Cancellation</a> · <a href="<?= e(url('pilot-help.php')) ?>" data-i18n="nav.help">Help</a></li>
+          <li><a href="<?= e(url('admin/')) ?>">Admin login</a></li>
         </ul>
       </div>
       <div>
@@ -170,7 +172,7 @@ function admin_head(string $title): void {
 </head><body class="admin">
 <header class="admin-top">
   <div class="container">
-    <a href="<?= e(url('admin/')) ?>" class="brand-light"><img src="<?= e(asset('img/unigo-mark.png')) ?>" alt=""><span>Uni<span class="gold">Go</span> <small>Owner</small></span></a>
+    <a href="<?= e(url('admin/')) ?>" class="brand-light"><img src="<?= e(asset('img/unigo-mark.png')) ?>" alt=""><span>Uni<span class="gold">Go</span> <small>Admin</small></span></a>
     <nav class="admin-nav">
       <?= $link('index.php', 'Bookings', $newB) ?>
       <?= $link('outbox.php', 'Messages', $pending) ?>
