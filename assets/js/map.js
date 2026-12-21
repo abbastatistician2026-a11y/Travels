@@ -51,11 +51,15 @@
     document.dispatchEvent(new CustomEvent('pinchange', { detail: target }));
     const input = document.getElementById(target);
     close();
-    if (input && input.value.trim().length < 5) {   // fill the address text if it is still empty
+    if (input) {   // the pin gives the street address automatically; the landmark is typed separately
+      const before = input.value;
+      input.placeholder = '…';
       try {
-        const d = await (await fetch(`${NOMI}reverse?format=json&zoom=18&lat=${ll.lat}&lon=${ll.lng}`, { headers: { 'Accept-Language': 'en' } })).json();
-        if (d.display_name) input.value = d.display_name.split(',').slice(0, 4).join(',').trim();
-      } catch { /* keep empty: user can type */ }
+        const base = (document.querySelector('meta[name=base]')?.content || location.origin + '/').replace(/\/?$/, '/');
+        const d = await (await fetch(`${base}api/app.php?a=geo.reverse&lat=${ll.lat}&lng=${ll.lng}`)).json();
+        if (d.ok && d.address && input.value === before) { input.value = d.address; input.dispatchEvent(new Event('change')); }
+      } catch { /* keep what is there: user can type */ }
+      if (target === 'address') document.getElementById('landmark')?.focus();
     }
   }
   function close() { $('#mapModal').classList.add('hidden'); document.body.style.overflow = ''; }

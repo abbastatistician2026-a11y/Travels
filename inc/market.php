@@ -250,6 +250,7 @@ function live_events(string $role, int $uid, int $since): array {
 function event_kind(array $e): string {
     $n = strtolower((string) $e['note']);
     if (str_contains($n, 'asked to cancel') || str_contains($n, 'cancellation not approved')) return 'cancelreq';   // Pilot ↔ UniGo only
+    if (str_starts_with($n, 'pilot arrived')) return 'arrived';
     if (str_starts_with($n, 'cancelled by')) return 'cancel';
     if (str_contains($n, ' released')) return 'released';   // the Pilot left the trip; it goes back to the board
     if (str_contains($n, 'refund')) return 'refund';
@@ -272,11 +273,12 @@ function event_title(array $e, string $role): string {
         'price' => 'Price update',
         'accept' => str_starts_with($n, 'passenger accepted') ? 'Passenger accepted your price' : 'Trip confirmed',
         'done' => 'Trip completed',
-        'refund', 'released' => '',
+        'refund', 'released', 'arrived' => '',
         default => $e['status'] === 'requested' ? 'New ride request' : 'Booking update' };
     return match ($k) {
         'cancelreq', 'bump' => '',
         'released' => 'Finding you another Pilot',
+        'arrived' => '📍 Your Pilot has arrived at the pickup point',
         'cancel' => in_array($actor, ['owner', 'pilot'], true) ? 'UniGo cancelled your trip' : 'Booking cancelled',
         'refund' => 'Refund update',
         'price' => 'New price for your trip',

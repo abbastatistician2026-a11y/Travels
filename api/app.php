@@ -43,6 +43,10 @@ case 'config':
         'airports' => array_map(fn($k, $v) => ['code' => $k, 'name' => $v], array_keys(cfg('airports', [])), cfg('airports', [])),
     ]);
 
+case 'geo.reverse':   // map pin → street address (the user adds a landmark)
+    if (rate_limited('geo:' . client_ip(), 30, 600)) api_fail('Too many requests. Please type the address.', 429);
+    api_ok(['address' => reverse_address((float) in_str('lat'), (float) in_str('lng'))]);
+
 case 'page':   // in-app Terms / Privacy / Help / Cancellation policy, per app
     $pg = app_page(in_str('role') === 'pilot' ? 'pilot' : 'customer', in_str('page'));
     if (!$pg) api_fail('Page not found.', 404);
@@ -201,7 +205,7 @@ case 'book':
     $needPost();
     [, $me] = api_auth('customer');
     $v = ['type' => 'shared', 'share_kind' => 'town', 'from' => '', 'to' => '', 'dir' => 'drop', 'airport' => 'MAA', 'town' => '', 'pkg' => '',
-        'date' => '', 'time' => '', 'seats' => '1', 'address' => '', 'drop_address' => '', 'addr_lat' => '', 'addr_lng' => '', 'drop_lat' => '', 'drop_lng' => '',
+        'date' => '', 'time' => '', 'seats' => '1', 'address' => '', 'landmark' => '', 'drop_address' => '', 'addr_lat' => '', 'addr_lng' => '', 'drop_lat' => '', 'drop_lng' => '',
         'offers' => '', 'flight_no' => '', 'flight_date' => '', 'flight_time' => '', 'vehicle' => 'sedan', 'ret' => '',
         'from_lat' => '', 'from_lng' => '', 'to_lat' => '', 'to_lng' => '', 'price_choice' => 'request', 'pay_choice' => 'advance',
         'offer' => '', 'extra' => '', 'coupon' => '', 'utt_ref' => '', 'name' => '', 'phone' => '', 'email' => '', 'notes' => '', 'agree' => '', 'seat_codes' => ''];
@@ -343,6 +347,8 @@ case 'pilot.home':
         'cash' => is_cash($b), 'collect' => is_cash($b) ? (int) $b['total_amount'] : 0,
         'pilot_total' => $b['pilot_fare'] !== null ? pilot_total($b) : null, 'passenger_name' => first_name((string) $b['cname']),
         'can_complete' => $b['status'] === 'paid' && pickup_ts($b) <= time() + 3600,
+        'arrived' => (bool) (((int) $b['reminded']) & 4),
+        'can_arrive' => !(((int) $b['reminded']) & 4) && pickup_ts($b) - time() <= 3 * 3600 && pickup_ts($b) - time() > -6 * 3600,
         // A Pilot cannot cancel an accepted trip — only ask UniGo (the admin approves or rejects).
         'can_decline' => false, 'can_request_cancel' => can_request_cancel($b), 'cancel_requested' => !empty($b['pilot_cancel_at'])];
     // Passengers asking to join this Pilot's rides on the way (the Pilot accepts or changes the price)
@@ -383,7 +389,17 @@ case 'pilot.location':
     if (rate_limited('loc:' . $me['id'], 30, 300)) api_fail('Too frequent', 429);
     update('pilots', (int) $me['id'], ['last_lat' => round($lat, 7), 'last_lng' => round($lng, 7), 'last_loc_at' => now(), 'online' => 1]);
     if (rate_limited('trk:' . $me['id'], 1, 600) === false) notify_tracking_started((int) $me['id']);
+    pilot_near_pickups((int) $me['id'], $lat, $lng);
     api_ok();
+
+case 'pilot.arrived':   // "I've arrived" — tells the passenger the car is at the pickup point
+    $needPost();
+    [, $me] = api_auth('pilot');
+    $b = row("SELECT * FROM bookings WHERE id = ? AND pilot_id = ? AND status IN ('paid','matched','payment_review')", [in_int('id'), $me['id']]);
+    if (!$b) api_fail('Trip not found.', 404);
+    if (pickup_ts($b) - time() > 3 * 3600) api_fail('You can say you have arrived only close to the pickup time.', 409);
+    booking_arrived($b);
+    api_ok(['message' => 'The passenger has been told you have arrived.']);
 
 case 'pilot.quote':   // counter-price (in hand) — the passenger accepts it or offers more
     $needPost();

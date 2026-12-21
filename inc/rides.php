@@ -524,3 +524,26 @@ function ride_share(array $r): ?array {
     $ta = "🚕 ஷேர் டாக்ஸி {$r['from_place']} → {$r['to_place']}\n📅 $when\n💺 $seats சீட் மீதம் · ஒரு சீட் " . money($price) . "\nUniGo-வில் சீட் புக் பண்ணுங்க 👉 $link";
     return ['url' => $link, 'price' => $price, 'when' => $when, 'text' => $en, 'text_ta' => $ta];
 }
+
+/** Address for a map pin (OpenStreetMap). Cached on disk; '' if unknown. Short, readable: house/road, area, town. */
+function reverse_address(float $lat, float $lng): string {
+    if ($lat < 5 || $lat > 38 || $lng < 67 || $lng > 99) return '';
+    $key = sprintf('%.4f,%.4f', $lat, $lng);
+    $dir = __DIR__ . '/../storage/geo';
+    $file = $dir . '/' . md5($key) . '.txt';
+    if (is_file($file)) return (string) file_get_contents($file);
+    $ctx = stream_context_create(['http' => ['timeout' => 6, 'header' => "User-Agent: UniGo-booking/1.0 (" . url('') . ")\r\nAccept-Language: en\r\n"]]);
+    $j = @file_get_contents('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&lat=' . $lat . '&lon=' . $lng, false, $ctx);
+    $d = $j ? json_decode($j, true) : null;
+    if (!is_array($d) || empty($d['address'])) return '';
+    $a = $d['address'];
+    $parts = array_filter([
+        trim(($a['house_number'] ?? '') . ' ' . ($a['road'] ?? ($a['pedestrian'] ?? ''))),
+        $a['neighbourhood'] ?? ($a['suburb'] ?? ($a['quarter'] ?? '')),
+        $a['village'] ?? ($a['town'] ?? ($a['city'] ?? ($a['county'] ?? ''))),
+        $a['postcode'] ?? '',
+    ], fn($x) => trim((string) $x) !== '');
+    $addr = mb_substr(implode(', ', array_unique($parts)) ?: (string) ($d['display_name'] ?? ''), 0, 200);
+    if ($addr !== '') { @mkdir($dir, 0775, true); @file_put_contents($file, $addr); }
+    return $addr;
+}

@@ -36,6 +36,12 @@ if (is_post()) {
         flash($err ?: 'Your request was sent to UniGo. The trip stays yours until UniGo approves.', $err ? 'err' : 'ok');
     }
 
+    if ($a === 'arrived') {
+        $b = row("SELECT * FROM bookings WHERE id = ? AND pilot_id = ? AND status IN ('paid','matched','payment_review')", [(int) post('booking_id'), $pid]);
+        if ($b && pickup_ts($b) - time() <= 3 * 3600) { booking_arrived($b); flash('The passenger has been told you have arrived.'); }
+        else flash('You can say you have arrived only close to the pickup time.', 'err');
+    }
+
     if ($a === 'complete') {
         $b = row("SELECT * FROM bookings WHERE id = ? AND pilot_id = ? AND status = 'paid'", [(int) post('booking_id'), $pid]);
         if ($b && pickup_ts($b) <= time() + 3600) { booking_complete($b, 'pilot'); flash('Trip marked completed. Thank you!'); }
@@ -150,6 +156,11 @@ page_head('Pilot app', ['noindex' => true]);
           </div>
           <div style="text-align:right">
             <?= $b['status'] === 'paid' ? status_badge('paid') : '<span class="badge" data-i18n="pa.waitPay">Waiting for payment</span>' ?>
+            <?php if (!(((int) $b['reminded']) & 4) && pickup_ts($b) - time() <= 3 * 3600 && pickup_ts($b) - time() > -6 * 3600): ?>
+              <form method="post" style="margin-top:8px"><?= csrf_field() ?><input type="hidden" name="action" value="arrived"><input type="hidden" name="booking_id" value="<?= (int) $b['id'] ?>">
+                <button class="btn btn-ghost btn-sm" data-i18n="pa.arrived">📍 I've arrived</button></form>
+            <?php elseif (((int) $b['reminded']) & 4): ?><div class="small" style="margin-top:6px" data-i18n="pa.arrivedDone">📍 Passenger told you arrived</div>
+            <?php endif; ?>
             <?php if ($b['status'] === 'paid'): ?>
               <form method="post" style="margin-top:8px" data-confirm="Mark this trip as completed?"><?= csrf_field() ?><input type="hidden" name="action" value="complete"><input type="hidden" name="booking_id" value="<?= (int) $b['id'] ?>">
                 <button class="btn btn-gold btn-sm" data-i18n="pa.complete">Trip completed</button></form>

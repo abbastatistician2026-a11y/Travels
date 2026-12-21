@@ -30,7 +30,8 @@ class _BookScreenState extends State<BookScreen> {
   late String _dir = widget.start.dir;
   late final _from = TextEditingController(text: widget.start.ride?['from'] ?? widget.start.from);
   late final _to = TextEditingController(text: widget.start.ride?['to'] ?? widget.start.to);
-  final _town = TextEditingController(), _address = TextEditingController(), _dropAddress = TextEditingController();
+  final _town = TextEditingController(), _address = TextEditingController(), _dropAddress = TextEditingController(), _landmark = TextEditingController();
+  bool _findingAddr = false;
   final _flightNo = TextEditingController(), _notes = TextEditingController(), _coupon = TextEditingController();
   final _offer = TextEditingController(), _extra = TextEditingController();
   late final _name = TextEditingController();
@@ -153,6 +154,22 @@ class _BookScreenState extends State<BookScreen> {
     if (p != null) {
       setState(() => drop ? _dropPt = p : _addrPt = p);
       _refreshFare();
+      _fillAddress(p, drop ? _dropAddress : _address);
+    }
+  }
+
+  /// The pinned spot gives the street address automatically; the passenger only adds a landmark.
+  Future<void> _fillAddress(LatLng p, TextEditingController c) async {
+    final before = c.text;
+    setState(() => _findingAddr = true);
+    try {
+      final r = await Api.instance.get('geo.reverse', {'lat': '${p.latitude}', 'lng': '${p.longitude}'});
+      final a = '${r['address'] ?? ''}';
+      if (mounted && a.isNotEmpty && c.text == before) c.text = a;
+    } catch (_) {
+      // no address found: the passenger can type it
+    } finally {
+      if (mounted) setState(() => _findingAddr = false);
     }
   }
 
@@ -163,7 +180,7 @@ class _BookScreenState extends State<BookScreen> {
       'type': _type, 'dir': _dir, 'airport': _airport, 'town': _town.text, 'pkg': _pkg,
       'from': _from.text, 'to': _to.text, 'seats': _type == 'full' ? 1 : _seats,
       'date': _date == null ? '' : ymd(_date!), 'time': _time == null ? '' : hm(_time!),
-      'address': _address.text, 'drop_address': _dropAddress.text,
+      'address': _address.text, 'landmark': _landmark.text, 'drop_address': _dropAddress.text,
       'addr_lat': _addrPt?.latitude ?? '', 'addr_lng': _addrPt?.longitude ?? '',
       'drop_lat': _dropPt?.latitude ?? '', 'drop_lng': _dropPt?.longitude ?? '',
       'from_lat': _fromPt?.latitude ?? '', 'from_lng': _fromPt?.longitude ?? '',
@@ -205,7 +222,7 @@ class _BookScreenState extends State<BookScreen> {
   @override
   void dispose() {
     _fareTimer?.cancel();
-    for (final c in [_from, _to, _town, _address, _dropAddress, _flightNo, _notes, _coupon, _offer, _extra, _name, _phone]) {
+    for (final c in [_from, _to, _town, _address, _landmark, _dropAddress, _flightNo, _notes, _coupon, _offer, _extra, _name, _phone]) {
       c.dispose();
     }
     super.dispose();
@@ -403,11 +420,19 @@ class _BookScreenState extends State<BookScreen> {
         // ---------------- Address ----------------
         TextField(controller: _address, maxLines: 2, minLines: 1,
             decoration: InputDecoration(
-              labelText: airportPickup ? context.tr('Drop address / landmark', 'இறங்கும் முகவரி / அடையாளம்') : context.tr('Pickup address / landmark', 'ஏறும் முகவரி / அடையாளம்'),
+              labelText: airportPickup ? context.tr('Drop address — tap 📍 to pin', 'இறங்கும் முகவரி — 📍 தட்டி குறிக்கவும்') : context.tr('Pickup address — tap 📍 to pin', 'ஏறும் முகவரி — 📍 தட்டி குறிக்கவும்'),
               prefixIcon: const Icon(Icons.home_outlined), errorText: _err['address'],
               suffixIcon: IconButton(tooltip: context.tr('Pin on map', 'மேப்பில் குறி'), icon: Icon(Icons.pin_drop, color: _addrPt != null ? Brand.green : Brand.gold), onPressed: () => _pin()),
             )),
+        if (_findingAddr) const Padding(padding: EdgeInsets.only(top: 6), child: LinearProgressIndicator(minHeight: 2)),
         if (_addrPt != null) Padding(padding: const EdgeInsets.only(top: 4, left: 4), child: Text(context.tr('✓ Exact spot pinned on the map', '✓ சரியான இடம் மேப்பில் குறிக்கப்பட்டது'), style: const TextStyle(color: Brand.green, fontSize: 12.5))),
+        _gap(),
+        TextField(controller: _landmark, maxLength: 100,
+            decoration: InputDecoration(
+              labelText: context.tr('Landmark (optional)', 'அடையாளம் (விருப்பம்)'),
+              hintText: context.tr('e.g. Opposite the bus stand, near the mosque', 'உதா: பஸ் ஸ்டாண்ட் எதிரில், பள்ளிவாசல் அருகில்'),
+              prefixIcon: const Icon(Icons.flag_circle_outlined), counterText: '',
+            )),
         if (_type == 'shared' || _type == 'full') ...[
           _gap(),
           TextField(controller: _dropAddress,

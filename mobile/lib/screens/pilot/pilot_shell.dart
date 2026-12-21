@@ -297,6 +297,14 @@ class _PilotShellState extends State<PilotShell> with WidgetsBindingObserver {
               icon: const Icon(Icons.navigation_outlined),
               label: Text(context.tr('Navigate', 'வழி')),
             ),
+            if (t['can_arrive'] == true)
+              FilledButton.icon(
+                  style: FilledButton.styleFrom(backgroundColor: Brand.gold, foregroundColor: Brand.navy2),
+                  onPressed: () => _arrived(t),
+                  icon: const Icon(Icons.where_to_vote),
+                  label: Text(context.tr("I've arrived", 'வந்துட்டேன்')))
+            else if (t['arrived'] == true)
+              Chip(avatar: const Icon(Icons.where_to_vote, size: 18, color: Brand.green), label: Text(context.tr('Passenger told you arrived', 'நீங்க வந்ததை பயணிக்கு சொல்லியாச்சு'))),
             if (t['can_complete'] == true)
               FilledButton.icon(
                   style: FilledButton.styleFrom(backgroundColor: Brand.green, foregroundColor: Colors.white),
@@ -322,6 +330,14 @@ class _PilotShellState extends State<PilotShell> with WidgetsBindingObserver {
                 FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(context.tr('Yes', 'ஆம்'))),
               ])) ==
       true;
+
+  Future<void> _arrived(Map t) async {
+    final r = await guard(context, () => Api.instance.post('pilot.arrived', {'id': t['id']}));
+    if (r != null && mounted) {
+      toast(context, context.tr('The passenger has been told you have arrived.', 'நீங்க வந்ததை பயணிக்கு சொல்லியாச்சு.'));
+      _load();
+    }
+  }
 
   Future<void> _complete(Map t) async {
     if (!await _confirm(context.tr('Trip completed?', 'பயணம் முடிந்ததா?'), '${t['ref']} · ${t['from']} → ${t['to']}') || !mounted) return;

@@ -11,6 +11,9 @@
 function booking_submit(array &$v, ?array $ride, callable $emailOk, callable $resolve): array {
     $errors = [];
     $v['seats'] = (int) $v['seats'];
+    // Landmark typed separately (the address itself comes from the map pin): kept with the address so the Pilot sees both.
+    $lm = trim(preg_replace('/\s+/', ' ', (string) ($v['landmark'] ?? '')));
+    if ($lm !== '' && !str_contains($v['address'], 'Landmark:')) $v['address'] = trim($v['address'], " ,") . ($v['address'] !== '' ? ' · ' : '') . 'Landmark: ' . mb_substr($lm, 0, 100);
     if (in_array($v['type'], ['shared', 'airport'], true)) {
         $v['type'] = in_array($v['share_kind'], ['drop', 'pickup'], true) ? 'airport' : 'shared';
         if ($v['type'] === 'airport') $v['dir'] = $v['share_kind'];

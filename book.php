@@ -7,7 +7,7 @@ $v = [
     'type' => get('type', 'shared'), 'from' => get('from'), 'to' => get('to'),
     'dir' => get('dir', 'drop'), 'airport' => get('airport', 'MAA'), 'town' => get('town'),
     'pkg' => get('pkg'), 'date' => get('date', date('Y-m-d', strtotime('+1 day'))), 'time' => '06:00',
-    'seats' => (int) get('seats', '1'), 'address' => '', 'drop_address' => '', 'addr_lat' => '', 'addr_lng' => '', 'drop_lat' => '', 'drop_lng' => '', 'offers' => '', 'flight_no' => '', 'flight_date' => valid_date(get('flight_date')) ? get('flight_date') : '', 'flight_time' => '',
+    'seats' => (int) get('seats', '1'), 'address' => '', 'landmark' => '', 'drop_address' => '', 'addr_lat' => '', 'addr_lng' => '', 'drop_lat' => '', 'drop_lng' => '', 'offers' => '', 'flight_no' => '', 'flight_date' => valid_date(get('flight_date')) ? get('flight_date') : '', 'flight_time' => '',
     'vehicle' => get('vehicle') === 'suv' ? 'suv' : 'sedan', 'ret' => get('ret') === '1' ? '1' : '',
     'from_lat' => get('flat'), 'from_lng' => get('flng'), 'to_lat' => get('tlat'), 'to_lng' => get('tlng'),
     'price_choice' => 'request', 'pay_choice' => pay_mode() === 'both' ? 'advance' : 'online', 'offer' => '', 'extra' => '', 'coupon' => get('coupon'), 'utt_ref' => mb_substr(get('utt_ref'), 0, 30),
@@ -192,6 +192,8 @@ page_head('Book a ride', ['body' => 'page-book'] + $og);
           <input type="hidden" name="addr_lat" id="addr_lat" value="<?= e($v['addr_lat']) ?>"><input type="hidden" name="addr_lng" id="addr_lng" value="<?= e($v['addr_lng']) ?>">
           <span class="field-msg ok map-set<?= $v['addr_lat'] !== '' ? '' : ' hidden' ?>" id="address_pin" data-i18n="bf.pinSet">✓ Location pinned on map</span>
           <?= err($errors, 'address') ?></div>
+        <div class="field"><label for="landmark" data-i18n="bf.landmark">Landmark (optional)</label>
+          <input id="landmark" name="landmark" maxlength="100" value="<?= e($v['landmark']) ?>" placeholder="e.g. Opposite the bus stand, near the mosque" data-i18n-ph="bf.landmarkPh"></div>
       </div>
       <details class="more"<?= $v['drop_address'] !== '' ? ' open' : '' ?> data-show="shared full tour">
         <summary data-i18n="bf.dropMore">+ Add exact drop point (optional)</summary>

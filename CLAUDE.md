@@ -23,10 +23,11 @@ update "Last change" and "Next", then commit.
 - App: `export PATH=/opt/flutter/bin:$PATH; cd mobile; flutter analyze; flutter test`. No Android SDK locally → rely on CI.
 
 ## Last change (2026-12-21)
-Shown text says "Admin", never "owner" (internal role key stays `owner`; `who_label()` maps it). Pilot ride share: `ride_share()` (inc/rides.php),
-API rides[].share, web buttons (WhatsApp/Facebook/share sheet/copy), app `pilot/ride_share.dart` (poster image + link), OG tags on book.php?ride=.
-Separate legal pages: web `pilot-{terms,privacy,cancellation,help}.php` + passenger privacy from `inc/app_pages.php` (`app_page_web`).
-Pilot app login kept: no login screen on network error / pending account (`Session.savedLogin`, cached user).
+"Pilot arrived": auto when Pilot's location ≤300 m from pickup (`pilot_near_pickups`, called from API pilot.location) or "I've arrived" button
+(app + web Pilot panel; API pilot.arrived) → event 'arrived' → passenger alert. Payment reminder for unpaid online trips 12 h + 3 h before pickup
+(`payment_reminders`). `bookings.reminded` bits: 1 day, 2 hour, 4 arrived, 8 pay-12h, 16 pay-3h.
+Map pin → address auto-filled (API geo.reverse, OSM Nominatim, cached in storage/geo); separate optional Landmark field (merged into address).
+Earlier today: Admin naming, ride share, Pilot legal pages, app login kept.
 
 ## Next
 - User: set UPI ID in UTT admin; ask AbhiBus for B2B API (then build live search/seat map/auto-booking).
