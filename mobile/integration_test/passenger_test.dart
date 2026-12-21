@@ -29,7 +29,7 @@ void main() {
     await waitFor(t, find.text('OK'));
     await tap(t, find.text('OK'));
 
-    await type(t, 'Pickup address / landmark', 'Bus stand');
+    await type(t, 'Pickup address — tap 📍 to pin', 'Bus stand');
     await type(t, 'Your name', 'Emulator Tester');
 
     // Mobile number is mandatory: booking without it must be refused.
@@ -57,7 +57,7 @@ void main() {
     await tap(t, find.text('Lalpet → Chennai Airport'));
     await waitFor(t, find.text('Book a Pilot ride'));
     await waitFor(t, find.text('Pickup town'));
-    await type(t, 'Pickup address / landmark', 'Lalpet bus stand');
+    await type(t, 'Pickup address — tap 📍 to pin', 'Lalpet bus stand');
     await t.testTextInput.receiveAction(TextInputAction.done);
     await scrollTo(t, find.textContaining('I agree to the Terms'));
     await tap(t, find.textContaining('I agree to the Terms'));
