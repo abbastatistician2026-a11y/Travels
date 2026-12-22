@@ -107,8 +107,8 @@ def build(name, spec):
     raw = f'{W}/{name}_mix.wav'; subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-c:a', 'pcm_f32le', raw], input=(mix.T).astype(np.float32).tobytes(), check=True)
     def lufs(p): o = subprocess.run(['ffmpeg', '-hide_banner', '-i', p, '-af', 'ebur128=peak=true', '-f', 'null', '-'], capture_output=True, text=True).stderr.split('Summary')[-1]; return float(o.split('I:')[1].split()[0]), float(o.split('Peak:')[1].split()[0])
     gdb = -11 - lufs(raw)[0]
-    for _ in range(4):  # loud master: -11 LUFS, peaks under -1.2 dB
-        subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', raw, '-af', f'volume={gdb}dB,aresample=192000,alimiter=limit=0.84:attack=3:release=60:level=0,aresample={SR}', '-c:a', 'pcm_s16le', f'{W}/{name}.wav'], check=True)
+    for _ in range(4):  # loud master: -11 LUFS, peaks under about -2 dB so AAC never clips
+        subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', raw, '-af', f'volume={gdb}dB,aresample=192000,alimiter=limit=0.76:attack=3:release=60:level=0,aresample={SR}', '-c:a', 'pcm_s16le', f'{W}/{name}.wav'], check=True)
         i, pk = lufs(f'{W}/{name}.wav'); gdb += -11 - i
     print(f'  master {i} LUFS, true peak {pk} dB')
     n = int(SR/30); mo = [float(np.sqrt((voice[k*n:(k+1)*n]**2).mean())) for k in range(N//n)]; top = np.percentile([x for x in mo if x > .01], 85); mo = [round(min(1, x/top), 2) for x in mo]

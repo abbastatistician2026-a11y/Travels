@@ -10,3 +10,7 @@ Needs: ffmpeg, Node + Playwright (Chromium), Noto Sans Tamil font, Python with n
 and a Python environment with `torch` and `parler-tts==0.2.3` (set `TTS_PY` to its python).
 The AI4Bharat model is gated: a Hugging Face read token with the model's terms accepted.
 `tts.py` is the older Microsoft-voice version (no account needed).
+
+## Cartoon ads (`ads/`)
+`AD_DIR=<work folder> TTS_PY=<python with torch, parler-tts> ads/make_ads.sh` makes `UniGo-ad-travel.mp4` and `UniGo-ad-pilot.mp4`.
+Edit the words in `ads/script.json`. Font: Baloo Thambi 2 (SIL Open Font License).

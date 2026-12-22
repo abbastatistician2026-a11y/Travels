@@ -8,7 +8,7 @@ Goal: users can do everything in the apps that the website does, simple and attr
 ## Users
 - **Passenger:** book share seat / full cab / package, see Pilot price offers and accept, pay (UPI/UTR, cash/advance, online), e-ticket, track, cancel with reason (policy-based refund).
 - **Pilot:** register (admin verifies), publish rides, request board (no passenger phone numbers), accept requests, price offers, stats/expenses, payment details (UPI/bank, optional, encrypted). Cannot cancel — asks UniGo with a reason.
-- **Admin (owner):** approve Pilots/rides/cancel requests, bookings, settings, Excel export, offers, notifications (email/WhatsApp/app push).
+- **Admin:** approve Pilots/rides/cancel requests, bookings, settings, Excel export, offers, notifications (email/WhatsApp/app push).
 
 ## Key rules
 - Auto-publish rides & requests; per-seat price; bargaining rule; seat limits sedan 4 / SUV 7.
@@ -31,7 +31,8 @@ Enquiries for flights, hotels, trains, visa, Umrah, holidays. **Bus tickets page
 Future: live bus search + instant booking once AbhiBus gives API access.
 
 ## Current status
-All above built and live. Push alerts on (Firebase project unigo-41265). Apps need the next build for in-app pages + cancel-reason view.
+All above built and live. Push alerts on (Firebase project unigo-41265). App builds upload to Play closed testing automatically.
+Ads: two cartoon videos (passenger, Pilot) in `docs/reels/UniGo-ad-*.mp4`; do not claim public Play Store download until the apps are public.
 
 ## Open / ideas
 - (add new user requests here at the start of a task; move to "Current status" when done)
