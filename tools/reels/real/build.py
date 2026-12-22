@@ -46,7 +46,7 @@ def audio():
         subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-c:a', 'pcm_f32le', f'{W}/{name}_mix.wav'], input=(np.stack([v+room, v+room])+m).T.astype(np.float32).tobytes(), check=True)
         lu = lambda p: float(subprocess.run(['ffmpeg', '-hide_banner', '-i', p, '-af', 'ebur128', '-f', 'null', '-'], capture_output=True, text=True).stderr.split('Summary')[-1].split('I:')[1].split()[0])
         g = -10.5-lu(f'{W}/{name}_mix.wav')
-        for _ in range(3): sh(['ffmpeg', '-y', '-v', 'error', '-i', f'{W}/{name}_mix.wav', '-af', f'volume={g}dB,aresample=192000,alimiter=limit=0.8:attack=4:release=80:level=0,aresample=48000', '-c:a', 'pcm_s16le', f'{W}/{name}.wav']); q = lu(f'{W}/{name}.wav'); g += -10.5-q
+        for _ in range(3): sh(['ffmpeg', '-y', '-v', 'error', '-i', f'{W}/{name}_mix.wav', '-af', f'volume={g}dB,aresample=192000,alimiter=limit=0.7:attack=4:release=80:level=0,aresample=48000', '-c:a', 'pcm_s16le', f'{W}/{name}.wav']); q = lu(f'{W}/{name}.wav'); g += -10.5-q
         print(name, total, 's', q, 'LUFS'); json.dump({'total': total, 'scenes': S}, open(f'{W}/{name}_timeline.json', 'w'), ensure_ascii=False)
 def depth():
     from transformers import pipeline; from PIL import Image, ImageFilter

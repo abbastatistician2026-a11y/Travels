@@ -23,12 +23,12 @@ update "Last change" and "Next", then commit.
 - App: `export PATH=/opt/flutter/bin:$PATH; cd mobile; flutter analyze; flutter test`. No Android SDK locally → rely on CI.
 
 ## Last change (2026-12-22)
-Two new cartoon ads (new stories, ~50 s, 1080x1920): `docs/reels/UniGo-ad-travel.mp4` (Bala phones Ahmad) and `UniGo-ad-pilot.mp4` (talking empty seat).
-Tools in `tools/reels/ads/`: `script.json` (words), `art.js` (drawing kit), `scenes.js` (one function per line), `build_audio.py` (music, mix, -11 LUFS),
-`make_ads.sh` (all in one; `AD_DIR`, `TTS_PY`; `SKIP_VOICE=1` = pictures only). Older reels stay in `docs/reels/UniGo-reel-*.mp4`.
-Voice: AI4Bharat "Prakash" (Ahmad / seat) + Microsoft Valluvar (Bala / Pilot); takes picked by Whisper. User wants loud clear voice, spoken Tamil, simple words.
+Realistic ads (~45 s, 1080x1920): `docs/reels/UniGo-real-travel.mp4`, `UniGo-real-pilot.mp4`. AI-made photos with a moving camera, quick cuts, app screens, spoken Tamil.
+User rules for ads: NO women (photo, character or voice), realistic not cartoon, talk like a person (not reading), loud voice, user will not record people.
+Tools: `tools/reels/real/` (how-to in `tools/reels/README.md`); photos and voice takes in `docs/reels/real-src/`. People's lips do not move (no lip-sync used).
+Older: cartoon ads `tools/reels/ads/`, reels `UniGo-reel-*.mp4`.
 
 ## Next
-- User: if push gives 403, reconnect GitHub / Claude GitHub App for the Travels repo, then push waiting commits.
+- User: judge the voice of the realistic ads; redo single lines if asked.
 - User: set UPI ID in UTT admin; ask AbhiBus for B2B API (then build live search/seat map/auto-booking).
 - User: Play Console → UniGo Pilot privacy URL = /pilot-privacy.php; check phones get alerts. (Play auto-upload already works.)
