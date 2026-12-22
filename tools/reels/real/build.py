@@ -3,7 +3,7 @@ import json, os, sys, glob, subprocess, numpy as np
 W = os.environ['AD_DIR']; H = os.path.dirname(os.path.abspath(__file__)); SR = 48000; rng = np.random.default_rng(3); SPEC = json.load(open(f'{H}/script.json'))
 def sh(a, **k): return subprocess.run(a, capture_output=True, check=True, **k).stdout
 def ff(p, af): return np.frombuffer(sh(['ffmpeg', '-v', 'error', '-i', p, '-af', af, '-f', 'f32le', '-ac', '1', '-ar', str(SR), '-']), np.float32).astype(float)
-TRIM = 'silenceremove=start_periods=1:start_threshold=-48dB,areverse,silenceremove=start_periods=1:start_threshold=-48dB,areverse'
+TRIM = 'silenceremove=start_periods=1:start_threshold=-48dB,areverse,silenceremove=start_periods=1:start_threshold=-48dB,areverse,silenceremove=stop_periods=-1:stop_duration=0.38:stop_threshold=-42dB'
 VOX = 'highpass=f=75,equalizer=f=250:t=q:w=1:g=-1.5,equalizer=f=3500:t=q:w=1:g=2,treble=g=2:f=8000,acompressor=threshold=-22dB:ratio=2.2:attack=10:release=140:makeup=3'  # gentle: keep the life in the voice
 def active(x): n = 960; e = np.sqrt([(x[i:i+n]**2).mean() for i in range(0, len(x)-n, n)]); return np.sqrt((e[e > e.max()*.12]**2).mean())
 tt = lambda d: np.arange(int(d*SR))/SR
