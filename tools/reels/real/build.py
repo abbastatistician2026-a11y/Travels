@@ -39,7 +39,10 @@ def audio():
         for c in (0, 1): ir = rng.standard_normal(n)*np.exp(-np.arange(n)/SR/.38); ir /= np.sqrt((ir**2).sum()); m[c] += .3*np.fft.irfft(np.fft.rfft(m[c], N+n)*np.fft.rfft(ir, N+n), N+n)[:N]
         m *= .05/np.sqrt((m**2).mean()); T = np.arange(N)/SR; m *= np.clip(T/.8, 0, 1)*np.clip((total-T)/2, 0, 1)
         on = np.convolve(np.clip(np.convolve(np.abs(v), np.ones(7200)/7200, 'same')/.03, 0, 1), np.ones(19200)/19200, 'same'); m *= 1-.6*on
-        room = rng.standard_normal(N); room = np.convolve(room, np.ones(40)/40, 'same')*.004  # soft room tone so the voices never sit in dead silence
+        room = rng.standard_normal(N); room = np.convolve(room, np.ones(90 if name == 'travel' else 30)/(90 if name == 'travel' else 30), 'same'); room *= .011*(1+.25*np.sin(2*np.pi*.13*np.arange(N)/SR))/np.sqrt((room**2).mean())  # soft room tone so the voices never sit in dead silence
+        if name == 'pilot':
+            for at in np.arange(1.5, total-4, 3.7):
+                for j in range(3): z = tt(.09); at2 = int((at+j*.14+rng.uniform(0, .5))*SR); room[at2:at2+len(z)] += .012*np.sin(2*np.pi*(3400+900*np.sin(2*np.pi*14*z))*z)*np.sin(np.pi*z/.09)
         subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-c:a', 'pcm_f32le', f'{W}/{name}_mix.wav'], input=(np.stack([v+room, v+room])+m).T.astype(np.float32).tobytes(), check=True)
         lu = lambda p: float(subprocess.run(['ffmpeg', '-hide_banner', '-i', p, '-af', 'ebur128', '-f', 'null', '-'], capture_output=True, text=True).stderr.split('Summary')[-1].split('I:')[1].split()[0])
         g = -10.5-lu(f'{W}/{name}_mix.wav')
