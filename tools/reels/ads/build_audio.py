@@ -57,7 +57,7 @@ def build(name, spec):
     t = .25; sc = []; clips = []; L = spec['lines']
     for i, l in enumerate(L):
         ai = l['who'] in ('ahmad', 'seat'); src = best(f"{name}_{l['id']}", ai, len(l['say']))
-        tune = f"rubberband=pitch=1.13:tempo={1.12*VO}:formant=shifted," if l['who'] == 'seat' else (f"rubberband=tempo={1.08*VO}," if ai else '')
+        tune = f"rubberband=pitch=1.08:tempo={1.03*VO}:formant=shifted," if l['who'] == 'seat' else (f"rubberband=tempo={1.02*VO}," if ai else '')
         x = squeeze(ff(src, tune + TRIM + ',' + EQ['ai' if ai else 'ms'])); x *= .16/active(x)
         clips.append(x); sc.append(dict(l, v0=round(t, 3), v1=round(t+len(x)/SR, 3), wipe=not l['id'].endswith('q')))
         t += len(x)/SR + (.12 if l['id'].endswith('q') else .24)
