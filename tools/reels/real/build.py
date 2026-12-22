@@ -23,11 +23,11 @@ def audio():
         t, S, C = .5, [], []
         for i, l in enumerate(L):
             f = pick(f"{name}_{l['id']}"); x = ff(f, TRIM+','+VOX); x *= .15/active(x); d = len(x)/SR; print(name, l['id'], os.path.basename(f), round(d, 1))
-            nx = L[i+1] if i+1 < len(L) else None; gap = 0 if nx is None else .85 if nx['who'] == 'voice' or nx['id'] == 'k6' else .16 if nx['who'] == l['who'] else .14 if len(l['say']) < 30 else .3
-            S.append(dict(l, v0=round(t, 3), v1=round(t+d, 3), soft=l['id'] in ('k6', 'v1', 'a7'))); C.append(x); t += d+gap
+            nx = L[i+1] if i+1 < len(L) else None; gap = 0 if nx is None else .85 if nx['who'] == 'voice' or nx['id'] == '-' else .16 if nx['who'] == l['who'] else .14 if len(l['say']) < 30 else .3
+            S.append(dict(l, v0=round(t, 3), v1=round(t+d, 3), soft=l['id'] in ('-', 'v1', '-'))); C.append(x); t += d+gap
         total = round(t+3.2, 2); N = int(total*SR); v = np.zeros(N)
         for i, (s, x) in enumerate(zip(S, C)):
-            a = int(s['v0']*SR); v[a:a+len(x)] += x; s['start'] = 0 if i == 0 else round(s['v0']-(.5 if s['soft'] and s['id'] != 'a7' else .1), 3)
+            a = int(s['v0']*SR); v[a:a+len(x)] += x; s['start'] = 0 if i == 0 else round(s['v0']-(.5 if s['soft'] and s['id'] != '-' else .1), 3)
         for i, s in enumerate(S): s['end'] = S[i+1]['start'] if i+1 < len(S) else total
         m = np.zeros((2, N)); b = 60/88; ch = [[98, 196, 246.9, 293.7, 392], [73.4, 185, 220, 293.7, 370], [82.4, 164.8, 246.9, 329.6, 392], [65.4, 164.8, 196, 261.6, 329.6]]
         for i in range(int(total/b/4)+1):
@@ -42,8 +42,8 @@ def audio():
         room = rng.standard_normal(N); room = np.convolve(room, np.ones(40)/40, 'same')*.004  # soft room tone so the voices never sit in dead silence
         subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-c:a', 'pcm_f32le', f'{W}/{name}_mix.wav'], input=(np.stack([v+room, v+room])+m).T.astype(np.float32).tobytes(), check=True)
         lu = lambda p: float(subprocess.run(['ffmpeg', '-hide_banner', '-i', p, '-af', 'ebur128', '-f', 'null', '-'], capture_output=True, text=True).stderr.split('Summary')[-1].split('I:')[1].split()[0])
-        g = -12-lu(f'{W}/{name}_mix.wav')
-        for _ in range(3): sh(['ffmpeg', '-y', '-v', 'error', '-i', f'{W}/{name}_mix.wav', '-af', f'volume={g}dB,aresample=192000,alimiter=limit=0.78:attack=4:release=80:level=0,aresample=48000', '-c:a', 'pcm_s16le', f'{W}/{name}.wav']); q = lu(f'{W}/{name}.wav'); g += -12-q
+        g = -10.5-lu(f'{W}/{name}_mix.wav')
+        for _ in range(3): sh(['ffmpeg', '-y', '-v', 'error', '-i', f'{W}/{name}_mix.wav', '-af', f'volume={g}dB,aresample=192000,alimiter=limit=0.8:attack=4:release=80:level=0,aresample=48000', '-c:a', 'pcm_s16le', f'{W}/{name}.wav']); q = lu(f'{W}/{name}.wav'); g += -10.5-q
         print(name, total, 's', q, 'LUFS'); json.dump({'total': total, 'scenes': S}, open(f'{W}/{name}_timeline.json', 'w'), ensure_ascii=False)
 def depth():
     from transformers import pipeline; from PIL import Image, ImageFilter
