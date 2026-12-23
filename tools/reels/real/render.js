@@ -1,6 +1,6 @@
 // AD_DIR=<work> node render.js travel|pilot preview | full <part> <parts>
 const {chromium}=require('playwright'),fs=require('fs'),path=require('path'),[n,mode='preview',part=0,parts=1]=process.argv.slice(2),W=process.env.AD_DIR,tl=JSON.parse(fs.readFileSync(`${W}/${n}_timeline.json`));
-const uri=(f,t)=>`data:image/${t};base64,`+fs.readFileSync(f).toString('base64'),med={};for(const g of tl.scenes.flatMap(s=>s.img.split(',')))med[g]??=[uri(`${W}/img/${g}_x.jpg`,'jpeg'),uri(`${W}/img/${g}_d.png`,'png')];
+const uri=(f,t)=>`data:image/${t};base64,`+fs.readFileSync(f).toString('base64'),med={};for(const g of tl.scenes.flatMap(s=>s.img.split(',')))med[g]??=uri(`${W}/img/${g}_x.jpg`,'jpeg');
 (async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']}),p=await(await b.newContext({viewport:{width:1080,height:1920}})).newPage();p.on('pageerror',e=>console.log('ERR',e.message));
 await p.goto('file://'+path.resolve(__dirname,'ad.html'));await p.evaluate(([n,t,m])=>init(n,t,m),[n,tl,med]);await p.evaluate(()=>document.fonts.ready);
 const shot=async(t,f,q)=>{await p.evaluate(async t=>{render(t);await Promise.all([...document.images].map(i=>i.decode().catch(()=>0)))},t);await p.screenshot({path:f,type:'jpeg',quality:q})};
