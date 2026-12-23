@@ -34,8 +34,7 @@ Future: live search + instant booking needs partner access (AbhiBus for bus, an 
 
 ## Current status
 All above built and live. Push alerts on (Firebase project unigo-41265). App builds upload to Play closed testing automatically.
-Ads: realistic photo-style videos of two men talking in spoken Tamil (men only, passenger + Pilot) in `docs/reels/UniGo-real-*.mp4`; older cartoon ads `UniGo-ad-*.mp4`. Do not claim public Play Store download until the apps are public.
+Ads: realistic photo-style videos of two men talking in spoken Tamil (men only, passenger + Pilot) in `docs/reels/UniGo-real-*.mp4` (travel, pilot, airport, stand); older cartoon ads `UniGo-ad-*.mp4`. Do not claim public Play Store download until the apps are public.
 
 ## Open / ideas
-- Two more realistic ads (airport at night: father + Ahmad; taxi stand: Ahmad + Selvam) — in progress.
 - (add new user requests here at the start of a task; move to "Current status" when done)

@@ -24,16 +24,16 @@ update "Last change" and "Next", then commit.
 - App: `export PATH=/opt/flutter/bin:$PATH; cd mobile; flutter analyze; flutter test`. No Android SDK locally → rely on CI.
 
 ## Last change (2026-12-23)
+Second pair of realistic ads finished (airport at night; taxi stand), 55 s and 53 s, about -9 LUFS. Before that:
 UTT: train and flight booking pages, PIN code pickup/drop for bus, all-India stations and world airports with search; fixed home booking tabs that had fallen outside the card. Tested on MariaDB + SQLite, live checked.
 UTT deploy job often fails with "Timeout (control socket)": rerun failed jobs.
 Station list is an older public one with renamed stations fixed by hand (`RN` in build_places.py); add newer stations in `XJ`.
 
 ## Ads (rules from user)
 NO women (photo, character or voice), realistic not cartoon, talk like a person (not reading), spoken Tamil spelling, loud voice, user will not record people.
-Done: `docs/reels/UniGo-real-travel.mp4`, `UniGo-real-pilot.mp4`. Tools: `tools/reels/real/`, how-to in `tools/reels/README.md`.
-In progress: second pair, `script2.json` + `ad2.js` (voices ready, photos being generated in the session scratchpad) → `UniGo-real-airport.mp4`, `UniGo-real-stand.mp4`.
+Done: `docs/reels/UniGo-real-{travel,pilot,airport,stand}.mp4`. Tools: `tools/reels/real/`, how-to in `tools/reels/README.md`.
 
 ## Next
-- Finish the second pair of ads.
+- User: judge the four realistic ads (voices, script); change only what they ask.
 - User: set UPI ID in UTT admin; ask AbhiBus for B2B API; choose rail/flight partners for live fares.
 - User: Play Console → UniGo Pilot privacy URL = /pilot-privacy.php; check phones get alerts.
