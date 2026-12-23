@@ -8,7 +8,8 @@ update "Last change" and "Next", then commit.
 - Web (PHP 8 + MySQL, Hostinger): root `*.php`, `inc/` (logic; `bootstrap.php` loads all), `admin/`, `pilot/`, `api/app.php` (app API), `assets/js/i18n.js` (Tamil).
 - DB: `sql/schema.sql` + `inc/migrate.php` (`SCHEMA_VERSION`, now 16 — bump when adding columns/tables).
 - Apps (Flutter, `mobile/`): flavors `passenger` (UniGo) and `pilot` (UniGo Pilot). `lib/core` (api, session, alerts), `lib/ui` (theme, widgets), `lib/screens`.
-- UTT site: `utt/` (bus tickets: `bus.php`, `bus-ticket.php`, `inc/bus.php`, admin card in `admin/enquiry.php`; table `utt_bus` auto-created). Reels: `tools/reels/`, ads: `tools/reels/ads/`. Guides: `docs/`.
+- UTT site: `utt/`. Bus/train/flight tickets: `bus.php`, `train.php`, `flight.php` → `inc/trip_page.php`; rules per kind in `TRIP_MODES` (`inc/bus.php`); customer page `bus-ticket.php`; admin card `admin/enquiry.php`; table `utt_bus` (column `mode`).
+  Places: `inc/places.php`, `places.php`, `assets/js/places.js`, data in `utt/data/` built by `utt/tools/build_places.py` (sources in `utt/data/README.md`); loads itself into `utt_places`, or open `/places.php?load=1`. Reels: `tools/reels/`, ads: `tools/reels/ads/`. Guides: `docs/`.
 
 ## Rules
 - Branch `claude/upbeat-maxwell-3u9v4o`; push only there; no PR unless asked.
@@ -23,12 +24,16 @@ update "Last change" and "Next", then commit.
 - App: `export PATH=/opt/flutter/bin:$PATH; cd mobile; flutter analyze; flutter test`. No Android SDK locally → rely on CI.
 
 ## Last change (2026-12-23)
-Realistic ads redone (~50 s, 1080x1920): `docs/reels/UniGo-real-travel.mp4`, `UniGo-real-pilot.mp4`. New photos (Z-Image-Turbo), new script (two men talking), new edge-tts voices, about 5 dB louder on phone speakers.
-User rules for ads: NO women (photo, character or voice), realistic not cartoon, talk like a person (not reading), spoken Tamil spelling, loud voice, user will not record people.
-Tools: `tools/reels/real/` (how-to in `tools/reels/README.md`); photos and voice takes in `docs/reels/real-src/`. People's lips do not move (no lip-sync used).
-Older: cartoon ads `tools/reels/ads/`, reels `UniGo-reel-*.mp4`.
+UTT: train and flight booking pages, PIN code pickup/drop for bus, all-India stations and world airports with search; fixed home booking tabs that had fallen outside the card. Tested on MariaDB + SQLite, live checked.
+UTT deploy job often fails with "Timeout (control socket)": rerun failed jobs.
+Station list is an older public one with renamed stations fixed by hand (`RN` in build_places.py); add newer stations in `XJ`.
+
+## Ads (rules from user)
+NO women (photo, character or voice), realistic not cartoon, talk like a person (not reading), spoken Tamil spelling, loud voice, user will not record people.
+Done: `docs/reels/UniGo-real-travel.mp4`, `UniGo-real-pilot.mp4`. Tools: `tools/reels/real/`, how-to in `tools/reels/README.md`.
+In progress: second pair, `script2.json` + `ad2.js` (voices ready, photos being generated in the session scratchpad) → `UniGo-real-airport.mp4`, `UniGo-real-stand.mp4`.
 
 ## Next
-- User: judge the voice of the realistic ads; redo single lines if asked.
-- User: set UPI ID in UTT admin; ask AbhiBus for B2B API (then build live search/seat map/auto-booking).
-- User: Play Console → UniGo Pilot privacy URL = /pilot-privacy.php; check phones get alerts. (Play auto-upload already works.)
+- Finish the second pair of ads.
+- User: set UPI ID in UTT admin; ask AbhiBus for B2B API; choose rail/flight partners for live fares.
+- User: Play Console → UniGo Pilot privacy URL = /pilot-privacy.php; check phones get alerts.
