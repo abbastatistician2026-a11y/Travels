@@ -16,15 +16,15 @@ update "Last change" and "Next", then commit.
 - Never commit `inc/config.php` / `utt/inc/config.php`. Never ask for keys/tokens in chat; user adds secrets (GitHub vars, admin upload).
 - Sensitive data sealed with `seal()/unseal()` (`inc/push.php`). Keep user email private.
 - Every text: English + Tamil (`context.tr(en, ta)` in app, `data-i18n` on web).
-- Commit trailer: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` + `Claude-Session:` line. No model names in commits.
+- Commit trailer: `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>` + `Claude-Session:` line. No model names in commits.
 
 ## Testing (cheap first)
 - PHP: `php -l`; local sqlite copy + `php -S` (scratchpad `ci/`, `smoke4.py`, `smoke5.py`) if still present.
 - App: `export PATH=/opt/flutter/bin:$PATH; cd mobile; flutter analyze; flutter test`. No Android SDK locally → rely on CI.
 
-## Last change (2026-12-22)
-Realistic ads (~45 s, 1080x1920): `docs/reels/UniGo-real-travel.mp4`, `UniGo-real-pilot.mp4`. AI-made photos with a moving camera, quick cuts, app screens, spoken Tamil.
-User rules for ads: NO women (photo, character or voice), realistic not cartoon, talk like a person (not reading), loud voice, user will not record people.
+## Last change (2026-12-23)
+Realistic ads redone (~50 s, 1080x1920): `docs/reels/UniGo-real-travel.mp4`, `UniGo-real-pilot.mp4`. New photos (Z-Image-Turbo), new script (two men talking), new edge-tts voices, about 5 dB louder on phone speakers.
+User rules for ads: NO women (photo, character or voice), realistic not cartoon, talk like a person (not reading), spoken Tamil spelling, loud voice, user will not record people.
 Tools: `tools/reels/real/` (how-to in `tools/reels/README.md`); photos and voice takes in `docs/reels/real-src/`. People's lips do not move (no lip-sync used).
 Older: cartoon ads `tools/reels/ads/`, reels `UniGo-reel-*.mp4`.
 
