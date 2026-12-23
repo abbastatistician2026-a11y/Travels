@@ -135,6 +135,8 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
   <div id="mobileDrawer" class="hidden lg:hidden bg-white dark:bg-brand-navy border-b border-slate-200 dark:border-brand-royalLight/30 px-6 py-5 space-y-3.5 shadow-xl">
     <a href="#booking-engine" onclick="toggleMobileDrawer()" class="block text-slate-800 dark:text-slate-100 font-bold py-1">Booking Desk (Flights, Trains, Buses)</a>
     <?php if (on('bus_show')): ?><a href="<?= e(url('bus.php')) ?>" class="block text-brand-sunset font-black py-1"><i class="fa-solid fa-bus text-xs"></i> Book Bus Tickets</a><?php endif; ?>
+    <?php if (on('train_show')): ?><a href="<?= e(url('train.php')) ?>" class="block text-brand-sunset font-black py-1"><i class="fa-solid fa-train-subway text-xs"></i> Book Train Tickets</a><?php endif; ?>
+    <?php if (on('flight_show')): ?><a href="<?= e(url('flight.php')) ?>" class="block text-brand-sunset font-black py-1"><i class="fa-solid fa-plane text-xs"></i> Book Flight Tickets</a><?php endif; ?>
     <a href="#destinations" onclick="toggleMobileDrawer()" class="block text-slate-800 dark:text-slate-100 font-bold py-1">Curated Holiday Packages</a>
     <?php if (on('reel_show')): ?><a href="#video-reels" onclick="toggleMobileDrawer()" class="block text-brand-sunset font-bold py-1"><i class="fa-solid fa-play text-xs"></i> Experience Reel</a><?php endif; ?>
     <a href="#visa-desk" onclick="toggleMobileDrawer()" class="block text-slate-800 dark:text-slate-100 font-bold py-1">Visa Application Support</a>
@@ -188,7 +190,7 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
                 . '<div class="flex items-center gap-2 mt-1"><i class="' . $icon . ' text-sm"></i>' . $input . '</div></div>';
         };
         $inp = 'w-full bg-transparent text-slate-800 dark:text-white font-bold text-sm focus:outline-none';
-        $text = fn($id, $label, $ph, $value = '') => '<input type="text" id="' . $id . '" data-label="' . e($label) . '" value="' . e($value) . '" placeholder="' . e($ph) . '" class="' . $inp . '">';
+        $text = fn($id, $label, $ph, $value = '', $find = '') => '<input type="text" id="' . $id . '" data-label="' . e($label) . '" value="' . e($value) . '" placeholder="' . e($ph) . '" class="' . $inp . '"' . ($find ? ' data-place="' . $find . '" autocomplete="off" maxlength="80"' : '') . '>';
         $date = fn($id, $label) => '<input type="date" id="' . $id . '" min="' . date('Y-m-d') . '" data-label="' . e($label) . '" class="' . $inp . '">';
         $sel = function ($id, $label, array $opts) use ($inp) {
             $h = '<select id="' . $id . '" data-label="' . e($label) . '" class="' . $inp . ' cursor-pointer">';
@@ -197,8 +199,8 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
         };
         ?>
         <div id="tab-panel-flight" class="tab-panel grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <?= $field('Departure City', 'fa-solid fa-location-dot text-brand-cyan', $text('flightFrom', 'From', 'Chennai (MAA) / Trichy', 'Chennai (MAA)')) ?>
-          <?= $field('Destination City', 'fa-solid fa-plane-arrival text-brand-sunset', $text('flightTo', 'To', 'Muscat (MCT) / Dubai')) ?>
+          <?= $field('Departure City', 'fa-solid fa-location-dot text-brand-cyan', $text('flightFrom', 'From', 'City, airport or code', 'Chennai (MAA)', 'air')) ?>
+          <?= $field('Destination City', 'fa-solid fa-plane-arrival text-brand-sunset', $text('flightTo', 'To', 'City, airport or code', '', 'air')) ?>
           <?= $field('Journey Date', 'fa-regular fa-calendar-days text-brand-cyan', $date('flightDate', 'Date')) ?>
           <?= $field('Class &amp; Passengers', 'fa-solid fa-user-group text-brand-sunset', $sel('flightClass', 'Passengers', ['1 Adult, Economy', '2 Adults, Economy', 'Family (2 Adults + Children)', 'Business / VIP Class'])) ?>
           <div class="sm:col-span-2 lg:col-span-4 flex items-center gap-4 text-xs text-slate-600 dark:text-slate-300 font-bold">
@@ -213,7 +215,6 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
           <?= $field('Check-out', 'fa-regular fa-calendar-days text-brand-cyan', $date('hotelOut', 'Check-out')) ?>
           <?= $field('Rooms &amp; Guests', 'fa-solid fa-bed text-brand-sunset', $sel('hotelRooms', 'Rooms', ['1 Room, 2 Adults', '1 Room, 1 Adult', '2 Rooms, Family', 'Group (3+ rooms)'])) ?>
         </div>
-        </div>
         <div id="tab-panel-packages" class="tab-panel hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <?= $field('Destination', 'fa-solid fa-map-location-dot text-brand-cyan', $sel('pkgDestination', 'Destination', array_merge(array_column($packages, 'title'), ['Other / Custom destination']))) ?>
           <?= $field('Holiday Style', 'fa-solid fa-compass text-brand-sunset', $sel('pkgStyle', 'Style', ['Family Leisure & Sightseeing', 'Honeymoon & Couple Getaway', 'Corporate & Group Tour', 'Custom Tailor-Made Plan'])) ?>
@@ -227,14 +228,14 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
           <?= $field('Planned Travel Date', 'fa-regular fa-calendar-days text-emerald-400', $date('visaDate', 'Travel date')) ?>
         </div>
         <div id="tab-panel-train" class="tab-panel hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <?= $field('Boarding Station', 'fa-solid fa-train text-brand-cyan', $text('trainFrom', 'From', 'Chennai Central (MAS)', 'Chennai Central (MAS)')) ?>
-          <?= $field('Destination Station', 'fa-solid fa-map-pin text-brand-sunset', $text('trainTo', 'To', 'Bengaluru / Delhi / Mumbai')) ?>
+          <?= $field('Boarding Station', 'fa-solid fa-train text-brand-cyan', $text('trainFrom', 'From', 'Station name or code', 'MGR Chennai Central (MAS)', 'rail')) ?>
+          <?= $field('Destination Station', 'fa-solid fa-map-pin text-brand-sunset', $text('trainTo', 'To', 'Station name or code', '', 'rail')) ?>
           <?= $field('Journey Date', 'fa-regular fa-calendar-days text-brand-cyan', $date('trainDate', 'Date')) ?>
           <?= $field('Service &amp; Quota', 'fa-solid fa-ticket text-brand-sunset', $sel('trainClass', 'Class', ['Vande Bharat Express (Chair Car / Exec)', 'AC 3-Tier / 2-Tier Express', 'Sleeper Class', 'Tatkal / Premium Berth Assistance'])) ?>
         </div>
         <div id="tab-panel-bus" class="tab-panel hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <?= $field('Boarding Location', 'fa-solid fa-bus text-brand-cyan', $text('busFrom', 'From', 'Chennai / Trichy / Chidambaram', 'Chidambaram')) ?>
-          <?= $field('Destination City', 'fa-solid fa-map-pin text-brand-sunset', $text('busTo', 'To', 'Bengaluru / Coimbatore / Hyderabad')) ?>
+          <?= $field('Boarding Location', 'fa-solid fa-bus text-brand-cyan', $text('busFrom', 'From', 'Town, area or PIN code', 'Chidambaram, Tamil Nadu', 'bus')) ?>
+          <?= $field('Destination City', 'fa-solid fa-map-pin text-brand-sunset', $text('busTo', 'To', 'Town, area or PIN code', '', 'bus')) ?>
           <?= $field('Departure Date', 'fa-regular fa-calendar-days text-brand-cyan', $date('busDate', 'Date')) ?>
           <?= $field('Coach Preference', 'fa-solid fa-shield text-brand-sunset', $sel('busType', 'Coach', ['AC Multi-Axle Sleeper', 'AC Sleeper (2+1)', 'Non-AC Sleeper', 'Any available'])) ?>
         </div>
@@ -591,10 +592,10 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
       <div>
         <h4 class="text-sm font-black text-white mb-3 font-display">Travel Services</h4>
         <ul class="space-y-2">
-          <li><a href="#booking-engine" onclick="switchSearchTab('flight')" class="hover:text-brand-cyan">Domestic &amp; International Air Tickets</a></li>
+          <li><a href="<?= e(on('flight_show') ? url('flight.php') : '#booking-engine') ?>" class="hover:text-brand-cyan">Domestic &amp; International Air Tickets</a></li>
           <li><a href="#visa-desk" class="hover:text-brand-cyan">Visa Assistance</a></li>
           <?php if (on('umrah_show')): ?><li><a href="#umrah-sanctuary" class="hover:text-brand-amber">Umrah Pilgrimage</a></li><?php endif; ?>
-          <li><a href="#booking-engine" onclick="switchSearchTab('train')" class="hover:text-brand-cyan">Train Reservations</a></li>
+          <li><a href="<?= e(on('train_show') ? url('train.php') : '#booking-engine') ?>" class="hover:text-brand-cyan">Train Reservations</a></li>
           <li><a href="<?= e(on('bus_show') ? url('bus.php') : '#booking-engine') ?>" class="hover:text-brand-cyan">Bus Tickets (any route)</a></li>
           <?php if (on('unigo_show')): ?><li><a href="<?= e(unigo_link()) ?>" target="_blank" rel="noopener" class="hover:text-brand-amber">🚖 UniGo Airport Taxi</a></li><?php endif; ?>
         </ul>
@@ -657,9 +658,11 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
   window.UTT = {
     wa: <?= json_encode(digits_intl($wa)) ?>,
     enquireUrl: <?= json_encode(url('enquire.php')) ?>,
-    busUrl: <?= json_encode(on('bus_show') ? url('bus.php') : '') ?>
+    tripUrl: <?= json_encode(array_map(fn($m) => on($m['show']) ? url($m['page']) : '', TRIP_MODES)) ?>
   };
 </script>
-<script src="<?= e(url('assets/js/utt.js')) ?>"></script>
+<script>window.PLACES_URL = <?= json_encode(url('places.php')) ?>;</script>
+<script src="<?= e(url('assets/js/places.js')) ?>?v=<?= filemtime(ROOT . '/assets/js/places.js') ?>"></script>
+<script src="<?= e(url('assets/js/utt.js')) ?>?v=<?= filemtime(ROOT . '/assets/js/utt.js') ?>"></script>
 </body>
 </html>

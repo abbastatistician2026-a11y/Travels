@@ -9,10 +9,10 @@ DirectoryIndex index.php index.html
   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
   RewriteCond %{REQUEST_URI} !^/\.well-known/
   RewriteRule (^|/)\. - [F]
-  RewriteRule ^(inc|sql|storage|tools)(/|$) - [F]
+  RewriteRule ^(inc|sql|storage|tools|data)(/|$) - [F]
 </IfModule>
 
-<FilesMatch "\.(sqlite|log|md|sql)$">
+<FilesMatch "\.(sqlite|log|md|sql|gz)$">
   <IfModule mod_authz_core.c>
     Require all denied
   </IfModule>

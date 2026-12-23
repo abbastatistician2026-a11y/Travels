@@ -14,6 +14,14 @@ const GROUPS = [
         'upi_id'   => ['UPI ID for customer payments (e.g. name@okaxis — empty = pay on WhatsApp/call)', 'text'],
         'upi_name' => ['Name shown in the UPI app', 'text'],
     ],
+    'Train tickets page (train.php)' => [
+        'train_show' => ['Show the Train tickets page and menu link', 'toggle'],
+        'train_note' => ['Text under the title', 'area'],
+    ],
+    'Flight tickets page (flight.php)' => [
+        'flight_show' => ['Show the Flight tickets page and menu link', 'toggle'],
+        'flight_note' => ['Text under the title', 'area'],
+    ],
     'Top of the page' => [
         'announcement'  => ['Announcement bar (empty = hidden)', 'text'],
         'topbar_label'  => ['Top bar label', 'text'],

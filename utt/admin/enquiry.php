@@ -3,7 +3,8 @@ require dirname(__DIR__) . '/inc/bootstrap.php';
 admin_require();
 $q = row('SELECT * FROM utt_enquiries WHERE id = ?', [(int) get('id')]);
 if (!$q) { http_response_code(404); exit('Not found'); }
-$bus = $q['service'] === 'bus' ? bus_for_enquiry((int) $q['id']) : null;
+$bus = isset(TRIP_MODES[$q['service']]) ? bus_for_enquiry((int) $q['id']) : null;
+$m = trip_mode($bus);
 if ($bus && is_post() && post('action') === 'bus') {
     csrf_check();
     $f = fn($k, $n = 120) => mb_substr(post($k), 0, $n);
@@ -28,8 +29,8 @@ if ($bus && is_post() && post('action') === 'bus') {
             bus_mail_customer($q, $bus, $send === 'fare' ? 'fare' : 'booked');
             $first = explode(' ', $q['name'])[0];
             $msg = $send === 'fare'
-                ? "Hello $first, your bus fare for {$bus['from_city']} → {$bus['to_city']} is " . money($data['fare']) . ". Confirm & pay here: " . bus_link($q, $bus) . "\nவணக்கம் $first, உங்கள் பஸ் கட்டணம் " . money($data['fare']) . ". இங்கே உறுதி செய்யுங்கள்."
-                : "Hello $first, your bus ticket is confirmed! PNR {$data['pnr']}. e-Ticket: " . bus_link($q, $bus) . "\nவணக்கம் $first, உங்கள் பஸ் டிக்கெட் உறுதி! PNR {$data['pnr']}.";
+                ? "Hello $first, your {$m['word']} fare for {$bus['from_city']} → {$bus['to_city']} is " . money($data['fare']) . ". Confirm & pay here: " . bus_link($q, $bus) . "\nவணக்கம் $first, உங்கள் {$m['ta']} கட்டணம் " . money($data['fare']) . ". இங்கே உறுதி செய்யுங்கள்."
+                : "Hello $first, your {$m['word']} ticket is confirmed! PNR {$data['pnr']}. e-Ticket: " . bus_link($q, $bus) . "\nவணக்கம் $first, உங்கள் {$m['ta']} டிக்கெட் உறுதி! PNR {$data['pnr']}.";
             $_SESSION['bus_wa'] = wa_link($q['phone'], $msg);
             flash(($send === 'fare' ? 'Fare sent' : 'Ticket sent') . ($q['email'] ? ' by email' : '') . '. Now tap “Send on WhatsApp” below.');
         } else flash('Saved.');
@@ -58,7 +59,7 @@ $msgs = [
 if (on('unigo_show') && in_array($q['service'], ['flight', 'umrah'], true)) {
     $msgs['UniGo taxi'] = "Hello $first, need a taxi to the airport? Book your UniGo airport drop/pickup here — your flight reference {$q['ref']} is already filled in for your coupon: " . unigo_link($q);
 }
-if ($bus) $msgs['Bus page link'] = 'Hello ' . $first . ', track your bus booking ' . $q['ref'] . ' here: ' . bus_link($q, $bus);
+if ($bus) $msgs['Booking page link'] = 'Hello ' . $first . ', track your ' . $m['word'] . ' booking ' . $q['ref'] . ' here: ' . bus_link($q, $bus);
 $busWa = $_SESSION['bus_wa'] ?? null; unset($_SESSION['bus_wa']);
 admin_head('Enquiry ' . $q['ref']);
 ?>
@@ -83,7 +84,7 @@ admin_head('Enquiry ' . $q['ref']);
       </dl></div>
     <div class="card"><h3>Quick WhatsApp messages</h3>
       <p class="small">Opens WhatsApp with the message ready to send.</p>
-      <div class="row-actions"><?php foreach ($msgs as $label => $m): ?><a class="btn ghost sm" target="_blank" rel="noopener" href="<?= e(wa_link($q['phone'], $m)) ?>"><?= e($label) ?></a><?php endforeach; ?></div>
+      <div class="row-actions"><?php foreach ($msgs as $label => $text): ?><a class="btn ghost sm" target="_blank" rel="noopener" href="<?= e(wa_link($q["phone"], $text)) ?>"><?= e($label) ?></a><?php endforeach; ?></div>
       <?php if (isset($msgs['UniGo taxi'])): ?>
         <p class="small" style="margin-top:10px">🚖 Once the flight is booked, give the customer a UniGo airport-taxi coupon:
           <a href="<?= e(rtrim(st('unigo_url'), '/') . '/admin/coupons.php?' . http_build_query(['phone' => substr($q['phone'], -10), 'utt' => $q['ref']])) ?>" target="_blank" rel="noopener">open UniGo admin → Coupons (pre-filled)</a>.</p>
@@ -93,28 +94,28 @@ admin_head('Enquiry ' . $q['ref']);
   <div>
   <?php if ($bus): $pax = json_decode($bus['passengers'], true) ?: []; ?>
   <form method="post" enctype="multipart/form-data" class="card" style="border:2px solid #f97316"><?= csrf_field() ?><input type="hidden" name="action" value="bus">
-    <h3>🚌 Bus ticket</h3>
+    <h3><?= $m['emoji'] ?> <?= $m['Word'] ?> ticket</h3>
     <?php if ($busWa): ?><p><a class="btn green" target="_blank" rel="noopener" href="<?= e($busWa) ?>">Send on WhatsApp</a></p><?php endif; ?>
     <p class="small"><b><?= e($bus['from_city']) ?> → <?= e($bus['to_city']) ?></b>, <?= e(date('D d M Y', strtotime($bus['travel_date']))) ?><?= $bus['return_date'] ? ' · return ' . e(date('d M', strtotime($bus['return_date']))) : '' ?>
-      · <?= (int) $bus['seats'] ?> seat(s) · <?= e(BUS_TYPES[$bus['bus_type']] ?? '') ?> · <?= e(BUS_SLOTS[$bus['time_slot']] ?? '') ?> · <?= e(BUS_SEATS[$bus['seat_pref']] ?? '') ?>
-      <?= $bus['boarding'] ? '<br>Boarding near: ' . e($bus['boarding']) : '' ?><?= $bus['dropping'] ? ' · Drop near: ' . e($bus['dropping']) : '' ?></p>
+      · <?= (int) $bus['seats'] ?> passenger(s) · <?= e(trip_choices($bus)) ?>
+      <?php foreach (array_filter(['Pickup point' => $bus['boarding'], 'Dropping point' => $bus['dropping']]) as $k => $p): ?><br>📍 <?= $k ?>: <b><?= e($p) ?></b> <a href="<?= e(place_map_link($p)) ?>" target="_blank" rel="noopener">map ↗</a><?php endforeach; ?></p>
     <table style="width:100%;font-size:13px;margin-bottom:8px"><?php foreach ($pax as $i => $p): ?><tr><td><?= $i + 1 ?>.</td><td><b><?= e($p['name']) ?></b></td><td><?= (int) $p['age'] ?></td><td><?= e(BUS_GENDERS[$p['gender']] ?? '') ?></td></tr><?php endforeach; ?></table>
     <?php if ($bus['paid_at']): ?><p class="alert alert-ok">💰 Customer says paid — UTR <b><?= e($bus['utr']) ?></b> (<?= e(date('d M g:i A', strtotime($bus['paid_at']))) ?>). Check your bank/UPI app, then book.</p>
     <?php elseif ($bus['confirmed_at']): ?><p class="alert alert-ok">✅ Customer confirmed the fare (<?= e(date('d M g:i A', strtotime($bus['confirmed_at']))) ?>), payment pending.</p><?php endif; ?>
-    <p class="small">1) Find the bus on the <a href="https://busbiz.abhibus.com/login" target="_blank" rel="noopener"><b>AbhiBus agent portal ↗</b></a>. 2) Send the fare. 3) After payment, book it there and send the ticket.
+    <p class="small">1) Find the <?= $m['word'] ?> on <?= $m['portal'][1] ? 'the <a href="' . e($m['portal'][1]) . '" target="_blank" rel="noopener"><b>' . e($m['portal'][0]) . ' ↗</b></a>' : 'your ' . e($m['portal'][0]) ?>. 2) Send the fare. 3) After payment, book it there and send the ticket.
       Customer page: <a href="<?= e(bus_link($q, $bus)) ?>" target="_blank" rel="noopener">open ↗</a></p>
-    <label>Bus options / message to customer<textarea name="offer_note" rows="3" placeholder="e.g. SRS Travels, AC Sleeper 2+1, 9:30 PM from Koyambedu, lower berths 2 × ₹950"><?= e($bus['offer_note'] ?? '') ?></textarea></label>
+    <label><?= $m['Word'] ?> options / message to customer<textarea name="offer_note" rows="3" placeholder="<?= e(['bus' => 'e.g. SRS Travels, AC Sleeper 2+1, 9:30 PM from Koyambedu, lower berths 2 × ₹950', 'train' => 'e.g. 12007 Shatabdi, CC, 5:50 AM, available, 2 × ₹1,090', 'flight' => 'e.g. Air India Express IX 549, 8:15 PM, direct, 30 kg baggage, 2 × ₹14,500'][$m['word']]) ?>"><?= e($bus['offer_note'] ?? '') ?></textarea></label>
     <div class="grid2">
       <label>Total fare (₹, incl. your service fee)<input name="fare" type="number" min="0" value="<?= e($bus['fare'] ?? '') ?>"></label>
-      <label>Operator<input name="operator" value="<?= e($bus['operator']) ?>" placeholder="e.g. SRS Travels"></label>
-      <label>Coach<input name="coach" value="<?= e($bus['coach']) ?>" placeholder="e.g. AC Sleeper 2+1"></label>
-      <label>Seat numbers<input name="seat_nos" value="<?= e($bus['seat_nos']) ?>" placeholder="e.g. L3, L4"></label>
+      <label><?= ['bus' => 'Operator', 'train' => 'Train no. & name', 'flight' => 'Airline & flight no.'][$m['word']] ?><input name="operator" value="<?= e($bus['operator']) ?>" placeholder="<?= ['bus' => 'e.g. SRS Travels', 'train' => 'e.g. 16102 Boat Mail', 'flight' => 'e.g. IndiGo 6E 1201'][$m['word']] ?>"></label>
+      <label><?= $m['word'] === 'bus' ? 'Coach' : 'Class' ?><input name="coach" value="<?= e($bus['coach']) ?>" placeholder="<?= ['bus' => 'e.g. AC Sleeper 2+1', 'train' => 'e.g. 3A', 'flight' => 'e.g. Economy'][$m['word']] ?>"></label>
+      <label><?= $m['word'] === 'train' ? 'Coach & berth numbers' : 'Seat numbers' ?><input name="seat_nos" value="<?= e($bus['seat_nos']) ?>" placeholder="e.g. L3, L4"></label>
       <label>Departure<input name="departs" value="<?= e($bus['departs']) ?>" placeholder="e.g. 21 Dec, 9:30 PM"></label>
       <label>Arrival<input name="arrives" value="<?= e($bus['arrives']) ?>" placeholder="e.g. 22 Dec, 5:15 AM"></label>
-      <label>Boarding point &amp; time<input name="board_point" value="<?= e($bus['board_point']) ?>"></label>
-      <label>Dropping point<input name="drop_point" value="<?= e($bus['drop_point']) ?>"></label>
+      <label><?= e($m['point']) ?> &amp; time<input name="board_point" value="<?= e($bus['board_point']) ?>"></label>
+      <label><?= $m['word'] === 'bus' ? 'Dropping point' : 'Arrival place' ?><input name="drop_point" value="<?= e($bus['drop_point']) ?>"></label>
       <label>PNR / ticket no.<input name="pnr" value="<?= e($bus['pnr']) ?>"></label>
-      <label>Operator ticket (PDF/image, optional)<input type="file" name="ticket_file" accept="application/pdf,image/*"><?= $bus['ticket_file'] ? '<span class="small">✔ file attached</span>' : '' ?></label>
+      <label>Original ticket (PDF/image, optional)<input type="file" name="ticket_file" accept="application/pdf,image/*"><?= $bus['ticket_file'] ? '<span class="small">✔ file attached</span>' : '' ?></label>
     </div>
     <div class="row-actions">
       <button class="btn ghost" name="send" value="">Save</button>

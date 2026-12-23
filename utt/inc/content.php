@@ -7,6 +7,9 @@
 /** Every editable text with its default. Admin shows the default as a placeholder. */
 const UTT_DEFAULTS = [
     // Bus tickets page
+    'train_show' => '1', 'flight_show' => '1',
+    'train_note' => 'Any station to any station in India. Tell us your journey — we check the trains and seats and send you the fare on WhatsApp.',
+    'flight_note' => 'Any airport in the world. Tell us your journey — we compare the airlines and send you the best fare on WhatsApp.',
     'bus_show' => '1', 'upi_id' => '', 'upi_name' => 'Unicorn Travel & Tourism',
     'bus_note' => 'Tell us your journey — we check every bus operator and send you the best fare on WhatsApp, usually within 30 minutes (9 am – 9 pm).',
     // Top & SEO

@@ -136,8 +136,14 @@ function handleSearchSubmit(e) {
   if (details.Assistance && details.Assistance.startsWith('Passport')) titles.visa = `Passport: ${details.Assistance.replace('Passport — ', '')}`;
   if (activeTab === 'hotel' && !details['City / hotel']) { alert('Please enter the city or hotel.'); return; }
   if (['flight', 'train', 'bus', 'cab'].includes(activeTab) && (!f || !t)) { alert('Please enter where you are travelling from and to.'); return; }
-  if (activeTab === 'bus' && UTT.busUrl) {   // full bus booking page: journey carried over
-    location.href = UTT.busUrl + '?' + new URLSearchParams({ from: f, to: t, date: date || '' });
+  if (UTT.tripUrl[activeTab]) {   // full bus / train / flight page: journey carried over
+    const has = (k, list) => (list.find(([re]) => re.test(details[k] || '')) || [])[1] || '';
+    const q = { from: f, to: t, date: date || '', return_date: details['Return date'] || '' };
+    if (activeTab === 'bus') q.bus_type = has('Coach', [[/Multi-Axle/, 'volvo'], [/^AC Sleeper/, 'ac_sleeper'], [/^Non-AC/, 'nonac_sleeper']]);
+    if (activeTab === 'train') { q.bus_type = has('Class', [[/Chair/, 'CC'], [/3-Tier/, '3A'], [/Sleeper Class/, 'SL']]); q.quota = has('Class', [[/Tatkal/, 'tatkal']]); }
+    if (activeTab === 'flight') { q.seats = has('Passengers', [[/^2 Adults/, '2'], [/^Family/, '3']]); q.bus_type = has('Passengers', [[/Business/, 'business']]); }
+    Object.keys(q).forEach(k => q[k] || delete q[k]);
+    location.href = UTT.tripUrl[activeTab] + '?' + new URLSearchParams(q);
     return;
   }
   const svc = activeTab === 'visa' && details.Assistance?.startsWith('Passport') ? 'passport' : activeTab;
