@@ -23,7 +23,8 @@ update "Last change" and "Next", then commit.
 - PHP: `php -l`; local sqlite copy + `php -S` (scratchpad `ci/`, `smoke4.py`, `smoke5.py`) if still present.
 - App: `export PATH=/opt/flutter/bin:$PATH; cd mobile; flutter analyze; flutter test`. No Android SDK locally → rely on CI.
 
-## Last change (2026-12-23)
+## Last change (2026-12-24)
+User rejected all our photo-style ads as not realistic enough; gave Gemini prompts (8 s clips, one Tamil line each) for airport + stand ads. Before that:
 Second pair of realistic ads finished (airport at night; taxi stand), 55 s and 53 s, about -9 LUFS. Before that:
 UTT: train and flight booking pages, PIN code pickup/drop for bus, all-India stations and world airports with search; fixed home booking tabs that had fallen outside the card. Tested on MariaDB + SQLite, live checked.
 UTT deploy job often fails with "Timeout (control socket)": rerun failed jobs.
@@ -34,6 +35,6 @@ NO women (photo, character or voice), realistic not cartoon, talk like a person 
 Done: `docs/reels/UniGo-real-{travel,pilot,airport,stand}.mp4`. Tools: `tools/reels/real/`, how-to in `tools/reels/README.md`.
 
 ## Next
-- User: judge the four realistic ads (voices, script); change only what they ask.
+- User makes the clips in Gemini and sends them; we join them and add real app screens, captions, logo, end card, loud sound. Do not make more photo-style ads.
 - User: set UPI ID in UTT admin; ask AbhiBus for B2B API; choose rail/flight partners for live fares.
 - User: Play Console → UniGo Pilot privacy URL = /pilot-privacy.php; check phones get alerts.
