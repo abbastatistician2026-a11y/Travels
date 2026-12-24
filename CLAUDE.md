@@ -32,6 +32,8 @@ Branch sprint/dec29 (not live): booking state audit. Money already sent (`money_
 Branch sprint/dec29 (not live): Terms §5 now shows the real refund table (CANCEL_TIERS; config 'cancellation' is unused); Pilot recorded >60 min late = 100% refund (razorpay refund waits for admin). Tests: `tools/tests/fare_rules.py`, `booking_flow.py`. Before that:
 Branch sprint/dec29 (not live): passenger cannot cancel a started trip (`trip_started()` in inc/bookings.php); owner still can. Test: `python3 tools/tests/booking_flow.py`. Before that:
 User rejected all our photo-style ads as not realistic enough; gave Gemini prompts (8 s clips, one Tamil line each) for airport + stand ads. Before that:
+On the live branch (2026-12-24):
+Made `docs/reels/UniGo-Ad-Kit.pdf` (logos, current app screenshots, app details, 1-min ad outlines) for the user to send to Gemini.
 Second pair of realistic ads finished (airport at night; taxi stand), 55 s and 53 s, about -9 LUFS. Before that:
 UTT: train and flight booking pages, PIN code pickup/drop for bus, all-India stations and world airports with search; fixed home booking tabs that had fallen outside the card. Tested on MariaDB + SQLite, live checked.
 UTT deploy job often fails with "Timeout (control socket)": rerun failed jobs.
