@@ -431,6 +431,12 @@ function pilot_late(array $b): bool {
     $at = pilot_arrived_at($b);
     return $at !== null && $at > pickup_ts($b) + 3600;
 }
+/** When the Pilot may mark a paid trip completed: from pickup time, or up to an hour before it once they are at the pickup point. */
+function pilot_can_complete(array $b): bool {
+    if ($b['status'] !== 'paid') return false;
+    if (time() >= pickup_ts($b)) return true;
+    return pilot_arrived_at($b) !== null && time() >= pickup_ts($b) - 3600;
+}
 /** Whether the passenger may cancel. UniGo (the owner) can still cancel a started trip from the admin page. */
 function can_cancel(array $b): bool {
     return !in_array($b['status'], ['completed', 'cancelled'], true) && !trip_started($b);

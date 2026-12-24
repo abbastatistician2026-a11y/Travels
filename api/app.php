@@ -347,7 +347,7 @@ case 'pilot.home':
         'pilot_fare' => $b['pilot_fare'] !== null ? (int) $b['pilot_fare'] : null, 'units' => units($b), 'unit' => unit_label($b),
         'cash' => is_cash($b), 'collect' => is_cash($b) ? (int) $b['total_amount'] : 0,
         'pilot_total' => $b['pilot_fare'] !== null ? pilot_total($b) : null, 'passenger_name' => first_name((string) $b['cname']),
-        'can_complete' => $b['status'] === 'paid' && pickup_ts($b) <= time() + 3600,
+        'can_complete' => pilot_can_complete($b),
         'arrived' => (bool) (((int) $b['reminded']) & 4),
         'can_arrive' => !(((int) $b['reminded']) & 4) && pickup_ts($b) - time() <= 3 * 3600 && pickup_ts($b) - time() > -6 * 3600,
         // A Pilot cannot cancel an accepted trip — only ask UniGo (the admin approves or rejects).
@@ -454,7 +454,7 @@ case 'pilot.complete':
     $needPost();
     [, $me] = api_auth('pilot');
     $b = row("SELECT * FROM bookings WHERE id = ? AND pilot_id = ? AND status = 'paid'", [in_int('id'), $me['id']]);
-    if (!$b || pickup_ts($b) > time() + 3600) api_fail('You can complete a trip only after pickup time.', 409);
+    if (!$b || !pilot_can_complete($b)) api_fail('You can complete a trip only after pickup time.', 409);
     booking_complete($b, 'pilot');
     api_ok(['message' => 'Trip marked completed. Thank you!']);
 

@@ -44,7 +44,7 @@ if (is_post()) {
 
     if ($a === 'complete') {
         $b = row("SELECT * FROM bookings WHERE id = ? AND pilot_id = ? AND status = 'paid'", [(int) post('booking_id'), $pid]);
-        if ($b && pickup_ts($b) <= time() + 3600) { booking_complete($b, 'pilot'); flash('Trip marked completed. Thank you!'); }
+        if ($b && pilot_can_complete($b)) { booking_complete($b, 'pilot'); flash('Trip marked completed. Thank you!'); }
         else flash('You can complete a trip only after pickup time.', 'err');
     }
 
@@ -161,7 +161,7 @@ page_head('Pilot app', ['noindex' => true]);
                 <button class="btn btn-ghost btn-sm" data-i18n="pa.arrived">📍 I've arrived</button></form>
             <?php elseif (((int) $b['reminded']) & 4): ?><div class="small" style="margin-top:6px" data-i18n="pa.arrivedDone">📍 Passenger told you arrived</div>
             <?php endif; ?>
-            <?php if ($b['status'] === 'paid'): ?>
+            <?php if (pilot_can_complete($b)): ?>
               <form method="post" style="margin-top:8px" data-confirm="Mark this trip as completed?"><?= csrf_field() ?><input type="hidden" name="action" value="complete"><input type="hidden" name="booking_id" value="<?= (int) $b['id'] ?>">
                 <button class="btn btn-gold btn-sm" data-i18n="pa.complete">Trip completed</button></form>
             <?php endif; ?>

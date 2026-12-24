@@ -151,6 +151,29 @@ try:
     run_php('mark_paid(booking_get(%d), "razorpay", "pay_test2", "webhook");' % bid)
     ok('payment with no Pilot keeps the trip open for Pilots', row(bid, 'status')[0] == 'requested' and row(bid, 'paid_at')[0], row(bid, 'status, paid_at'))
 
+    def can_complete(bid):
+        return run_php('echo pilot_can_complete(booking_get(%d)) ? 1 : 0;' % bid) == '1'
+
+    bid = paid_booking()
+    set_trip(bid, -45)
+    ok('45 minutes before pickup, Pilot not there: trip cannot be completed', not can_complete(bid))
+    set_trip(bid, -45, arrived_after=-50)
+    ok('Pilot at the pickup point, under an hour early: can be completed', can_complete(bid))
+    set_trip(bid, -90, arrived_after=-95)
+    ok('more than an hour early: cannot be completed', not can_complete(bid))
+    set_trip(bid, 10)
+    ok('after pickup time: can be completed', can_complete(bid))
+
+    bid = book()['id']
+    set_trip(bid, 120)
+    db.execute("UPDATE bookings SET pilot_id = NULL, total_amount = 500, fare_per_seat = 500 WHERE id = ?", (bid,))
+    db.execute("INSERT INTO quotes (booking_id, pilot_id, fare_per_seat, note, created_at) VALUES (?, 1, 900, '', '2026-01-01 00:00:00')", (bid,))
+    db.execute("INSERT OR IGNORE INTO pilots (id, name, phone, status) VALUES (1, 'Test Pilot', '9000000001', 'approved')")
+    quote = db.execute('SELECT MAX(id) FROM quotes').fetchone()[0]
+    code, r = api('booking.accept_offer', {'id': bid, 'offer_id': quote}, token)
+    ok('a price for a trip whose time has passed cannot be accepted', code == 409, (code, r))
+    ok('and the fare is left as it was', row(bid, 'fare_per_seat, total_amount') == (500, 500), row(bid, 'fare_per_seat, total_amount'))
+
     b = book()
     set_trip(b['id'], 20, arrived_after=-5)
     ok('trip started: cannot cancel', not can(b['id']))

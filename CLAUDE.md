@@ -24,6 +24,7 @@ update "Last change" and "Next", then commit.
 - App: `export PATH=/opt/flutter/bin:$PATH; cd mobile; flutter analyze; flutter test`. No Android SDK locally → rely on CI.
 
 ## Last change (2026-12-25)
+Branch sprint/dec29 (not live): driver side of ride rules (`pilot_can_complete`: from pickup time, or 1 h early only after "arrived"; no price sent/accepted for a passed trip). Test: `python3 tools/tests/booking_flow.py`. Before that:
 Branch sprint/dec29 (not live): Tamil under fixed words on the UTT home page (`HOME_TA` in utt/index.php, `.ta` in utt.css). Admin-edited text stays as typed. Before that:
 Branch sprint/dec29 (not live): UTT ticket rules (`bus_customer_can`, `bus_admin_block` in utt/inc/bus.php): paid fare fixed; no new fare after payment/booking/closed/past date; changed fare needs a new yes; no pay after travel date; "booked" needs a PNR. Test: `php utt/tools/test_ticket_rules.php`. Before that:
 Branch sprint/dec29 (not live): Tamil for footer, contact labels (`CONTACT_LABELS_TA`), starting packages (`PACKAGE_TA` in inc/site.php), input hints, bad tracking link; UTT home booking tabs wrap on phones, Tamil lines larger. Still English only: terms/privacy pages and the UTT home page. Before that:
