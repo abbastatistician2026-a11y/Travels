@@ -26,3 +26,7 @@ body{transition:background-color .25s ease,color .25s ease}
 .utt-ticker:hover .utt-ticker-track{animation-play-state:paused}
 @keyframes utttick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 @media (prefers-reduced-motion:reduce){.utt-ticker-track{animation:none}}
+
+/* Tamil line under an English heading or label */
+.ta { display: block; font-size: max(.72em, 12px); line-height: 1.45; opacity: .8; font-weight: 600; letter-spacing: 0; text-transform: none; }
+h2 > .ta { font-size: max(.5em, 14px); }

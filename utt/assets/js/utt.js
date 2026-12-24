@@ -60,7 +60,7 @@ function toggleReelFullscreen() { (reel.requestFullscreen || reel.webkitRequestF
 
 /* Booking desk tabs */
 let activeTab = 'flight';
-const TAB_LABEL = { flight: 'Get Flight Fares', hotel: 'Request Hotel Rates', cab: 'Request a Cab', packages: 'Get Holiday Quote', visa: 'Consult Visa & Passport Desk', train: 'Request Train Tickets', bus: 'Find Buses', umrah: 'Get Hajj / Umrah Quote' };
+const TAB_LABEL = { flight: 'Get Flight Fares · கட்டணம் கேள்', hotel: 'Request Hotel Rates · ரேட் கேள்', cab: 'Request a Cab · கார் கேள்', packages: 'Get Holiday Quote · விலை கேள்', visa: 'Consult Visa & Passport Desk · விசா உதவி', train: 'Request Train Tickets · ரயில் டிக்கெட்', bus: 'Find Buses · பஸ் தேடு', umrah: 'Get Hajj / Umrah Quote · விலை கேள்' };
 function switchSearchTab(tab) {
   activeTab = tab;
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));

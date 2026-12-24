@@ -13,6 +13,43 @@ $locations = contacts_of('location');
 $logo = media(st('logo'));
 $sent = get('sent');
 
+// Tamil shown under the fixed English words on this page.
+const HOME_TA = [
+    'Flights' => 'விமானம்',
+    'Hotels' => 'ஹோட்டல்',
+    'Train' => 'ரயில்',
+    'Bus' => 'பஸ்',
+    'Visa &amp; Passport' => 'விசா, பாஸ்போர்ட்',
+    'Hajj &amp; Umrah' => 'ஹஜ், உம்ரா',
+    'Holidays' => 'சுற்றுலா',
+    'Departure City' => 'புறப்படும் ஊர்',
+    'Destination City' => 'போகும் ஊர்',
+    'Journey Date' => 'பயண தேதி',
+    'Class &amp; Passengers' => 'வகுப்பு, பயணிகள்',
+    'City / Hotel' => 'ஊர் / ஹோட்டல்',
+    'Check-in' => 'அறைக்கு வரும் தேதி',
+    'Check-out' => 'அறை காலி செய்யும் தேதி',
+    'Rooms &amp; Guests' => 'அறைகள், ஆட்கள்',
+    'Destination' => 'போகும் இடம்',
+    'Holiday Style' => 'எந்த மாதிரி சுற்றுலா',
+    'Travel Date' => 'பயண தேதி',
+    'Approx Budget' => 'தோராய பட்ஜெட்',
+    'Country of Travel' => 'போகும் நாடு',
+    'Assistance Type' => 'என்ன உதவி',
+    'Applicants' => 'எத்தனை பேர்',
+    'Planned Travel Date' => 'பயணம் போகும் தேதி',
+    'Boarding Station' => 'ஏறும் ஸ்டேஷன்',
+    'Destination Station' => 'இறங்கும் ஸ்டேஷன்',
+    'Service &amp; Quota' => 'வகுப்பு, கோட்டா',
+    'Boarding Location' => 'ஏறும் இடம்',
+    'Departure Date' => 'புறப்படும் தேதி',
+    'Coach Preference' => 'எந்த பஸ்',
+    'Umrah Package' => 'உம்ரா பேக்கேஜ்',
+    'Departure Airport' => 'புறப்படும் ஏர்போர்ட்',
+    'Planned Month' => 'எந்த மாதம்',
+    'Room Sharing' => 'அறை பகிர்வு',
+];
+
 function enquire_btn(string $service, string $title, string $label, string $cls): string {
     return '<button type="button" onclick="openCallbackModal(' . e(json_encode($title)) . ', ' . e(json_encode($service)) . ')" class="' . e($cls) . '">' . $label . '</button>';
 }
@@ -44,7 +81,7 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
       document.documentElement.classList.add('dark');
     } else { document.documentElement.classList.remove('dark'); }
   </script>
-  <link rel="stylesheet" href="<?= e(url('assets/css/utt.css')) ?>">
+  <link rel="stylesheet" href="<?= e(url('assets/css/utt.css')) ?>?v=<?= filemtime(ROOT . '/assets/css/utt.css') ?>">
   <script type="application/ld+json"><?= json_encode([
       '@context' => 'https://schema.org', '@type' => 'TravelAgency', 'name' => 'Unicorn Travel & Tourism',
       'url' => url(''), 'logo' => url('assets/img/utt-logo-wide.webp'), 'description' => st('seo_description'),
@@ -159,7 +196,7 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
 <section class="relative overflow-hidden pt-12 pb-20 lg:pt-16 lg:pb-28 hero-mesh bg-slate-50 dark:bg-brand-deepDark transition-colors">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
     <?php if ($sent !== ''): ?>
-      <div class="max-w-3xl mx-auto mb-6 p-4 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-sm"><i class="fa-solid fa-circle-check"></i> Thank you! Your enquiry <strong><?= e($sent) ?></strong> was sent to our team. We'll contact you shortly.</div>
+      <div class="max-w-3xl mx-auto mb-6 p-4 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-sm"><i class="fa-solid fa-circle-check"></i> Thank you! Your enquiry <strong><?= e($sent) ?></strong> was sent to our team. We'll contact you shortly.<span class="ta">நன்றி! உங்கள் கோரிக்கை கிடைத்தது. விரைவில் அழைக்கிறோம்.</span></div>
     <?php endif; ?>
     <div class="text-center max-w-3xl mx-auto space-y-4 mb-10">
       <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white dark:bg-brand-surfaceDark border border-brand-cyan/30 shadow-sm text-brand-royal dark:text-brand-cyan text-xs font-black uppercase tracking-wider">
@@ -178,7 +215,7 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
                         ['train', 'fa-train-subway text-brand-cyan', 'Train'], ['bus', 'fa-bus text-brand-sunset', 'Bus'], ['visa', 'fa-passport text-emerald-400', 'Visa &amp; Passport'],
                         ['umrah', 'fa-kaaba text-brand-amber', 'Hajj &amp; Umrah'], ['packages', 'fa-umbrella-beach text-brand-sunset', 'Holidays']] as $i => [$k, $ic, $l]): ?>
           <button type="button" onclick="switchSearchTab('<?= $k ?>')" id="tab-btn-<?= $k ?>" class="booking-tab px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-2 transition-all whitespace-nowrap <?= $i === 0 ? 'bg-brand-royal text-white shadow-md' : 'text-slate-600 dark:text-slate-300 hover:text-brand-royal dark:hover:text-white' ?>">
-            <i class="fa-solid <?= $ic ?>"></i><span><?= $l ?></span></button>
+            <i class="fa-solid <?= $ic ?>"></i><span class="text-left"><?= $l ?><span class="ta"><?= HOME_TA[$l] ?? '' ?></span></span></button>
         <?php endforeach; ?>
       </div>
 
@@ -186,7 +223,7 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
         <?php
         $field = function (string $label, string $icon, string $input) {
             return '<div class="bg-slate-50 dark:bg-brand-surfaceDark border border-slate-200 dark:border-brand-royalLight/30 rounded-2xl p-3">'
-                . '<label class="block text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-bold">' . $label . '</label>'
+                . '<label class="block text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-bold">' . $label . (isset(HOME_TA[$label]) ? '<span class="ta">' . HOME_TA[$label] . '</span>' : '') . '</label>'
                 . '<div class="flex items-center gap-2 mt-1"><i class="' . $icon . ' text-sm"></i>' . $input . '</div></div>';
         };
         $inp = 'w-full bg-transparent text-slate-800 dark:text-white font-bold text-sm focus:outline-none';
@@ -204,8 +241,8 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
           <?= $field('Journey Date', 'fa-regular fa-calendar-days text-brand-cyan', $date('flightDate', 'Date')) ?>
           <?= $field('Class &amp; Passengers', 'fa-solid fa-user-group text-brand-sunset', $sel('flightClass', 'Passengers', ['1 Adult, Economy', '2 Adults, Economy', 'Family (2 Adults + Children)', 'Business / VIP Class'])) ?>
           <div class="sm:col-span-2 lg:col-span-4 flex items-center gap-4 text-xs text-slate-600 dark:text-slate-300 font-bold">
-            <label class="flex items-center gap-1.5"><input type="radio" name="trip" value="One way" checked class="accent-brand-royal"> One way</label>
-            <label class="flex items-center gap-1.5"><input type="radio" name="trip" value="Round trip" class="accent-brand-royal"> Round trip</label>
+            <label class="flex items-center gap-1.5"><input type="radio" name="trip" value="One way" checked class="accent-brand-royal"> One way · ஒரு வழி</label>
+            <label class="flex items-center gap-1.5"><input type="radio" name="trip" value="Round trip" class="accent-brand-royal"> Round trip · போய் வர</label>
             <span id="returnWrap" class="hidden items-center gap-1.5">Return: <input type="date" id="flightReturn" min="<?= date('Y-m-d') ?>" data-label="Return date" class="bg-transparent border-b border-slate-300 dark:border-brand-royalLight/40 focus:outline-none"></span>
           </div>
         </div>
@@ -247,11 +284,11 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
         </div>
         <div class="pt-3 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-slate-100 dark:border-brand-royalLight/20">
           <div class="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
-            <span class="flex items-center gap-1.5"><i class="fa-solid fa-circle-check text-emerald-500"></i> Best fares checked for you</span>
-            <span class="flex items-center gap-1.5"><i class="fa-solid fa-circle-check text-emerald-500"></i> Personal Care</span>
+            <span class="flex items-center gap-1.5"><i class="fa-solid fa-circle-check text-emerald-500"></i> <span>Best fares checked for you<span class="ta">நல்ல கட்டணம் பார்த்துத் தருவோம்</span></span></span>
+            <span class="flex items-center gap-1.5"><i class="fa-solid fa-circle-check text-emerald-500"></i> <span>Personal Care<span class="ta">நேரடி கவனிப்பு</span></span></span>
           </div>
           <button type="submit" class="w-full sm:w-auto px-8 py-3.5 bg-gradient-sunset hover:brightness-105 text-white font-black rounded-xl text-xs uppercase tracking-wider shadow-glow-sunset transition-all active:scale-95 flex items-center justify-center gap-2">
-            <i class="fa-solid fa-paper-plane"></i><span id="searchBtnLabel">Get Flight Fares</span></button>
+            <i class="fa-solid fa-paper-plane"></i><span id="searchBtnLabel">Get Flight Fares · கட்டணம் கேள்</span></button>
         </div>
       </form>
     </div>
@@ -263,7 +300,7 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
 <section class="py-10 bg-white dark:bg-brand-navy border-y border-slate-200 dark:border-brand-royalLight/30">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-3 gap-6 items-center">
     <div class="lg:col-span-1 space-y-3 text-center lg:text-left">
-      <span class="text-[11px] font-black uppercase tracking-widest text-brand-sunset">Need help? We book for you</span>
+      <span class="text-[11px] font-black uppercase tracking-widest text-brand-sunset">Need help? We book for you</span><span class="ta">உதவி வேண்டுமா? நாங்களே புக் செய்து தருகிறோம்</span>
       <h2 class="text-2xl sm:text-3xl font-display font-black text-brand-navy dark:text-white"><?= e(st('help_title')) ?></h2>
       <p class="text-sm text-slate-600 dark:text-slate-300"><?= stx('help_text') ?></p>
       <div class="flex flex-wrap gap-3 justify-center lg:justify-start">
@@ -361,7 +398,7 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
     <div class="flex flex-col md:flex-row md:items-end justify-between mb-12">
       <div>
         <span class="text-brand-cyan text-xs font-black uppercase tracking-widest"><?= e(st('packages_eyebrow')) ?></span>
-        <h2 class="text-3xl sm:text-4xl font-display font-black text-brand-navy dark:text-white mt-1"><?= e(st('packages_title')) ?></h2>
+        <h2 class="text-3xl sm:text-4xl font-display font-black text-brand-navy dark:text-white mt-1"><?= e(st('packages_title')) ?><span class="ta">சுற்றுலா பேக்கேஜ்கள்</span></h2>
         <p class="text-slate-600 dark:text-slate-300 text-sm mt-1 max-w-xl"><?= stx('packages_text') ?></p>
       </div>
       <?php if (count($cats) > 1): ?>
@@ -412,7 +449,7 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
     <div class="text-center max-w-2xl mx-auto mb-14">
       <span class="text-brand-sunset text-xs font-black uppercase tracking-widest"><?= e(st('visa_eyebrow')) ?></span>
-      <h2 class="text-3xl sm:text-4xl font-display font-black text-brand-navy dark:text-white mt-1"><?= e(st('visa_title')) ?></h2>
+      <h2 class="text-3xl sm:text-4xl font-display font-black text-brand-navy dark:text-white mt-1"><?= e(st('visa_title')) ?><span class="ta">விசா உதவி</span></h2>
       <p class="text-slate-600 dark:text-slate-300 text-sm mt-2"><?= stx('visa_text') ?> <?php if (st('visa_email')): ?>Directly reach our visa unit at <strong class="text-brand-royal dark:text-brand-cyan"><?= e(st('visa_email')) ?></strong>.<?php endif; ?></p>
     </div>
     <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6">
@@ -437,7 +474,7 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
       <div class="lg:col-span-5 space-y-6">
         <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-brand-amber/15 border border-brand-amber/40 text-brand-amber text-xs font-black uppercase tracking-wider"><i class="fa-solid fa-kaaba"></i><span><?= e(st('umrah_badge')) ?></span></div>
-        <h2 class="text-3xl sm:text-4xl font-display font-black leading-tight"><?= e(st('umrah_title')) ?></h2>
+        <h2 class="text-3xl sm:text-4xl font-display font-black leading-tight"><?= e(st('umrah_title')) ?><span class="ta">ஹஜ், உம்ரா பயணம்</span></h2>
         <p class="text-slate-300 text-sm leading-relaxed"><?= stx('umrah_text') ?></p>
         <div class="space-y-3 text-xs text-slate-200">
           <?php foreach (lines('umrah_points') as $pt): ?>
@@ -475,7 +512,7 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
     <div class="lg:col-span-7 space-y-5">
       <span class="text-brand-sunset text-xs font-black uppercase tracking-widest"><?= e(st('about_eyebrow')) ?></span>
-      <h2 class="text-3xl sm:text-4xl font-display font-black text-brand-navy dark:text-white leading-tight"><?= e(st('about_title')) ?></h2>
+      <h2 class="text-3xl sm:text-4xl font-display font-black text-brand-navy dark:text-white leading-tight"><?= e(st('about_title')) ?><span class="ta">எங்களைப் பற்றி</span></h2>
       <div class="space-y-4 text-slate-600 dark:text-slate-300 text-sm leading-relaxed">
         <?php foreach (lines('about_text') as $i => $para): ?><p class="<?= $i === 0 ? 'font-medium text-slate-800 dark:text-slate-100' : '' ?>"><?= e($para) ?></p><?php endforeach; ?>
         <?php if (st('about_partner') !== ''): ?><p class="p-4 rounded-2xl bg-brand-cyan/10 dark:bg-brand-surfaceDark border border-brand-cyan/25 text-brand-navy dark:text-brand-cyan font-semibold"><i class="fa-solid fa-handshake mr-1.5 text-brand-sunset"></i><?= e(st('about_partner')) ?></p><?php endif; ?>
@@ -503,14 +540,14 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
     <div class="text-center max-w-2xl mx-auto mb-14">
       <span class="text-brand-sunset text-xs font-black uppercase tracking-widest">Prompt Assistance</span>
-      <h2 class="text-3xl sm:text-4xl font-display font-black text-brand-navy dark:text-white mt-1"><?= e(st('contact_title')) ?></h2>
+      <h2 class="text-3xl sm:text-4xl font-display font-black text-brand-navy dark:text-white mt-1"><?= e(st('contact_title')) ?><span class="ta">எங்களைத் தொடர்பு கொள்ளுங்கள்</span></h2>
       <p class="text-slate-600 dark:text-slate-300 text-sm mt-1"><?= stx('contact_text') ?></p>
     </div>
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
       <div class="lg:col-span-7 bg-white dark:bg-brand-navy rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-brand-royalLight/40 shadow-sm">
         <div class="flex items-center justify-between border-b border-slate-100 dark:border-brand-royalLight/30 pb-3 mb-6">
-          <div><h3 class="text-xl font-black font-display text-brand-navy dark:text-white">Instant Callback Request</h3>
-            <p class="text-xs text-slate-500 dark:text-slate-400">Your request is saved and emailed to our team straight away.</p></div>
+          <div><h3 class="text-xl font-black font-display text-brand-navy dark:text-white">Instant Callback Request<span class="ta">நாங்கள் உங்களை அழைக்கிறோம்</span></h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Your request is saved and emailed to our team straight away.<span class="ta">உங்கள் கோரிக்கை உடனே எங்களுக்கு வரும்.</span></p></div>
           <div class="w-10 h-10 rounded-xl bg-gradient-sunset text-white flex items-center justify-center shrink-0"><i class="fa-solid fa-phone-flip text-lg"></i></div>
         </div>
         <div id="formSuccessAlert" class="hidden mb-4 p-4 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-xs"></div>
@@ -520,31 +557,31 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
           <input type="hidden" name="service" value="callback"><input type="hidden" name="title" value="Callback request">
           <input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div><label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Your Full Name <span class="text-rose-500">*</span></label>
+            <div><label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Your Full Name <span class="text-rose-500">*</span><span class="ta">உங்கள் பெயர்</span></label>
               <input type="text" name="name" required maxlength="100" placeholder="e.g. Mohamed / Priya / Zaid" class="utt-input"></div>
-            <div><label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">WhatsApp / Phone Number <span class="text-rose-500">*</span></label>
+            <div><label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">WhatsApp / Phone Number <span class="text-rose-500">*</span><span class="ta">வாட்ஸ்அப் / போன் நம்பர்</span></label>
               <input type="tel" name="phone" required maxlength="20" placeholder="+91 98765 43210" class="utt-input"></div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div><label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Your Email (Optional)</label>
+            <div><label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Your Email (Optional)<span class="ta">இமெயில் (விருப்பம்)</span></label>
               <input type="email" name="email" maxlength="150" placeholder="yourname@gmail.com" class="utt-input"></div>
-            <div><label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Service Required</label>
+            <div><label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Service Required<span class="ta">என்ன சேவை வேண்டும்</span></label>
               <select name="service_pick" class="utt-input cursor-pointer">
                 <?php foreach (['Flight Ticket Issuance', 'Hotel Booking', 'Train / Bus Tickets', 'Visa Application Assistance', 'Passport Services', 'Hajj / Umrah Pilgrimage', 'International Holiday', 'Domestic Holiday'] as $o): ?><option><?= e($o) ?></option><?php endforeach; ?>
               </select></div>
           </div>
-          <div><label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Travel Plans &amp; Preferred Time for Callback</label>
+          <div><label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Travel Plans &amp; Preferred Time for Callback<span class="ta">பயண விவரம், அழைக்க வேண்டிய நேரம்</span></label>
             <textarea name="message" rows="3" maxlength="1000" placeholder="Destination, number of travellers, tentative travel date, any special requests…" class="utt-input"></textarea></div>
           <div class="flex flex-col sm:flex-row items-center gap-3 pt-2">
-            <button type="submit" id="cbSubmitBtn" class="w-full sm:w-auto px-8 py-3.5 bg-gradient-sunset hover:brightness-105 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-glow-sunset transition-all flex items-center justify-center gap-2"><i class="fa-solid fa-paper-plane"></i><span id="cbBtnText">Submit Callback Request</span></button>
-            <span class="text-[11px] text-slate-400 flex items-center gap-1.5"><i class="fa-solid fa-lock text-emerald-500"></i><span>Your details are only used to contact you</span></span>
+            <button type="submit" id="cbSubmitBtn" class="w-full sm:w-auto px-8 py-3.5 bg-gradient-sunset hover:brightness-105 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-glow-sunset transition-all flex items-center justify-center gap-2"><i class="fa-solid fa-paper-plane"></i><span id="cbBtnText">Submit Callback Request · அழைக்கச் சொல்லுங்கள்</span></button>
+            <span class="text-[11px] text-slate-400 flex items-center gap-1.5"><i class="fa-solid fa-lock text-emerald-500"></i><span>Your details are only used to contact you<span class="ta">உங்கள் விவரம் உங்களைத் தொடர்பு கொள்ள மட்டுமே</span></span></span>
           </div>
         </form>
       </div>
 
       <div class="lg:col-span-5 space-y-6">
         <div class="bg-white dark:bg-brand-navy rounded-3xl p-6 sm:p-7 border border-slate-200 dark:border-brand-royalLight/40 shadow-sm space-y-4">
-          <h3 class="text-lg font-black font-display text-brand-navy dark:text-white border-b border-slate-100 dark:border-brand-royalLight/30 pb-3">Official Communications</h3>
+          <h3 class="text-lg font-black font-display text-brand-navy dark:text-white border-b border-slate-100 dark:border-brand-royalLight/30 pb-3">Official Communications<span class="ta">அதிகாரப்பூர்வ தொடர்பு</span></h3>
           <div class="space-y-3.5 text-xs">
             <?php foreach (array_filter(contacts(), fn($c) => $c['kind'] !== 'location') as $c): $ext = in_array($c['kind'], ['phone', 'email'], true) ? '' : ' target="_blank" rel="noopener"'; ?>
               <div class="flex items-start gap-3">
@@ -556,7 +593,7 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
           </div>
         </div>
         <div class="bg-white dark:bg-brand-navy rounded-3xl p-6 sm:p-7 border border-slate-200 dark:border-brand-royalLight/40 shadow-sm space-y-4">
-          <h3 class="text-lg font-black font-display text-brand-navy dark:text-white border-b border-slate-100 dark:border-brand-royalLight/30 pb-3">Office Locations</h3>
+          <h3 class="text-lg font-black font-display text-brand-navy dark:text-white border-b border-slate-100 dark:border-brand-royalLight/30 pb-3">Office Locations<span class="ta">அலுவலக முகவரி</span></h3>
           <?php if (st('office_address') !== ''): ?>
           <div class="flex items-start gap-3 text-xs">
             <div class="w-9 h-9 rounded-xl bg-brand-royal/15 text-brand-cyan flex items-center justify-center shrink-0"><i class="fa-solid fa-location-dot text-base"></i></div>
@@ -586,11 +623,11 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
         <p class="text-[11px] text-slate-400"><?= stx('office_address') ?></p>
       </div>
       <div>
-        <h4 class="text-sm font-black text-white mb-3 font-display">Holiday Packages</h4>
+        <h4 class="text-sm font-black text-white mb-3 font-display">Holiday Packages<span class="ta">சுற்றுலா பேக்கேஜ்கள்</span></h4>
         <ul class="space-y-2"><?php foreach (array_slice($packages, 0, 6) as $p): ?><li><a href="#destinations" class="hover:text-brand-cyan"><?= e($p['title']) ?></a></li><?php endforeach; ?></ul>
       </div>
       <div>
-        <h4 class="text-sm font-black text-white mb-3 font-display">Travel Services</h4>
+        <h4 class="text-sm font-black text-white mb-3 font-display">Travel Services<span class="ta">பயண சேவைகள்</span></h4>
         <ul class="space-y-2">
           <li><a href="<?= e(on('flight_show') ? url('flight.php') : '#booking-engine') ?>" class="hover:text-brand-cyan">Domestic &amp; International Air Tickets</a></li>
           <li><a href="#visa-desk" class="hover:text-brand-cyan">Visa Assistance</a></li>
@@ -601,7 +638,7 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
         </ul>
       </div>
       <div>
-        <h4 class="text-sm font-black text-white mb-3 font-display">Connect With Us</h4>
+        <h4 class="text-sm font-black text-white mb-3 font-display">Connect With Us<span class="ta">தொடர்புக்கு</span></h4>
         <ul class="space-y-2"><?php foreach (contacts() as $c): $ext = in_array($c['kind'], ['phone', 'email'], true) ? '' : ' target="_blank" rel="noopener"'; ?>
           <li><a href="<?= e(contact_href($c)) ?>"<?= $ext ?> class="hover:text-brand-cyan flex items-center gap-2"><i class="<?= e(fa_contact($c['kind'])) ?> w-4"></i> <?= e($c['label'] ?: CONTACT_KINDS[$c['kind']]) ?></a></li>
         <?php endforeach; ?></ul>
@@ -623,8 +660,8 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
     <div id="modalFormWrap">
       <div class="text-center mb-6">
         <div class="w-12 h-12 rounded-2xl bg-gradient-sunset text-white flex items-center justify-center mx-auto mb-2 shadow-md"><i class="fa-solid fa-phone-volume text-xl"></i></div>
-        <h3 class="text-2xl font-display font-black text-brand-navy dark:text-white">Plan Your Trip</h3>
-        <p class="text-xs text-slate-500 dark:text-slate-300 mt-1">Our travel team will prepare options and fare quotes for you.</p>
+        <h3 class="text-2xl font-display font-black text-brand-navy dark:text-white">Plan Your Trip<span class="ta">உங்கள் பயணத்தைத் திட்டமிடுங்கள்</span></h3>
+        <p class="text-xs text-slate-500 dark:text-slate-300 mt-1">Our travel team will prepare options and fare quotes for you.<span class="ta">எங்கள் குழு கட்டண விவரம் அனுப்பும்.</span></p>
       </div>
       <form id="modalForm" action="<?= e(url('enquire.php')) ?>" method="post" onsubmit="handleModalSubmit(event)" class="space-y-3.5">
         <?= csrf_field() ?>
@@ -632,22 +669,22 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
         <input type="hidden" name="details" id="modalDetails" value="{}">
         <input type="hidden" name="travel_date" id="modalDate" value="">
         <input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
-        <div><label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Selected Package / Service</label>
+        <div><label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Selected Package / Service<span class="ta">தேர்ந்தெடுத்த பேக்கேஜ் / சேவை</span></label>
           <input type="text" name="title" id="modalSelectedService" readonly class="utt-input font-bold text-brand-royal dark:text-brand-cyan"></div>
         <div id="modalSummary" class="hidden text-[11px] text-slate-500 dark:text-slate-300 bg-slate-50 dark:bg-brand-surfaceDark rounded-xl p-3"></div>
-        <div><label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Your Full Name *</label>
+        <div><label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Your Full Name *<span class="ta">உங்கள் பெயர்</span></label>
           <input type="text" name="name" required maxlength="100" placeholder="e.g. Mohamed / Priya / Zaid" class="utt-input"></div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div><label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">WhatsApp / Phone *</label>
+          <div><label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">WhatsApp / Phone *<span class="ta">வாட்ஸ்அப் / போன் நம்பர்</span></label>
             <input type="tel" name="phone" required maxlength="20" placeholder="+91 98765 43210" class="utt-input"></div>
-          <div><label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Email (optional)</label>
+          <div><label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Email (optional)<span class="ta">இமெயில் (விருப்பம்)</span></label>
             <input type="email" name="email" maxlength="150" placeholder="for your confirmation" class="utt-input"></div>
         </div>
-        <div><label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Passengers &amp; Notes</label>
+        <div><label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Passengers &amp; Notes<span class="ta">பயணிகள், குறிப்பு</span></label>
           <textarea name="message" rows="2" maxlength="1000" placeholder="e.g. 2 Adults, 1 Child. Need 4-star hotel." class="utt-input"></textarea></div>
         <div id="modalError" class="hidden text-xs text-rose-600"></div>
         <button type="submit" id="modalSubmit" class="w-full py-3.5 bg-gradient-sunset hover:brightness-105 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-md transition-all flex items-center justify-center gap-2 mt-4"><i class="fa-solid fa-paper-plane"></i><span>Send Enquiry</span></button>
-        <p class="text-[11px] text-center text-slate-400">We'll email/WhatsApp you a reference number.</p>
+        <p class="text-[11px] text-center text-slate-400">We'll email/WhatsApp you a reference number.<span class="ta">உங்களுக்கு ஒரு குறிப்பு எண் அனுப்புவோம்.</span></p>
       </form>
     </div>
     <div id="modalDone" class="hidden text-center space-y-3"></div>
