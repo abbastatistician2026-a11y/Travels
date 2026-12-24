@@ -24,7 +24,7 @@ update "Last change" and "Next", then commit.
 - App: `export PATH=/opt/flutter/bin:$PATH; cd mobile; flutter analyze; flutter test`. No Android SDK locally → rely on CI.
 
 ## Last change (2026-12-24)
-User rejected all our photo-style ads as not realistic enough; gave Gemini prompts (8 s clips, one Tamil line each) for airport + stand ads. Before that:
+Made `docs/reels/UniGo-Ad-Kit.pdf` (logos, current app screenshots, app details, 1-min ad outlines) for the user to send to Gemini. User rejected all our photo-style ads as not realistic enough; gave Gemini prompts (8 s clips, one Tamil line each) for airport + stand ads. Before that:
 Second pair of realistic ads finished (airport at night; taxi stand), 55 s and 53 s, about -9 LUFS. Before that:
 UTT: train and flight booking pages, PIN code pickup/drop for bus, all-India stations and world airports with search; fixed home booking tabs that had fallen outside the card. Tested on MariaDB + SQLite, live checked.
 UTT deploy job often fails with "Timeout (control socket)": rerun failed jobs.
