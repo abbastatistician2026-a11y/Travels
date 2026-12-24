@@ -51,7 +51,7 @@ if (is_post()) {
     if ($action === 'paychoice' && post('pay_choice') === 'cash' && !cash_allowed_for($c)) {
         flash('Cash is not available on your account after late cancellations. Please pay online.', 'err', 'pay.noCash'); redirect($self);
     }
-    if ($action === 'paychoice' && pay_mode() === 'both' && in_array($b['status'], ['requested', 'confirmed', 'matched'], true)) {
+    if ($action === 'paychoice' && can_change_pay($b)) {
         $pc = post('pay_choice') === 'cash' ? 'cash' : 'advance';
         if ($pc !== $b['pay_choice']) {
             update('bookings', (int) $b['id'], ['pay_choice' => $pc]);
@@ -93,8 +93,9 @@ if (is_post()) {
     if ($action === 'rzp_verify' && rzp_enabled()) {
         $oid = post('razorpay_order_id'); $pid = post('razorpay_payment_id'); $sig = post('razorpay_signature');
         if ($oid !== '' && $oid === $b['rzp_order_id'] && rzp_verify_signature($oid, $pid, $sig)) {
-            mark_paid($b, 'razorpay', $pid, 'customer');
-            flash('Payment successful. Your travel is confirmed!', 'ok', 'bv.paidOk');
+            $nb = mark_paid($b, 'razorpay', $pid, 'customer');
+            $nb['status'] === 'paid' ? flash('Payment successful. Your travel is confirmed!', 'ok', 'bv.paidOk')
+                : flash('Payment received. We will tell you about your trip shortly.', 'ok');
         } else {
             flash('We could not verify the payment. If money was debited, it will be confirmed automatically or refunded.', 'err');
         }
@@ -279,7 +280,7 @@ page_head('Booking ' . $b['ref'], ['noindex' => true]);
         <?php if ((int) $b['adv_discount']): ?><dt data-i18n="pay.advLine">Advance payment offer</dt><dd>−<?= money($b['adv_discount']) ?></dd><?php endif; ?>
         <?php if ($b['offer_discount']): ?><dt data-i18n="bv.offer">Special offer</dt><dd>−<?= money($b['offer_discount']) ?><?= $b['offer_note'] ? ' (' . e($b['offer_note']) . ')' : '' ?></dd><?php endif; ?>
         <dt data-i18n="pay.how">Payment</dt><dd><?= is_cash($b) ? '💵 <span data-i18n="pay.cash2">Cash to Pilot</span>' : '💳 <span data-i18n="pay.online2">Online (UPI / card)</span>' ?>
-          <?php if (pay_mode() === 'both' && in_array($b['status'], ['requested', 'confirmed', 'matched'], true)): ?>
+          <?php if (can_change_pay($b)): ?>
             <form method="post" class="inline-form"><?= csrf_field() ?><input type="hidden" name="action" value="paychoice"><input type="hidden" name="pay_choice" value="<?= is_cash($b) ? 'advance' : 'cash' ?>">
               <button class="link small"><?= is_cash($b) ? '<span>Pay online instead' . (adv_offer() ? ' &amp; save ' . e(adv_offer_text()) : '') . '</span>' : '<span data-i18n="pay.switchCash">Pay cash to Pilot instead</span>' ?></button></form>
           <?php endif; ?></dd>

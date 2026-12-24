@@ -380,11 +380,35 @@ function booking_set_status(array $b, string $status, array $extra = [], string 
     return booking_get((int) $b['id']);
 }
 
+/**
+ * Whether the passenger has already sent money online for this booking: paid, or a UPI payment UniGo has not
+ * checked yet. It stays true when the Pilot is released and the status goes back to "confirmed".
+ */
+function money_in(array $b): bool {
+    if (is_cash($b)) return false;
+    return !empty($b['paid_at']) || in_array($b['status'], ['paid', 'payment_review'], true)
+        || (($b['payment_method'] ?? '') === 'upi' && !empty($b['payment_ref']));
+}
+/** Cash or online can be changed only while the booking is open and nothing has been paid. */
+function can_change_pay(array $b): bool {
+    return pay_mode() === 'both' && in_array($b['status'], ['requested', 'confirmed', 'matched'], true) && !money_in($b);
+}
+/** A Pilot has just taken a booking that was already paid for (an earlier Pilot was released). */
+function carry_payment(array $b, string $actor = 'system'): ?array {
+    if (!money_in($b) || $b['status'] !== 'matched') return null;
+    if (!empty($b['paid_at'])) {
+        $b = booking_set_status($b, 'paid', [], 'Already paid — confirmed with the new Pilot', $actor);
+        notify_paid($b);
+        return $b;
+    }
+    return booking_set_status($b, 'payment_review', [], 'UPI payment still to be checked', $actor);
+}
+
 /** Refund rule: % depends on hours left before pickup (see config 'cancellation'). */
 function refund_policy(array $b): array {
     $hours = (pickup_ts($b) - time()) / 3600;
     $pct = cancel_percent($b);   // inc/market.php: free before a Pilot accepts / within 10 min, then 24h 100%, 6h 75%, 2h 50%, later 0%
-    $paid = in_array($b['status'], ['paid', 'payment_review'], true) && !is_cash($b) ? (int) $b['total_amount'] : 0;
+    $paid = money_in($b) ? (int) $b['total_amount'] : 0;
     return ['hours' => $hours, 'percent' => $pct, 'paid' => $paid, 'amount' => intdiv($paid * $pct, 100), 'free' => free_cancel_reason($b)];
 }
 /**
@@ -413,7 +437,8 @@ function can_cancel(array $b): bool {
 }
 function can_edit_seats(array $b): bool {
     // Seats picked on a seat map are changed by booking again, not here.
-    return in_array($b['status'], ['requested', 'confirmed'], true) && $b['trip_type'] !== 'full' && empty($b['seat_codes']);
+    return in_array($b['status'], ['requested', 'confirmed'], true) && $b['trip_type'] !== 'full' && empty($b['seat_codes'])
+        && !money_in($b) && pickup_ts($b) > time();
 }
 
 function booking_cancel(array $b, string $by, string $reason, ?int $overridePct = null): array {
@@ -844,13 +869,15 @@ function trip_price(string $type, string $from, string $to, string $pkg = '', ar
 /** The assigned Pilot can't do the trip: free the booking so it can be offered again. */
 function booking_pilot_declined(array $b, array $pilot, string $reason = ''): array {
     update('bookings', (int) $b['id'], ['pilot_id' => null,
-        'declined_count' => (int) ($b['declined_count'] ?? 0) + 1, 'declined_at' => now()]);
+        'declined_count' => (int) ($b['declined_count'] ?? 0) + 1, 'declined_at' => now(),
+        'reminded' => ((int) ($b['reminded'] ?? 0)) & ~7, 'tracking_notified' => 0]);
     q('DELETE FROM quotes WHERE booking_id = ? AND pilot_id = ?', [$b['id'], $pilot['id']]);
-    $b = booking_set_status($b, 'confirmed', ['payment_ref' => $b['paid_at'] && !is_cash($b) ? $b['payment_ref'] : null, 'payment_method' => $b['paid_at'] && !is_cash($b) ? $b['payment_method'] : null],
+    $keep = money_in($b);
+    $b = booking_set_status($b, 'confirmed', ['payment_ref' => $keep ? $b['payment_ref'] : null, 'payment_method' => $keep ? $b['payment_method'] : null],
         'Pilot ' . $pilot['name'] . ' released' . ($reason !== '' ? ": $reason" : ''), 'pilot');
     if (auto_mode_on()) {
         notify_customer($b, bi("The Pilot for your UniGo trip {$b['ref']} (" . trip_line($b) . ") can no longer do it. Your trip is back on our board and another Pilot will take it."
-            . ($b['paid_at'] ? ' Your payment is safe.' : ''), "உங்க பயணம் {$b['ref']}-ஐ பைலட்டால் எடுக்க முடியல. வேற பைலட் எடுப்பாங்க." . ($b['paid_at'] ? ' உங்க பணம் பத்திரமா இருக்கு.' : ''))
+            . ($keep ? ' Your payment is safe.' : ''), "உங்க பயணம் {$b['ref']}-ஐ பைலட்டால் எடுக்க முடியல. வேற பைலட் எடுப்பாங்க." . ($keep ? ' உங்க பணம் பத்திரமா இருக்கு.' : ''))
             . "\n" . booking_link($b), 'Finding you another Pilot / வேறு பைலட்டை பார்க்குறோம்');
         return $b;
     }
@@ -864,7 +891,7 @@ function booking_pilot_declined(array $b, array $pilot, string $reason = ''): ar
 }
 /** Can the customer add money to get the trip accepted? (waiting for a Pilot, not yet paid) */
 function can_bump(array $b): bool {
-    return in_array($b['status'], ['requested', 'confirmed'], true) && !$b['pilot_id'] && !$b['ride_id'] && !$b['paid_at'] && pickup_ts($b) > time();
+    return in_array($b['status'], ['requested', 'confirmed'], true) && !$b['pilot_id'] && !$b['ride_id'] && !money_in($b) && pickup_ts($b) > time();
 }
 /** Customer adds ₹ per seat (per cab for a full cab) and asks again. */
 function booking_bump(array $b, int $add): array {

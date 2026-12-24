@@ -295,7 +295,7 @@ case 'booking.accept_offer':
         api_ok(['booking' => booking_json(booking_get((int) $b['id'])), 'message' => 'Your higher fare was sent to our Pilots.']);
     }
     if ($a === 'booking.paychoice') {
-        if (pay_mode() !== 'both' || !in_array($b['status'], ['requested', 'confirmed', 'matched'], true)) api_fail('Not possible for this booking.', 409);
+        if (!can_change_pay($b)) api_fail('Not possible for this booking.', 409);
         $pc = in_str('pay_choice') === 'cash' ? 'cash' : 'advance';
         if ($pc === 'cash' && !cash_allowed_for($me)) api_fail('Cash is not available on your account after late cancellations. Please pay online.', 409);
         if ($pc !== $b['pay_choice']) {

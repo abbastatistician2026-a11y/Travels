@@ -56,9 +56,11 @@ if (is_post()) {
         else {
             if (($b['seg_status'] ?? '') === 'pending') { update('bookings', $id, ['seg_status' => 'approved']); $b = booking_get($id); }
             $b = booking_set_status($b, 'matched', ['pilot_id' => $pl['id']], 'Matched with Pilot ' . $pl['name'], 'owner');
-            notify_matched($b);
+            if ($carried = carry_payment($b, 'owner')) { $b = $carried; flash('Pilot assigned. The passenger had already paid — no second payment is asked.'); }
+            else { notify_matched($b);
             if (is_cash($b) && $b['total_amount'] !== null) { $b = confirm_cash($b); flash('Pilot assigned. Cash trip confirmed — customer and Pilot notified.'); }
             else flash('Pilot assigned. Pilot, customer and you have been notified.' . ($b['total_amount'] === null ? ' No fare yet — set it in “Edit details”' . (is_cash($b) ? ' and the cash trip is confirmed.' : ' and the customer can then pay.') : ''));
+            }
         }
     }
 

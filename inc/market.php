@@ -109,9 +109,8 @@ function pilot_accept(array $b, array $pilot, string $via = 'pilot'): array {
     q('DELETE FROM quotes WHERE booking_id = ?', [$b['id']]);
     $b = booking_get((int) $b['id']);
     booking_log((int) $b['id'], 'matched', 'Accepted by Pilot ' . $pilot['name'] . ' at ' . money($inHand) . ' ' . unit_label($b) . " ($via)", 'pilot');
-    if ($b['paid_at'] && !is_cash($b)) {   // paid online earlier (a previous Pilot was released): confirmed straight away
-        $b = booking_set_status($b, 'paid', [], 'Already paid — confirmed with the new Pilot', 'system');
-        notify_paid($b);
+    if ($carried = carry_payment($b)) {   // paid online earlier (a previous Pilot was released): no second payment
+        $b = $carried;
     } else {
         notify_matched($b);
         if (is_cash($b)) $b = confirm_cash($b, 'system');
@@ -122,6 +121,7 @@ function pilot_accept(array $b, array $pilot, string $via = 'pilot'): array {
 /** A Pilot sends a counter-price (in hand, per seat / per cab). The passenger accepts it or offers more. */
 function pilot_counter(array $b, array $pilot, int $fare, string $note = ''): string {
     if ($fare < 100 || $fare > 100000) return 'Enter a price of ₹100 or more.';
+    if (money_in($b)) return 'The passenger has already paid for this trip — you can accept it at that price.';
     q('DELETE FROM quotes WHERE booking_id = ? AND pilot_id = ?', [$b['id'], $pilot['id']]);
     insert('quotes', ['booking_id' => $b['id'], 'pilot_id' => $pilot['id'], 'fare_per_seat' => $fare, 'note' => mb_substr($note, 0, 200), 'created_at' => now()]);
     $pays = customer_price_for($fare);
@@ -138,7 +138,7 @@ function pilot_counter(array $b, array $pilot, int $fare, string $note = ''): st
 
 /** Pilot prices the passenger can accept (no phone numbers; first name, car and rating only). */
 function booking_offers(array $b): array {
-    if (!in_array($b['status'], ['requested', 'confirmed'], true) || $b['pilot_id'] || $b['ride_id']) return [];
+    if (!in_array($b['status'], ['requested', 'confirmed'], true) || $b['pilot_id'] || $b['ride_id'] || money_in($b)) return [];
     return array_map(fn($q) => ['id' => (int) $q['id'], 'pays' => customer_price_for((int) $q['fare_per_seat']), 'unit' => unit_label($b),
         'pilot' => first_name((string) $q['pname']), 'vehicle' => trim($q['vehicle_type'] . ' ' . $q['vehicle_model']), 'rating' => pilot_rating((int) $q['pilot_id']),
         'note' => (string) $q['note'], 'at' => $q['created_at']],
@@ -151,6 +151,7 @@ function customer_accept_offer(array $b, int $quoteId): array {
     $pl = $qt ? row("SELECT * FROM pilots WHERE id = ? AND status = 'approved'", [$qt['pilot_id']]) : null;
     if (!$qt || !$pl) return [null, 'This price is no longer available.'];
     if (!in_array($b['status'], ['requested', 'confirmed'], true) || $b['pilot_id']) return [null, 'This booking already has a Pilot.'];
+    if (money_in($b)) return [null, 'You have already paid for this trip, so its price cannot change.'];
     $pf = (int) $qt['fare_per_seat'];
     update('bookings', (int) $b['id'], ['fare_per_seat' => customer_price_for($pf), 'pilot_fare' => $pf, 'extra_per_seat' => 0, 'seats_fare' => null, 'seats_pilot' => null]);
     $b = booking_recalc((int) $b['id']);

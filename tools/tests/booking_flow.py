@@ -61,6 +61,9 @@ try:
     day = (datetime.datetime.now(IST) + datetime.timedelta(days=3)).strftime('%Y-%m-%d')
 
     def book():
+        clear = sqlite3.connect(site + '/storage/unigo.sqlite', timeout=10, isolation_level=None)
+        clear.execute('DELETE FROM rate_limits')   # many bookings from one test phone
+        clear.close()
         code, r = api('book', {'type': 'shared', 'share_kind': 'town', 'from': 'Vellore', 'to': 'Katpadi', 'date': day, 'time': '10:00',
                                'seats': '1', 'phone': '9876543210', 'name': 'Test Rider', 'address': '12 Test Street', 'agree': '1',
                                'price_choice': 'request', 'pay_choice': 'advance'}, token)
@@ -102,6 +105,52 @@ try:
     code, r = api('booking.cancel', {'id': b['id']}, token)
     row = db.execute('SELECT refund_percent, refund_amount, refund_status FROM bookings WHERE id = ?', (b['id'],)).fetchone()
     ok('very late Pilot: full refund, waiting for UniGo to check', row == (100, 500, 'pending'), (code, row))
+    def run_php(code):
+        r = subprocess.run(['php', '-r', 'const NO_SESSION = true; require "inc/bootstrap.php"; ' + code], cwd=site, capture_output=True, text=True)
+        assert r.returncode == 0, r.stdout + r.stderr
+        return r.stdout
+
+    def row(bid, cols):
+        return db.execute(f'SELECT {cols} FROM bookings WHERE id = ?', (bid,)).fetchone()
+
+    def paid_booking():
+        """Paid online, with a Pilot."""
+        bid = book()['id']
+        db.execute("UPDATE bookings SET status = 'paid', pilot_id = 1, fare_per_seat = 500, total_amount = 500, pay_choice = 'advance', "
+                   "payment_method = 'upi', payment_ref = '123456789012', paid_at = created_at, reminded = 7 WHERE id = ?", (bid,))
+        return bid
+
+    release = 'booking_pilot_declined(booking_get(%d), ["id" => 1, "name" => "Old Pilot"], "test");'
+    run_php('setting_set("pay_mode", "both");')
+
+    bid = paid_booking()
+    run_php(release % bid)
+    ok('Pilot released: payment is kept, old arrival forgotten', row(bid, 'status, payment_ref, reminded, pilot_id') == ('confirmed', '123456789012', 0, None), row(bid, 'status, payment_ref, reminded, pilot_id'))
+    code, r = api('booking.paychoice', {'id': bid, 'pay_choice': 'cash'}, token)
+    ok('paid booking cannot switch to cash', code == 409, (code, r))
+    code, r = api('booking.seats', {'id': bid, 'seats': 3}, token)
+    ok('paid booking cannot add seats without paying', code == 409, (code, r))
+    code, r = api('booking.cancel', {'id': bid}, token)
+    ok('cancel after the Pilot dropped out refunds everything', row(bid, 'refund_amount, refund_status') == (500, 'pending'), (row(bid, 'refund_amount, refund_status'), r))
+
+    bid = book()['id']
+    db.execute("UPDATE bookings SET status = 'payment_review', pilot_id = 1, total_amount = 500, pay_choice = 'advance', payment_method = 'upi', payment_ref = '999999999999' WHERE id = ?", (bid,))
+    run_php(release % bid)
+    ok('Pilot released while UPI is being checked: transaction ID is kept', row(bid, 'payment_ref')[0] == '999999999999', row(bid, 'payment_ref'))
+    run_php('update("bookings", %d, ["pilot_id" => 2, "status" => "matched"]); carry_payment(booking_get(%d));' % (bid, bid))
+    ok('new Pilot: payment goes back to checking, not asked again', row(bid, 'status')[0] == 'payment_review', row(bid, 'status'))
+
+    bid = book()['id']
+    db.execute("UPDATE bookings SET total_amount = 500 WHERE id = ?", (bid,))
+    api('booking.cancel', {'id': bid}, token)
+    run_php('mark_paid(booking_get(%d), "razorpay", "pay_test", "webhook");' % bid)
+    ok('money arriving after cancel is marked for refund', row(bid, 'status, refund_amount, refund_status') == ('cancelled', 500, 'pending'), row(bid, 'status, refund_amount, refund_status'))
+
+    bid = book()['id']
+    db.execute("UPDATE bookings SET total_amount = 500 WHERE id = ?", (bid,))
+    run_php('mark_paid(booking_get(%d), "razorpay", "pay_test2", "webhook");' % bid)
+    ok('payment with no Pilot keeps the trip open for Pilots', row(bid, 'status')[0] == 'requested' and row(bid, 'paid_at')[0], row(bid, 'status, paid_at'))
+
     b = book()
     set_trip(b['id'], 20, arrived_after=-5)
     ok('trip started: cannot cancel', not can(b['id']))

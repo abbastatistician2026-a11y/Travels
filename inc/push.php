@@ -304,7 +304,7 @@ function pilot_near_pickups(int $pilotId, float $lat, float $lng): void {
         AND travel_date BETWEEN ? AND ? AND (reminded & 4) = 0", [$pilotId, date('Y-m-d', strtotime('-1 day')), date('Y-m-d', strtotime('+1 day'))]);
     foreach ($list as $b) {
         $t = pickup_ts($b) - time();
-        if ($t > 3 * 3600 || $t < -2 * 3600) continue;
+        if ($t > 3600 || $t < -2 * 3600) continue;
         if (km_apart($lat, $lng, (float) $b['pickup_lat'], (float) $b['pickup_lng']) <= 0.3) booking_arrived($b);
     }
 }

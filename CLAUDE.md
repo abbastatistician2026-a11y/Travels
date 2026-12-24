@@ -24,6 +24,7 @@ update "Last change" and "Next", then commit.
 - App: `export PATH=/opt/flutter/bin:$PATH; cd mobile; flutter analyze; flutter test`. No Android SDK locally → rely on CI.
 
 ## Last change (2026-12-24)
+Branch sprint/dec29 (not live): booking state audit. Money already sent (`money_in()`) now survives a Pilot release: full refund on cancel, no second payment, no price/seat/cash change; late or Pilot-less payments are recorded (`mark_paid`); release clears the old arrival; auto "arrived" only within 1 h of pickup. Test: `python3 tools/tests/booking_flow.py`. Before that:
 Branch sprint/dec29 (not live): Terms §5 now shows the real refund table (CANCEL_TIERS; config 'cancellation' is unused); Pilot recorded >60 min late = 100% refund (razorpay refund waits for admin). Tests: `tools/tests/fare_rules.py`, `booking_flow.py`. Before that:
 Branch sprint/dec29 (not live): passenger cannot cancel a started trip (`trip_started()` in inc/bookings.php); owner still can. Test: `python3 tools/tests/booking_flow.py`. Before that:
 User rejected all our photo-style ads as not realistic enough; gave Gemini prompts (8 s clips, one Tamil line each) for airport + stand ads. Before that:
