@@ -25,11 +25,13 @@ if (get('file') === '1') {
 if (is_post()) {
     csrf_check();
     $a = post('action');
-    if ($a === 'confirm' && $stage === 'fare' && !$bus['confirmed_at']) {
+    if (in_array($a, ['confirm', 'utr', 'cancel'], true) && !bus_customer_can($enq, $bus, $a)) {
+        flash('That can no longer be done for this request. Please WhatsApp us. / இதை இனி செய்ய முடியாது. WhatsApp செய்யுங்கள்.', 'bad');
+    } elseif ($a === 'confirm') {
         update('utt_bus', (int) $bus['id'], ['confirmed_at' => now(), 'updated_at' => now()]);
         bus_mail_team($enq, $bus, 'Customer confirmed the fare');
         flash('Thank you! We are holding your seats — please pay to get the ticket. / நன்றி! கட்டணம் செலுத்தி டிக்கெட் பெறுங்கள்.');
-    } elseif ($a === 'utr' && $stage === 'fare') {
+    } elseif ($a === 'utr') {
         $utr = preg_replace('/\D/', '', post('utr'));
         if (strlen($utr) !== 12) flash('UTR / UPI reference must be the 12-digit number shown in your UPI app.', 'bad');
         elseif (rate_limited('busutr:' . $bus['id'], 5, 3600)) flash('Too many tries. Please WhatsApp us the payment screenshot.', 'bad');
@@ -39,7 +41,7 @@ if (is_post()) {
             bus_mail_team($enq, $bus, 'Customer paid — please book the ticket');
             flash('Payment noted! We are booking your ticket now — you will get it here and by email. / பணம் பெறப்பட்டது, டிக்கெட் விரைவில்.');
         }
-    } elseif ($a === 'cancel' && in_array($stage, ['requested', 'fare'], true) && !$bus['paid_at']) {
+    } elseif ($a === 'cancel') {
         update('utt_enquiries', (int) $enq['id'], ['status' => 'closed', 'notes' => $enq['notes'] . '[' . date('d M Y g:i A') . "] Customer cancelled the request online.\n", 'updated_at' => now()]);
         bus_mail_team($enq, $bus, 'Customer cancelled the request');
         flash('Your request is cancelled. / உங்கள் கோரிக்கை ரத்து செய்யப்பட்டது.');
@@ -90,7 +92,9 @@ bus_head($m['Word'] . ' booking ' . $enq['ref'], true, $m['word']);
     <div class="card step fadein"><h2><i class="fa-solid fa-indian-rupee-sign" style="color:var(--sun)"></i> Your fare is ready <span class="ta" style="display:inline">· கட்டணம் தயார்</span></h2>
       <?php if ($bus['fare']): ?><div class="fare"><?= money($bus['fare']) ?> <span class="hint" style="font-size:14px">total for <?= (int) $bus['seats'] ?> passenger<?= $bus['seats'] > 1 ? 's' : '' ?></span></div><?php endif; ?>
       <?php if ($bus['offer_note']): ?><p style="white-space:pre-line;line-height:1.55;margin:8px 0"><?= e($bus['offer_note']) ?></p><?php endif; ?>
-      <?php if ($bus['paid_at']): ?>
+      <?php if (!$bus['paid_at'] && bus_past($bus)): ?>
+        <div class="alert info">The travel date has passed. WhatsApp us or send a new request. <span class="ta">பயணத் தேதி முடிந்தது. புதிய கோரிக்கை அனுப்புங்கள்.</span></div>
+      <?php elseif ($bus['paid_at']): ?>
         <div class="alert info"><i class="fa-solid fa-hourglass-half"></i> Payment noted (UTR <?= e($bus['utr']) ?>). We're booking your ticket — it will appear here shortly.</div>
       <?php else: ?>
         <?php if (!$bus['confirmed_at']): ?>

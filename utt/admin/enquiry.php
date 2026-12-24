@@ -13,12 +13,13 @@ if ($bus && is_post() && post('action') === 'bus') {
         'board_point' => $f('board_point', 160), 'drop_point' => $f('drop_point', 160), 'seat_nos' => $f('seat_nos', 80), 'pnr' => $f('pnr', 60), 'updated_at' => now()];
     $send = post('send');
     try {
+        if ($why = bus_admin_block($q, $bus, $send, $data['fare'], $data['pnr'])) throw new UnexpectedValueException($why);
+        // A changed fare needs a fresh yes from the customer.
+        if (!$bus['paid_at'] && (int) $data['fare'] !== (int) $bus['fare']) $data['confirmed_at'] = null;
         if ($file = bus_save_ticket('ticket_file')) {
             if ($bus['ticket_file'] !== '') @unlink(ROOT . '/storage/tickets/' . basename($bus['ticket_file']));
             $data['ticket_file'] = $file;
         }
-        if ($send === 'fare' && !$data['fare']) throw new UnexpectedValueException('Enter the total fare before sending it.');
-        if ($send === 'booked' && $data['pnr'] === '') throw new UnexpectedValueException('Enter the PNR / ticket number before sending the ticket.');
         update('utt_bus', (int) $bus['id'], $data);
         $bus = bus_for_enquiry((int) $q['id']);
         if ($send === 'fare' || $send === 'booked') {
@@ -39,6 +40,11 @@ if ($bus && is_post() && post('action') === 'bus') {
 }
 if (is_post()) {
     csrf_check();
+    // "Booked" shows the customer a confirmed e-ticket, so it needs a ticket number.
+    if ($bus && post('status') === 'booked' && $q['status'] !== 'booked' && $bus['pnr'] === '') {
+        flash('To mark this booked, enter the PNR in the ticket box and use “Booked → send ticket”.', 'err');
+        redirect(url('admin/enquiry.php?id=' . $q['id']));
+    }
     $note = trim(post('add_note'));
     $notes = $q['notes'] . ($note !== '' ? '[' . date('d M Y g:i A') . '] ' . mb_substr($note, 0, 500) . "\n" : '');
     update('utt_enquiries', (int) $q['id'], [

@@ -96,6 +96,33 @@ function bus_stage(array $enq): string {
     return match ($enq['status']) { 'booked' => 'booked', 'quoted' => 'fare', 'closed' => 'closed', default => 'requested' };
 }
 
+/* What may happen next. Once money is in, the fare stays; a booked, closed or past request cannot go back to "pay". */
+function bus_past(array $bus): bool { return $bus['travel_date'] < date('Y-m-d'); }
+
+/** May the customer still confirm, pay or cancel? */
+function bus_customer_can(array $enq, array $bus, string $action): bool {
+    $stage = bus_stage($enq);
+    if ($bus['paid_at']) return false;                        // paid: cancelling goes through the team
+    if ($action === 'cancel') return in_array($stage, ['requested', 'fare'], true);
+    return $stage === 'fare' && $bus['fare'] && !bus_past($bus) && ($action === 'utr' || ($action === 'confirm' && !$bus['confirmed_at']));
+}
+
+/** Why the team cannot save or send this, or null when it can. $send is '', 'fare' or 'booked'. */
+function bus_admin_block(array $enq, array $bus, string $send, ?int $fare, string $pnr): ?string {
+    $stage = bus_stage($enq);
+    if ($bus['paid_at'] && (int) $fare !== (int) $bus['fare']) return 'The customer has already paid ' . '₹' . number_format((int) $bus['fare']) . ', so the fare cannot change. Settle any difference on WhatsApp.';
+    if ($send === '') return null;
+    if ($stage === 'closed') return 'This request is closed. To reopen it, change the status under Follow-up first.';
+    if ($send === 'fare') {
+        if ($stage === 'booked') return 'The ticket is already booked, so a new fare cannot be sent.';
+        if ($bus['paid_at']) return 'The customer has already paid. Book the ticket and send it.';
+        if (bus_past($bus)) return 'The travel date has passed.';
+        if (!$fare) return 'Enter the total fare before sending it.';
+    }
+    if ($send === 'booked' && $pnr === '') return 'Enter the PNR / ticket number before sending the ticket.';
+    return null;
+}
+
 function bus_title(array $b): string {
     return trip_mode($b)['Word'] . ': ' . $b['from_city'] . ' → ' . $b['to_city'] . ', ' . date('d M', strtotime($b['travel_date']))
         . ' (' . (int) $b['seats'] . ' ' . trip_mode($b)['seat_word'] . ((int) $b['seats'] > 1 ? 's' : '') . ')';
