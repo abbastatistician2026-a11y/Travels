@@ -84,7 +84,7 @@ page_head('Become a Pilot');
         <div class="field"><label data-i18n="rg.email">Email (for login codes &amp; receipts)</label><input name="email" type="email" value="<?= e($v['email']) ?>"><?= ferr($errors, 'email') ?></div>
         <div class="row">
           <div class="field"><label data-i18n="rg.username">Username (optional, must be unique)</label><input name="username" value="<?= e($v['username']) ?>" autocomplete="username"><?= ferr($errors, 'username') ?></div>
-          <div class="field"><label data-i18n="au.password">Password</label><input name="password" type="password" minlength="8" autocomplete="new-password" placeholder="8+ characters"><?= ferr($errors, 'password') ?></div>
+          <div class="field"><label data-i18n="au.password">Password</label><input name="password" type="password" minlength="8" autocomplete="new-password" placeholder="8+ characters" data-i18n-ph="au.passPh"><?= ferr($errors, 'password') ?></div>
         </div>
         <p class="small" style="margin:-6px 0 12px" data-i18n="pr.loginNote">After approval, log in with your mobile number, email or username and this password.</p>
         <button class="btn btn-gold btn-block" data-i18n="pr.submit">Submit application</button>

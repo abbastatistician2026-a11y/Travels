@@ -114,7 +114,7 @@ function page_foot(): void {
           <li><a href="<?= e(url('policy.php')) ?>" data-i18n="nav.policy">Cancellation policy</a></li>
           <li><a href="<?= e(url('terms.php')) ?>" data-i18n="nav.terms">Terms</a> · <a href="<?= e(url('privacy.php')) ?>" data-i18n="nav.privacy">Privacy</a></li>
           <li><span data-i18n="nav.forPilots">For Pilots:</span> <a href="<?= e(url('pilot-terms.php')) ?>" data-i18n="nav.terms">Terms</a> · <a href="<?= e(url('pilot-privacy.php')) ?>" data-i18n="nav.privacy">Privacy</a> · <a href="<?= e(url('pilot-cancellation.php')) ?>" data-i18n="nav.cancel">Cancellation</a> · <a href="<?= e(url('pilot-help.php')) ?>" data-i18n="nav.help">Help</a></li>
-          <li><a href="<?= e(url('admin/')) ?>">Admin login</a></li>
+          <li><a href="<?= e(url('admin/')) ?>" data-i18n="ft.admin">Admin login</a></li>
         </ul>
       </div>
       <div>
@@ -125,7 +125,7 @@ function page_foot(): void {
     </div>
     <div class="footer-bottom">
       <span>© <?= date('Y') ?> UniGo by Unicorn Travel & Tourism. <span data-i18n="ft.rights">All rights reserved.</span></span>
-      <span>Made with ♥ in Tamil Nadu</span>
+      <span data-i18n="ft.made">Made with ♥ in Tamil Nadu</span>
     </div>
   </div>
 </footer>
@@ -273,9 +273,9 @@ function ads_ticker(): string {
     usort($best, fn($a, $b) => ($home[strtolower($a[1])] ?? 9) <=> ($home[strtolower($b[1])] ?? 9) ?: $b[0] <=> $a[0]);
     foreach (array_slice($best, 0, 8) as [, $town, $p]) {
         $items[] = '<a href="' . e(url('book.php?type=airport&town=' . rawurlencode($town))) . '">✈ Chennai Airport ⇄ ' . e($town) . ' '
-            . ($p['saving'] >= 10 ? '<s>' . money($p['list']) . '</s> ' : '') . '<b>' . money($p['pay']) . '</b><small>/seat</small></a>';
+            . ($p['saving'] >= 10 ? '<s>' . money($p['list']) . '</s> ' : '') . '<b>' . money($p['pay']) . '</b><small data-i18n="tk.seat">/seat</small></a>';
     }
-    $items[] = '<a class="tk-utt" href="' . e(utt_url()) . '" target="_blank" rel="noopener sponsored">🌍 Unicorn Travel &amp; Tourism — flights, hotels, trains, buses, visa, passport, Hajj &amp; Umrah</a>';
+    $items[] = '<a class="tk-utt" href="' . e(utt_url()) . '" target="_blank" rel="noopener sponsored" data-i18n="tk.utt">🌍 Unicorn Travel &amp; Tourism — flights, hotels, trains, buses, visa, passport, Hajj &amp; Umrah</a>';
     foreach (preg_split('/\R/', setting('ticker_en')) as $line) if (trim($line) !== '') $items[] = '<span>' . e(trim($line)) . '</span>';
     $row = implode('<i>•</i>', $items);
     return '<div class="ticker" aria-label="Offers"><div class="ticker-track">' . $row . '<i>•</i>' . $row . '<i>•</i></div></div>';

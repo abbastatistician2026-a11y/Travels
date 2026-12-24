@@ -52,8 +52,8 @@ page_head('Create account', ['noindex' => true]);
           <div class="field"><label data-i18n="rg.email">Email (for login codes &amp; receipts)</label><input name="email" type="email" value="<?= e($v['email']) ?>" autocomplete="email"><?= rerr($errors, 'email') ?></div>
         </div>
         <div class="row">
-          <div class="field"><label data-i18n="rg.username">Username (optional, must be unique)</label><input name="username" value="<?= e($v['username']) ?>" autocomplete="username" placeholder="e.g. priya.lalpet"><?= rerr($errors, 'username') ?></div>
-          <div class="field"><label data-i18n="au.password">Password</label><input name="password" type="password" minlength="8" autocomplete="new-password" required placeholder="8+ characters"><?= rerr($errors, 'password') ?></div>
+          <div class="field"><label data-i18n="rg.username">Username (optional, must be unique)</label><input name="username" value="<?= e($v['username']) ?>" autocomplete="username" placeholder="e.g. priya.lalpet" data-i18n-ph="rg.userPh"><?= rerr($errors, 'username') ?></div>
+          <div class="field"><label data-i18n="au.password">Password</label><input name="password" type="password" minlength="8" autocomplete="new-password" required placeholder="8+ characters" data-i18n-ph="au.passPh"><?= rerr($errors, 'password') ?></div>
         </div>
         <label class="check"><input type="checkbox" name="offers" value="1" <?= $v['offers'] ? 'checked' : '' ?>><span data-i18n="bf.offersOpt">Send me UniGo offers &amp; discounts on WhatsApp (optional)</span></label>
         <button class="btn btn-gold btn-block" data-i18n="au.create">Create an account</button>

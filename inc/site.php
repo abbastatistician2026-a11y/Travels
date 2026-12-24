@@ -52,6 +52,30 @@ const CONTACT_KINDS = [
     'location' => 'Address / Map', 'website' => 'Website',
 ];
 
+/** Tamil for the packages the site starts with. Once the owner rewords one, their words show as written. */
+const PACKAGE_TA = [
+    'Chidambaram Temple Circuit' => 'சிதம்பரம் கோயில் சுற்றுலா',
+    'Nataraja Temple, Thillai Kali and Vaitheeswaran Koil.' => 'நடராஜர் கோயில், தில்லை காளி, வைத்தீஸ்வரன் கோயில்.',
+    'Pichavaram Mangroves' => 'பிச்சாவரம் சதுப்புநிலக் காடு',
+    'Boat ride through the mangrove forest and a beach evening.' => 'சதுப்புநிலக் காட்டில் படகு சவாரி, மாலை கடற்கரை.',
+    'Pondicherry Getaway' => 'பாண்டிச்சேரி சுற்றுலா',
+    'French Town, beaches and Auroville.' => 'ஃபிரெஞ்ச் டவுன், கடற்கரை, ஆரோவில்.',
+    'Navagraha Temples' => 'நவக்கிரக கோயில்கள்',
+    'All nine Navagraha shrines around Kumbakonam.' => 'கும்பகோணத்தைச் சுற்றியுள்ள ஒன்பது நவக்கிரக கோயில்களும்.',
+    'Velankanni & Nagore' => 'வேளாங்கண்ணி & நாகூர்',
+    'Velankanni Basilica and Nagore Dargah.' => 'வேளாங்கண்ணி பேராலயம், நாகூர் தர்கா.',
+    'Kodaikanal / Ooty Hills' => 'கொடைக்கானல் / ஊட்டி மலை',
+    'Cool hills, lakes and viewpoints.' => 'குளுகுளு மலை, ஏரிகள், வியூ பாயிண்ட்ஸ்.',
+    'Half day' => 'அரை நாள்', '1 day' => '1 நாள்', '1–2 days' => '1–2 நாள்', '2 days' => '2 நாள்', '3 days' => '3 நாள்',
+];
+function ta_attr(?string $en): string { return isset(PACKAGE_TA[$en]) ? ' data-ta="' . e(PACKAGE_TA[$en]) . '"' : ''; }
+
+/** Tamil for the usual contact labels; a label the owner words differently stays as written. */
+const CONTACT_LABELS_TA = [
+    'Call us' => 'எங்களை அழைக்க', 'Phone' => 'போன்', 'Email' => 'இமெயில்',
+    'Landline (9 AM – 7 PM)' => 'லேண்ட்லைன் (காலை 9 – இரவு 7)', 'Address / Map' => 'முகவரி / மேப்',
+];
+
 function contacts(): array {
     try { $list = rows('SELECT * FROM contacts WHERE active = 1 ORDER BY sort, id'); }
     catch (Throwable $e) { $list = null; }
@@ -119,7 +143,7 @@ function contact_cards(string $variant = 'cards'): string {
         $ext = in_array($c['kind'], ['phone', 'email'], true) ? '' : ' target="_blank" rel="noopener"';
         $h .= '<a class="cc cc-' . e($c['kind']) . '" href="' . e(contact_href($c)) . '"' . $ext . '>'
             . '<span class="cc-ico">' . contact_icon($c['kind']) . '</span>'
-            . '<span class="cc-txt"><strong>' . e($c['label'] ?: CONTACT_KINDS[$c['kind']] ?? '') . '</strong><small>' . e(contact_display($c)) . '</small></span></a>';
+            . '<span class="cc-txt"><strong' . (isset(CONTACT_LABELS_TA[$c['label']]) ? ' data-ta="' . e(CONTACT_LABELS_TA[$c['label']]) . '"' : '') . '>' . e($c['label'] ?: CONTACT_KINDS[$c['kind']] ?? '') . '</strong><small>' . e(contact_display($c)) . '</small></span></a>';
     }
     return $h . '</div>';
 }

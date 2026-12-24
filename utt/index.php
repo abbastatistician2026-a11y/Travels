@@ -173,7 +173,7 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
     </div>
 
     <div id="booking-engine" class="max-w-5xl mx-auto bg-white dark:bg-brand-navy border border-slate-200 dark:border-brand-royalLight/40 rounded-3xl shadow-card-lux p-4 sm:p-6 lg:p-8 transition-all">
-      <div class="flex items-center gap-2 overflow-x-auto pb-3 mb-6 border-b border-slate-200 dark:border-brand-royalLight/30 custom-scroll">
+      <div class="flex flex-wrap items-center gap-2 pb-3 mb-6 border-b border-slate-200 dark:border-brand-royalLight/30">
         <?php foreach ([['flight', 'fa-plane-departure text-brand-cyan', 'Flights'], ['hotel', 'fa-hotel text-brand-sunset', 'Hotels'],
                         ['train', 'fa-train-subway text-brand-cyan', 'Train'], ['bus', 'fa-bus text-brand-sunset', 'Bus'], ['visa', 'fa-passport text-emerald-400', 'Visa &amp; Passport'],
                         ['umrah', 'fa-kaaba text-brand-amber', 'Hajj &amp; Umrah'], ['packages', 'fa-umbrella-beach text-brand-sunset', 'Holidays']] as $i => [$k, $ic, $l]): ?>

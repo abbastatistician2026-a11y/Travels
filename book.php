@@ -264,7 +264,7 @@ page_head('Book a ride', ['body' => 'page-book'] + $og);
           <div class="field"><label for="coupon" data-i18n="bf.coupon">Coupon code (optional)</label>
             <div class="inline-btn"><input id="coupon" name="coupon" value="<?= e($v['coupon']) ?>" placeholder="UTTXXXXX" style="text-transform:uppercase"><button type="button" class="btn btn-ghost btn-sm" id="applyCoupon" data-i18n="bf.apply">Apply</button></div>
             <span class="field-msg" id="couponMsg"></span><?= err($errors, 'coupon') ?></div>
-          <div class="field"><label for="notes" data-i18n="bf.notes">Notes for us (optional)</label><input id="notes" name="notes" value="<?= e($v['notes']) ?>" placeholder="Luggage, elderly passenger, ladies seat…"></div>
+          <div class="field"><label for="notes" data-i18n="bf.notes">Notes for us (optional)</label><input id="notes" name="notes" value="<?= e($v['notes']) ?>" placeholder="Luggage, elderly passenger, ladies seat…" data-i18n-ph="bf.notesPh"></div>
         </div>
         <label class="check"><input type="checkbox" name="offers" value="1" <?= post('offers') ? 'checked' : '' ?>>
           <span data-i18n="bf.offersOpt">Send me UniGo offers &amp; discounts on WhatsApp (optional)</span></label>

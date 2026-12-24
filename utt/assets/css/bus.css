@@ -6,7 +6,7 @@ body.bus{margin:0;background:var(--bg);color:var(--ink);font-family:'Plus Jakart
 .bus a{color:inherit}
 .bus h1,.bus h2,.bus h3{font-family:Outfit,system-ui,sans-serif;margin:0}
 .wrap{max-width:1040px;margin:0 auto;padding:0 16px}
-.ta{display:block;font-size:.78em;color:var(--mute);font-weight:600}
+.ta{display:block;font-size:max(.82em,12.5px);line-height:1.5;color:var(--mute);font-weight:600}
 /* top bar */
 .bar{position:sticky;top:0;z-index:30;background:rgba(10,17,40,.96);backdrop-filter:blur(8px);color:#fff}
 .bar .wrap{display:flex;align-items:center;gap:12px;height:60px}

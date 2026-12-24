@@ -175,8 +175,8 @@ page_head('Shared Taxi, Airport Cabs & Tours — All over Tamil Nadu & Pondy');
     </div>
     <div class="grid grid-3">
       <?php foreach (packages_list() as $i => $pk): $pp = package_price($pk); ?>
-        <div class="card pkg"><div class="thumb t<?= ($i % 6) + 1 ?>"><?php if ($pk['duration']): ?><span class="tag"><?= e($pk['duration']) ?></span><?php endif; ?><?= e($pk['icon'] ?: '🧳') ?></div>
-          <div class="body"><h3><?= e($pk['name']) ?></h3><p><?= e($pk['description']) ?></p>
+        <div class="card pkg"><div class="thumb t<?= ($i % 6) + 1 ?>"><?php if ($pk['duration']): ?><span class="tag"<?= ta_attr($pk['duration']) ?>><?= e($pk['duration']) ?></span><?php endif; ?><?= e($pk['icon'] ?: '🧳') ?></div>
+          <div class="body"><h3<?= ta_attr($pk['name']) ?>><?= e($pk['name']) ?></h3><p<?= ta_attr($pk['description']) ?>><?= e($pk['description']) ?></p>
             <div class="meta">
               <?php if ($pp): ?><span><?php if ($pp['saving'] >= 10): ?><span class="strike"><?= money($pp['list']) ?></span><?php endif; ?><strong><?= money($pp['pay']) ?></strong> <span class="small"><?= e($pk['price_note']) ?></span></span>
               <?php else: ?><span class="small" data-i18n="bk.enquire">Enquire for price</span><?php endif; ?>

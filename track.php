@@ -8,7 +8,7 @@ page_head('Live tracking', ['noindex' => true]);
 <section class="page-top"><div class="container"><h1 data-i18n="tr.title">🚖 Live tracking</h1></div></section>
 <div class="container narrow" style="padding-bottom:60px">
 <?php if (!$b): ?>
-  <div class="panel center"><p>This tracking link is not valid. Please open the link from your WhatsApp / email again.</p></div>
+  <div class="panel center"><p data-i18n="tr.badLink">This tracking link is not valid. Please open the link from your WhatsApp / email again.</p></div>
 <?php elseif (!$live): ?>
   <div class="panel center"><p data-i18n="tr.ended">Live tracking is available only during a confirmed trip.</p><p class="small">Booking <?= e($b['ref']) ?> · <?= e(ucfirst($b['status'])) ?></p></div>
 <?php else: $p = pilot_of($b); ?>
