@@ -292,6 +292,9 @@ page_head('Booking ' . $b['ref'], ['noindex' => true]);
     </dl>
   </div>
 
+  <?php if (trip_started($b) && !in_array($b['status'], ['completed', 'cancelled'], true)): ?>
+  <p class="panel small" data-i18n="bv.started">Your trip has started, so it cannot be cancelled here. For help, please call UniGo.</p>
+  <?php endif; ?>
   <?php if (can_cancel($b)): ?>
   <details class="panel" id="cancel">
     <summary class="danger-link" data-i18n="bv.cancelT">Cancel this booking</summary>

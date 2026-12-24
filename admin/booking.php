@@ -90,7 +90,7 @@ if (is_post()) {
         flash('Ride completed. Feedback link' . (cfg('promo.ride_reward_until') >= date('Y-m-d') ? ' and reward coupon' : '') . ' sent to customer.');
     }
 
-    if ($a === 'cancel' && can_cancel($b)) {
+    if ($a === 'cancel' && !in_array($b['status'], ['completed', 'cancelled'], true)) {
         $pct = post('refund') === 'policy' ? null : max(0, min(100, (int) post('refund')));
         booking_cancel($b, 'owner', post('reason') ?: 'Cancelled by UniGo', $pct);
         flash('Booking cancelled. Everyone notified.');

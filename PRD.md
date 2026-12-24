@@ -6,7 +6,7 @@ Website unigo.unicorntravelandtourism.com + Android apps on Play (closed testing
 Goal: users can do everything in the apps that the website does, simple and attractive, English/Tamil.
 
 ## Users
-- **Passenger:** book share seat / full cab / package, see Pilot price offers and accept, pay (UPI/UTR, cash/advance, online), e-ticket, track, cancel with reason (policy-based refund).
+- **Passenger:** book share seat / full cab / package, see Pilot price offers and accept, pay (UPI/UTR, cash/advance, online), e-ticket, track, cancel with reason (policy-based refund). A trip that has started (pickup time passed and the Pilot came to the pickup point within an hour of it) cannot be cancelled by the passenger.
 - **Pilot:** register (admin verifies), publish rides, request board (no passenger phone numbers), accept requests, price offers, stats/expenses, payment details (UPI/bank, optional, encrypted). Cannot cancel — asks UniGo with a reason.
 - **Admin:** approve Pilots/rides/cancel requests, bookings, settings, Excel export, offers, notifications (email/WhatsApp/app push).
 

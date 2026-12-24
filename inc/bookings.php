@@ -387,8 +387,19 @@ function refund_policy(array $b): array {
     $paid = in_array($b['status'], ['paid', 'payment_review'], true) && !is_cash($b) ? (int) $b['total_amount'] : 0;
     return ['hours' => $hours, 'percent' => $pct, 'paid' => $paid, 'amount' => intdiv($paid * $pct, 100), 'free' => free_cancel_reason($b)];
 }
+/**
+ * A trip has started once pickup time has come and the Pilot reached the pickup point (tapped "I've arrived",
+ * or the shared location was there). A Pilot who came more than 60 minutes late does not count: the passenger
+ * may then still cancel (terms, section 5).
+ */
+function trip_started(array $b): bool {
+    if (empty($b['pilot_id']) || time() < pickup_ts($b) || !(((int) $b['reminded']) & 4)) return false;
+    $at = val('SELECT MAX(created_at) FROM booking_events WHERE booking_id = ? AND note = ?', [(int) $b['id'], 'Pilot arrived at the pickup point']);
+    return $at && strtotime((string) $at) <= pickup_ts($b) + 3600;
+}
+/** Whether the passenger may cancel. UniGo (the owner) can still cancel a started trip from the admin page. */
 function can_cancel(array $b): bool {
-    return !in_array($b['status'], ['completed', 'cancelled'], true);
+    return !in_array($b['status'], ['completed', 'cancelled'], true) && !trip_started($b);
 }
 function can_edit_seats(array $b): bool {
     // Seats picked on a seat map are changed by booking again, not here.

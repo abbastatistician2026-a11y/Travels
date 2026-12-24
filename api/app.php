@@ -170,6 +170,7 @@ case 'account.delete':   // Google Play requires in-app account deletion
     if ($role === 'customer') {
         [, $me] = api_auth('customer');
         $open = rows("SELECT * FROM bookings WHERE customer_id = ? AND status NOT IN ('completed','cancelled')", [$me['id']]);
+        foreach ($open as $b) if (trip_started($b)) api_fail('Your trip has started. Delete your account after it is completed.', 409);
         foreach ($open as $b) booking_cancel($b, 'customer', 'Account deleted by customer');
         // Bookings stay for accounts/tax records, without personal details.
         update('customers', (int) $me['id'], ['name' => 'Deleted user', 'email' => '', 'verified_email' => null, 'phone' => null,
