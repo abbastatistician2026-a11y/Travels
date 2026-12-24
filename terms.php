@@ -1,7 +1,7 @@
 <?php
 require __DIR__ . '/inc/bootstrap.php';
 page_head('Terms & Conditions');
-$cancel = cfg('cancellation', [[48, 100], [24, 50], [0, 0]]);
+$cancel = CANCEL_TIERS;   // the same refund table the bookings use (inc/market.php)
 $adv = adv_offer_text();
 ?>
 <section class="page-top"><div class="container"><h1>Terms &amp; Conditions</h1>

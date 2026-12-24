@@ -392,10 +392,20 @@ function refund_policy(array $b): array {
  * or the shared location was there). A Pilot who came more than 60 minutes late does not count: the passenger
  * may then still cancel (terms, section 5).
  */
-function trip_started(array $b): bool {
-    if (empty($b['pilot_id']) || time() < pickup_ts($b) || !(((int) $b['reminded']) & 4)) return false;
+function pilot_arrived_at(array $b): ?int {
+    if (empty($b['pilot_id']) || !(((int) ($b['reminded'] ?? 0)) & 4)) return null;
     $at = val('SELECT MAX(created_at) FROM booking_events WHERE booking_id = ? AND note = ?', [(int) $b['id'], 'Pilot arrived at the pickup point']);
-    return $at && strtotime((string) $at) <= pickup_ts($b) + 3600;
+    return $at ? strtotime((string) $at) : null;
+}
+function trip_started(array $b): bool {
+    if (time() < pickup_ts($b)) return false;
+    $at = pilot_arrived_at($b);
+    return $at !== null && $at <= pickup_ts($b) + 3600;
+}
+/** The Pilot is recorded as reaching the pickup point more than 60 minutes late (terms, section 5: full refund). */
+function pilot_late(array $b): bool {
+    $at = pilot_arrived_at($b);
+    return $at !== null && $at > pickup_ts($b) + 3600;
 }
 /** Whether the passenger may cancel. UniGo (the owner) can still cancel a started trip from the admin page. */
 function can_cancel(array $b): bool {
@@ -419,7 +429,8 @@ function booking_cancel(array $b, string $by, string $reason, ?int $overridePct 
     // Cash trips can't charge a fee: count late cancellations by the passenger (after the limit, cash is turned off for them).
     if ($by === 'customer' && is_cash($b) && $b['pilot_id'] && $pol['hours'] < 6 && free_cancel_reason($b) === '') q('UPDATE customers SET late_cancels = late_cancels + 1 WHERE id = ?', [$b['customer_id']]);
     if ($b['ride_id']) q('UPDATE rides SET seats_left = seats_left + ? WHERE id = ?', [(int) $b['seats'], $b['ride_id']]);
-    if ($amount > 0 && $b['payment_method'] === 'razorpay') payment_refund($b);
+    // Late-Pilot refunds are checked by UniGo first (they stay "pending" on the admin page).
+    if ($amount > 0 && $b['payment_method'] === 'razorpay' && !pilot_late($b)) payment_refund($b);
     notify_cancelled(booking_get((int) $b['id']));
     return booking_get((int) $b['id']);
 }

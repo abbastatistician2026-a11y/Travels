@@ -201,6 +201,7 @@ const FREE_CANCEL_MINUTES = 10;
 /** Why this cancellation is free, or '' when the normal tiers apply. */
 function free_cancel_reason(array $b): string {
     if (!$b['pilot_id']) return 'No Pilot has accepted yet';
+    if (pilot_late($b)) return 'Your Pilot came more than an hour late';
     if (strtotime((string) $b['created_at']) > time() - FREE_CANCEL_MINUTES * 60 && pickup_ts($b) > time() + 2 * 3600) return 'Cancelled within ' . FREE_CANCEL_MINUTES . ' minutes of booking';
     return '';
 }
