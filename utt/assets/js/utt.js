@@ -242,6 +242,9 @@ async function handleCallbackSubmit(e) {
     if (a.hash === '#booking-engine') switchSearchTab(k === 'holiday' ? 'packages' : k);
     if (k === 'domestic' || k === 'international') showTours(k);
   });
+  // The rest of the photos load right after the page, so no slide comes in empty
+  const all = () => track.querySelectorAll('img').forEach(i => { i.loading = 'eager'; });
+  document.readyState === 'complete' ? all() : addEventListener('load', all);
   mark(); start();
 })();
 
