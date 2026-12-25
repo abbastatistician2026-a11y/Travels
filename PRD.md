@@ -28,6 +28,7 @@ Goal: users can do everything in the apps that the website does, simple and attr
 
 ## UTT site (unicorntravelandtourism.com)
 Enquiries for hotels, visa, Umrah, holidays. **Bus, train and flight pages**: request → fare → pay (UPI/UTR) → e-ticket (team books on its portals).
+- Home page: running photo slides (flight, visa, holiday, bus, domestic, international), editable in Admin > Website > Photo slides.
 - Places database (`utt_places`): 19,586 Indian PIN codes (165,558 areas), 3,456 towns, 8,547 railway stations, 9,052 airports worldwide. Any name can still be typed.
 - Bus: From/To plus pickup and dropping point by PIN code or area. Train: class, quota (Tatkal max 4). Flight: class, up to 9 people, babies, foreign mobile numbers.
 Future: live search + instant booking needs partner access (AbhiBus for bus, an IRCTC-authorised provider for rail, an airline/consolidator API for flights).
@@ -37,5 +38,6 @@ All above built and live. Push alerts on (Firebase project unigo-41265). App bui
 Ads: realistic photo-style videos of two men talking in spoken Tamil (men only, passenger + Pilot) in `docs/reels/UniGo-real-*.mp4` (travel, pilot, airport, stand); older cartoon ads `UniGo-ad-*.mp4`. Do not claim public Play Store download until the apps are public.
 
 ## Open / ideas
+- LATER: real bus booking on UTT (search, seats, pay, ticket, cancel); user will bring the bus API. Build the framework when the user says so.
 - Truly realistic ad videos (airport, taxi stand): user generates clips in Gemini from our prompts; we edit the final ads. The photo-style ads did not meet expectations.
 - (add new user requests here at the start of a task; move to "Current status" when done)
