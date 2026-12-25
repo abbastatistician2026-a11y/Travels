@@ -28,7 +28,7 @@ Goal: users can do everything in the apps that the website does, simple and attr
 
 ## UTT site (unicorntravelandtourism.com)
 Independent business; advertises only UniGo, no partners. Enquiries for hotels, visa, Umrah, holidays. **Bus, train and flight pages**: request → fare → pay (UPI/UTR) → e-ticket (team books on its portals).
-- Home page: running photo slides (flight, bus, train, UniGo cab, visa, holiday, domestic, international), editable in Admin > Website > Photo slides.
+- Home page: running photo slides (flight, bus, train, UniGo cab, visa, holiday, domestic, international), editable in Admin > Website > Photo slides. UTT logo on the plane and bus. Big search card, popular routes, swipe cards, phone bottom bar.
 - Places database (`utt_places`): 19,586 Indian PIN codes (165,558 areas), 3,456 towns, 8,547 railway stations, 9,052 airports worldwide. Any name can still be typed.
 - Bus: From/To plus pickup and dropping point by PIN code or area. Train: class, quota (Tatkal max 4). Flight: class, up to 9 people, babies, foreign mobile numbers.
 Future: live search + instant booking needs partner access (AbhiBus for bus, an IRCTC-authorised provider for rail, an airline/consolidator API for flights).

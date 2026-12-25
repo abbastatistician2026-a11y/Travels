@@ -45,6 +45,7 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
     } else { document.documentElement.classList.remove('dark'); }
   </script>
   <link rel="stylesheet" href="<?= e(url('assets/css/utt.css')) ?>?v=<?= filemtime(ROOT . '/assets/css/utt.css') ?>">
+  <link rel="stylesheet" href="<?= e(url('assets/css/home.css')) ?>?v=<?= filemtime(ROOT . '/assets/css/home.css') ?>">
   <script type="application/ld+json"><?= json_encode([
       '@context' => 'https://schema.org', '@type' => 'TravelAgency', 'name' => 'Unicorn Travel & Tourism',
       'url' => url(''), 'logo' => url('assets/img/utt-logo-wide.webp'), 'description' => st('seo_description'),
@@ -61,7 +62,7 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
 <?php endif; ?>
 
 <!-- TOP BAR -->
-<div class="bg-brand-navy text-slate-300 text-xs py-2.5 px-4 border-b border-brand-royalLight/40">
+<div class="hm-topbar bg-brand-navy text-slate-300 text-xs py-2.5 px-4 border-b border-brand-royalLight/40">
   <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-2.5">
     <div class="flex flex-wrap items-center justify-center md:justify-start gap-3 sm:gap-4 text-[11px] sm:text-xs">
       <?php if (st('topbar_label') !== ''): ?><span class="inline-flex items-center gap-1.5 font-bold text-brand-cyan"><i class="fa-solid fa-gem text-brand-sunset text-xs"></i><span><?= e(st('topbar_label')) ?></span></span><?php endif; ?>
@@ -100,9 +101,9 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
 <!-- HEADER -->
 <header class="sticky top-0 z-40 bg-white/95 dark:bg-brand-navy/95 backdrop-blur-md border-b border-slate-200/80 dark:border-brand-royalLight/30 shadow-sm transition-all duration-300">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-    <div class="flex items-center justify-between h-20">
+    <div class="flex items-center justify-between h-16 lg:h-20 hm-head">
       <a href="<?= e(url('')) ?>" class="flex items-center gap-3.5 group">
-        <div class="w-14 h-14 sm:w-16 sm:h-16 flex-shrink-0 transition-transform duration-300 group-hover:scale-105 flex items-center justify-center">
+        <div class="w-12 h-12 sm:w-16 sm:h-16 flex-shrink-0 transition-transform duration-300 group-hover:scale-105 flex items-center justify-center">
           <img src="<?= e($logo) ?>" alt="Unicorn Travel & Tourism logo" class="w-full h-full object-contain rounded-xl drop-shadow-md">
         </div>
         <div class="flex flex-col">
@@ -125,6 +126,7 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
           <i class="fa-solid fa-phone-volume"></i><span>Request Callback</span>
         </button>
       </div>
+      <a href="tel:<?= e(preg_replace('/[^\d+]/', '', st('help_phone'))) ?>" class="hm-callicon" aria-label="Call us / அழைக்க"><i class="fa-solid fa-phone"></i></a>
       <button id="mobileMenuToggle" aria-label="Toggle navigation" class="lg:hidden p-2 text-brand-royal dark:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-brand-surfaceDark focus:outline-none"><i class="fa-solid fa-bars text-xl"></i></button>
     </div>
   </div>
@@ -140,6 +142,9 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
     <?php if (on('unigo_show')): ?><a href="<?= e(unigo_link()) ?>" target="_blank" rel="noopener" class="block text-amber-600 dark:text-brand-amber font-black py-1"><i class="fa-solid fa-taxi text-xs"></i> UniGo Airport Taxi</a><?php endif; ?>
     <a href="#about-us" onclick="toggleMobileDrawer()" class="block text-slate-800 dark:text-slate-100 font-bold py-1">About Us</a>
     <a href="#contact" onclick="toggleMobileDrawer()" class="block text-slate-800 dark:text-slate-100 font-bold py-1">Contact</a>
+    <button type="button" onclick="toggleTheme()" class="block text-slate-800 dark:text-slate-100 font-bold py-1"><i class="fa-solid fa-circle-half-stroke text-xs"></i> Light / dark colours</button>
+    <?php if (on('show_currency')): ?><label class="block text-slate-800 dark:text-slate-100 font-bold py-1">Prices in
+      <select onchange="switchCurrency(this.value)" class="utt-input" style="display:inline-block;width:auto;margin-left:6px"><option>INR</option><option>OMR</option><option>AED</option><option>SAR</option><option>USD</option></select></label><?php endif; ?>
     <div class="pt-3 border-t border-slate-100 dark:border-brand-royalLight/20">
       <a href="<?= e(wa_link($wa, 'Hello Unicorn Travel, I would like to plan a trip')) ?>" target="_blank" rel="noopener" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-black py-3 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-md">
         <i class="fa-brands fa-whatsapp text-base"></i><span>WhatsApp: <?= e(show_phone(digits_intl($wa))) ?></span></a>
@@ -147,9 +152,6 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
   </div>
 </header>
 
-<?php if (on('ticker_show') && lines('ticker')): $tk = implode('<i>•</i>', array_map('e', lines('ticker'))); ?>
-<div class="utt-ticker" aria-label="Offers"><div class="utt-ticker-track"><span><?= $tk ?></span><i>•</i><span><?= $tk ?></span><i>•</i></div></div>
-<?php endif; ?>
 <main>
 <?php if (on('slides_show') && $slides = slides()): $n = count($slides); $i = 0; ?>
 <!-- PHOTO SLIDES -->
@@ -159,7 +161,8 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
     <a class="utt-slide" data-slide="<?= e($k) ?>" href="<?= e($s['href']) ?>" aria-label="<?= e("$i / $n: {$s['title']}") ?>">
       <img src="<?= e($s['img']) ?>" alt="" width="1600" height="889" <?= $i === 1 ? 'fetchpriority="high"' : 'loading="lazy"' ?>>
       <span class="utt-slide-box">
-        <?php if ($k === 'unigo'): ?><img class="utt-slide-logo" src="<?= e(url('assets/img/unigo-logo-white.png')) ?>" alt="UniGo" width="440" height="105"><?php endif; ?>
+        <?php if ($k === 'unigo'): ?><img class="utt-slide-logo" src="<?= e(url('assets/img/unigo-logo-white.png')) ?>" alt="UniGo" width="440" height="105">
+        <?php elseif ($k === 'flight' || $k === 'bus'): ?><img class="utt-slide-logo" src="<?= e(url('assets/img/utt-badge.webp')) ?>" alt="Unicorn Travel &amp; Tourism" width="479" height="150"><?php endif; ?>
         <strong><?= e($s['title']) ?></strong>
         <b lang="ta"><?= e($s['ta']) ?></b>
         <span><?= e($s['text']) ?></span>
@@ -176,42 +179,28 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
 </section>
 <?php endif; ?>
 <!-- HERO + BOOKING DESK -->
-<section class="<?= !empty($slides) ? 'utt-after-slides ' : '' ?>relative overflow-hidden pt-12 pb-20 lg:pt-16 lg:pb-28 hero-mesh bg-slate-50 dark:bg-brand-deepDark transition-colors">
+<section class="<?= !empty($slides) ? 'utt-after-slides ' : '' ?>hm-desk relative">
   <div class="utt-hero-wrap max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
     <?php if ($sent !== ''): ?>
       <div class="max-w-3xl mx-auto mb-6 p-4 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-sm"><i class="fa-solid fa-circle-check"></i> Thank you! Your enquiry <strong><?= e($sent) ?></strong> was sent to our team. We'll contact you shortly.</div>
     <?php endif; ?>
-    <div class="utt-hero-text text-center max-w-3xl mx-auto space-y-4 mb-10">
-      <?php if (st('hero_badge') !== ''): ?>
-      <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white dark:bg-brand-surfaceDark border border-brand-cyan/30 shadow-sm text-brand-royal dark:text-brand-cyan text-xs font-black uppercase tracking-wider">
-        <i class="fa-solid fa-globe text-brand-sunset"></i><span><?= e(st('hero_badge')) ?></span>
-      </div>
-      <?php endif; ?>
-      <h1 class="text-4xl sm:text-5xl lg:text-6xl font-display font-black text-brand-navy dark:text-white tracking-tight leading-tight">
-        <?= e(st('hero_title')) ?> <br class="hidden sm:inline">
-        <span class="bg-gradient-to-r from-brand-royal via-brand-cyan to-brand-sunset bg-clip-text text-transparent"><?= e(st('hero_highlight')) ?></span>
-      </h1>
-      <p class="text-slate-600 dark:text-slate-300 text-sm sm:text-base leading-relaxed max-w-2xl mx-auto"><?= stx('hero_text') ?></p>
-    </div>
-
-    <div id="booking-engine" class="max-w-5xl mx-auto bg-white dark:bg-brand-navy border border-slate-200 dark:border-brand-royalLight/40 rounded-3xl shadow-card-lux p-4 sm:p-6 lg:p-8 transition-all">
-      <div class="flex items-center gap-2 overflow-x-auto pb-3 mb-6 border-b border-slate-200 dark:border-brand-royalLight/30 custom-scroll">
+    <div id="booking-engine" class="bk">
+      <div class="bk-tabs" role="group" aria-label="What do you want to book? / என்ன புக் பண்ணணும்?">
         <?php foreach ([['flight', 'fa-plane-departure text-brand-cyan', 'Flights'], ['hotel', 'fa-hotel text-brand-sunset', 'Hotels'],
                         ['train', 'fa-train-subway text-brand-cyan', 'Train'], ['bus', 'fa-bus text-brand-sunset', 'Bus'], ['visa', 'fa-passport text-emerald-400', 'Visa &amp; Passport'],
                         ['umrah', 'fa-kaaba text-brand-amber', 'Hajj &amp; Umrah'], ['packages', 'fa-umbrella-beach text-brand-sunset', 'Holidays']] as $i => [$k, $ic, $l]): ?>
-          <button type="button" onclick="switchSearchTab('<?= $k ?>')" id="tab-btn-<?= $k ?>" class="booking-tab px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-2 transition-all whitespace-nowrap <?= $i === 0 ? 'bg-brand-royal text-white shadow-md' : 'text-slate-600 dark:text-slate-300 hover:text-brand-royal dark:hover:text-white' ?>">
-            <i class="fa-solid <?= $ic ?>"></i><span><?= $l ?></span></button>
+          <button type="button" onclick="switchSearchTab('<?= $k ?>')" id="tab-btn-<?= $k ?>" class="booking-tab<?= $i === 0 ? ' is-on' : '' ?>" aria-pressed="<?= $i === 0 ? 'true' : 'false' ?>">
+            <i class="fa-solid <?= strtok($ic, ' ') ?>"></i><span><?= $l ?></span></button>
         <?php endforeach; ?>
       </div>
 
       <form id="bookingSearchForm" onsubmit="handleSearchSubmit(event)" class="space-y-4">
         <?php
         $field = function (string $label, string $icon, string $input) {
-            return '<div class="bg-slate-50 dark:bg-brand-surfaceDark border border-slate-200 dark:border-brand-royalLight/30 rounded-2xl p-3">'
-                . '<label class="block text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-bold">' . $label . '</label>'
-                . '<div class="flex items-center gap-2 mt-1"><i class="' . $icon . ' text-sm"></i>' . $input . '</div></div>';
+            return '<div class="bk-f"><label>' . $label . '</label><div><i class="' . $icon . '"></i>' . $input . '</div></div>';
         };
-        $inp = 'w-full bg-transparent text-slate-800 dark:text-white font-bold text-sm focus:outline-none';
+        $inp = 'bk-in';
+        $swap = '<button type="button" class="bk-swap" onclick="swapPlaces(this)" aria-label="Swap From and To / மாற்று"><i class="fa-solid fa-right-left"></i></button>';
         $text = fn($id, $label, $ph, $value = '', $find = '') => '<input type="text" id="' . $id . '" data-label="' . e($label) . '" value="' . e($value) . '" placeholder="' . e($ph) . '" class="' . $inp . '"' . ($find ? ' data-place="' . $find . '" autocomplete="off" maxlength="80"' : '') . '>';
         $date = fn($id, $label) => '<input type="date" id="' . $id . '" min="' . date('Y-m-d') . '" data-label="' . e($label) . '" class="' . $inp . '">';
         $sel = function ($id, $label, array $opts) use ($inp) {
@@ -220,116 +209,255 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
             return $h . '</select>';
         };
         ?>
-        <div id="tab-panel-flight" class="tab-panel grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <?= $field('Departure City', 'fa-solid fa-location-dot text-brand-cyan', $text('flightFrom', 'From', 'City, airport or code', 'Chennai (MAA)', 'air')) ?>
-          <?= $field('Destination City', 'fa-solid fa-plane-arrival text-brand-sunset', $text('flightTo', 'To', 'City, airport or code', '', 'air')) ?>
+        <div id="tab-panel-flight" class="tab-panel bk-row">
+          <?= $field('From', 'fa-solid fa-location-dot text-brand-cyan', $text('flightFrom', 'From', 'City, airport or code', 'Chennai (MAA)', 'air')) ?>
+          <?= $swap ?>
+          <?= $field('To', 'fa-solid fa-plane-arrival text-brand-sunset', $text('flightTo', 'To', 'City, airport or code', '', 'air')) ?>
           <?= $field('Journey Date', 'fa-regular fa-calendar-days text-brand-cyan', $date('flightDate', 'Date')) ?>
           <?= $field('Class &amp; Passengers', 'fa-solid fa-user-group text-brand-sunset', $sel('flightClass', 'Passengers', ['1 Adult, Economy', '2 Adults, Economy', 'Family (2 Adults + Children)', 'Business / VIP Class'])) ?>
-          <div class="sm:col-span-2 lg:col-span-4 flex items-center gap-4 text-xs text-slate-600 dark:text-slate-300 font-bold">
-            <label class="flex items-center gap-1.5"><input type="radio" name="trip" value="One way" checked class="accent-brand-royal"> One way</label>
-            <label class="flex items-center gap-1.5"><input type="radio" name="trip" value="Round trip" class="accent-brand-royal"> Round trip</label>
+          <div class="bk-trip">
+            <label><input type="radio" name="trip" value="One way" checked> One way</label>
+            <label><input type="radio" name="trip" value="Round trip"> Round trip</label>
             <span id="returnWrap" class="hidden items-center gap-1.5">Return: <input type="date" id="flightReturn" min="<?= date('Y-m-d') ?>" data-label="Return date" class="bg-transparent border-b border-slate-300 dark:border-brand-royalLight/40 focus:outline-none"></span>
           </div>
         </div>
-        <div id="tab-panel-hotel" class="tab-panel hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div id="tab-panel-hotel" class="tab-panel hidden bk-row">
           <?= $field('City / Hotel', 'fa-solid fa-hotel text-brand-cyan', $text('hotelCity', 'City / hotel', 'Chennai / Makkah / Dubai')) ?>
           <?= $field('Check-in', 'fa-regular fa-calendar-days text-brand-sunset', $date('hotelIn', 'Check-in')) ?>
           <?= $field('Check-out', 'fa-regular fa-calendar-days text-brand-cyan', $date('hotelOut', 'Check-out')) ?>
           <?= $field('Rooms &amp; Guests', 'fa-solid fa-bed text-brand-sunset', $sel('hotelRooms', 'Rooms', ['1 Room, 2 Adults', '1 Room, 1 Adult', '2 Rooms, Family', 'Group (3+ rooms)'])) ?>
         </div>
-        <div id="tab-panel-packages" class="tab-panel hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div id="tab-panel-packages" class="tab-panel hidden bk-row">
           <?= $field('Destination', 'fa-solid fa-map-location-dot text-brand-cyan', $sel('pkgDestination', 'Destination', array_merge(array_column($packages, 'title'), ['Other / Custom destination']))) ?>
           <?= $field('Holiday Style', 'fa-solid fa-compass text-brand-sunset', $sel('pkgStyle', 'Style', ['Family Leisure & Sightseeing', 'Honeymoon & Couple Getaway', 'Corporate & Group Tour', 'Custom Tailor-Made Plan'])) ?>
           <?= $field('Travel Date', 'fa-regular fa-calendar-days text-brand-cyan', $date('pkgDate', 'Travel date')) ?>
           <?= $field('Approx Budget', 'fa-solid fa-wallet text-brand-sunset', $sel('pkgBudget', 'Budget', ['Comfort Economy', 'Premium 4-Star Experience', 'Luxury 5-Star VIP'])) ?>
         </div>
-        <div id="tab-panel-visa" class="tab-panel hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div id="tab-panel-visa" class="tab-panel hidden bk-row">
           <?= $field('Country of Travel', 'fa-solid fa-globe text-brand-cyan', $sel('visaCountry', 'Country', array_values(array_unique(array_merge(['Europe (Schengen)', 'New Zealand', 'UAE', 'Saudi Arabia', 'Oman', 'Qatar', 'Kuwait', 'Bahrain'], array_column($visas, 'title'), ['Passport (India)', 'Other country']))))) ?>
           <?= $field('Assistance Type', 'fa-solid fa-file-signature text-brand-sunset', $sel('visaServiceType', 'Assistance', ['Visa — full end-to-end filing', 'Visa — documents & appointment', 'Passport — new', 'Passport — renewal / Tatkal', 'Travel insurance & hotel vouchers'])) ?>
           <?= $field('Applicants', 'fa-solid fa-users text-brand-cyan', $sel('visaApplicants', 'Applicants', ['1 Applicant', '2 Applicants (Couple)', 'Family Application'])) ?>
           <?= $field('Planned Travel Date', 'fa-regular fa-calendar-days text-emerald-400', $date('visaDate', 'Travel date')) ?>
         </div>
-        <div id="tab-panel-train" class="tab-panel hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <?= $field('Boarding Station', 'fa-solid fa-train text-brand-cyan', $text('trainFrom', 'From', 'Station name or code', 'MGR Chennai Central (MAS)', 'rail')) ?>
-          <?= $field('Destination Station', 'fa-solid fa-map-pin text-brand-sunset', $text('trainTo', 'To', 'Station name or code', '', 'rail')) ?>
+        <div id="tab-panel-train" class="tab-panel hidden bk-row">
+          <?= $field('From', 'fa-solid fa-train text-brand-cyan', $text('trainFrom', 'From', 'Station name or code', 'MGR Chennai Central (MAS)', 'rail')) ?>
+          <?= $swap ?>
+          <?= $field('To', 'fa-solid fa-map-pin text-brand-sunset', $text('trainTo', 'To', 'Station name or code', '', 'rail')) ?>
           <?= $field('Journey Date', 'fa-regular fa-calendar-days text-brand-cyan', $date('trainDate', 'Date')) ?>
           <?= $field('Service &amp; Quota', 'fa-solid fa-ticket text-brand-sunset', $sel('trainClass', 'Class', ['Vande Bharat Express (Chair Car / Exec)', 'AC 3-Tier / 2-Tier Express', 'Sleeper Class', 'Tatkal / Premium Berth Assistance'])) ?>
         </div>
-        <div id="tab-panel-bus" class="tab-panel hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <?= $field('Boarding Location', 'fa-solid fa-bus text-brand-cyan', $text('busFrom', 'From', 'Town, area or PIN code', 'Chidambaram, Tamil Nadu', 'bus')) ?>
-          <?= $field('Destination City', 'fa-solid fa-map-pin text-brand-sunset', $text('busTo', 'To', 'Town, area or PIN code', '', 'bus')) ?>
-          <?= $field('Departure Date', 'fa-regular fa-calendar-days text-brand-cyan', $date('busDate', 'Date')) ?>
+        <div id="tab-panel-bus" class="tab-panel hidden bk-row">
+          <?= $field('From', 'fa-solid fa-bus text-brand-cyan', $text('busFrom', 'From', 'Town, area or PIN code', 'Chidambaram, Tamil Nadu', 'bus')) ?>
+          <?= $swap ?>
+          <?= $field('To', 'fa-solid fa-map-pin text-brand-sunset', $text('busTo', 'To', 'Town, area or PIN code', '', 'bus')) ?>
+          <?= $field('Journey Date', 'fa-regular fa-calendar-days text-brand-cyan', $date('busDate', 'Date')) ?>
           <?= $field('Coach Preference', 'fa-solid fa-shield text-brand-sunset', $sel('busType', 'Coach', ['AC Multi-Axle Sleeper', 'AC Sleeper (2+1)', 'Non-AC Sleeper', 'Any available'])) ?>
         </div>
-        <div id="tab-panel-umrah" class="tab-panel hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div id="tab-panel-umrah" class="tab-panel hidden bk-row">
           <?= $field('Umrah Package', 'fa-solid fa-kaaba text-brand-amber', $sel('umrahType', 'Package', array_merge(['Hajj package'], array_column($umrahs, 'title'), ['Ramadan Special Umrah', 'Private Family Customized Umrah']))) ?>
           <?= $field('Departure Airport', 'fa-solid fa-plane-departure text-brand-cyan', $sel('umrahCity', 'Departure', ['Chennai (MAA) / Trichy (TRZ)', 'Bengaluru (BLR) / Hyderabad (HYD)'])) ?>
           <?= $field('Planned Month', 'fa-regular fa-calendar-check text-brand-sunset', $sel('umrahMonth', 'Month', ['Upcoming 30 Days', "Rajab & Sha'ban Season", 'Holy Ramadan Departures', 'Post-Hajj Season'])) ?>
           <?= $field('Room Sharing', 'fa-solid fa-bed text-brand-amber', $sel('umrahRoom', 'Room', ['Quad Sharing (Economy)', 'Triple Sharing', 'Double Room (Couples / 2 Persons)'])) ?>
         </div>
-        <div class="pt-3 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-slate-100 dark:border-brand-royalLight/20">
-          <div class="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
-            <span class="flex items-center gap-1.5"><i class="fa-solid fa-circle-check text-emerald-500"></i> Best fares checked for you</span>
-            <span class="flex items-center gap-1.5"><i class="fa-solid fa-circle-check text-emerald-500"></i> Personal Care</span>
-          </div>
-          <button type="submit" class="w-full sm:w-auto px-8 py-3.5 bg-gradient-sunset hover:brightness-105 text-white font-black rounded-xl text-xs uppercase tracking-wider shadow-glow-sunset transition-all active:scale-95 flex items-center justify-center gap-2">
-            <i class="fa-solid fa-paper-plane"></i><span id="searchBtnLabel">Get Flight Fares</span></button>
-        </div>
+        <div class="bk-go"><button type="submit"><span id="searchBtnLabel">Get Flight Fares</span> <i class="fa-solid fa-arrow-right"></i></button></div>
       </form>
     </div>
   </div>
 </section>
 
-<?php if (on('help_show')): ?>
-<!-- ONE CALL BOOKS EVERYTHING -->
-<section class="py-10 bg-white dark:bg-brand-navy border-y border-slate-200 dark:border-brand-royalLight/30">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-3 gap-6 items-center">
-    <div class="lg:col-span-1 space-y-3 text-center lg:text-left">
-      <span class="text-[11px] font-black uppercase tracking-widest text-brand-sunset">Need help? We book for you</span>
-      <h2 class="text-2xl sm:text-3xl font-display font-black text-brand-navy dark:text-white"><?= e(st('help_title')) ?></h2>
-      <p class="text-sm text-slate-600 dark:text-slate-300"><?= stx('help_text') ?></p>
-      <div class="flex flex-wrap gap-3 justify-center lg:justify-start">
-        <a href="tel:<?= e(preg_replace('/[^\d+]/', '', st('help_phone'))) ?>" class="px-5 py-3 rounded-xl bg-gradient-sunset text-white font-black text-xs uppercase tracking-wider shadow-glow-sunset flex items-center gap-2"><i class="fa-solid fa-phone"></i> Call <?= e(show_phone(st('help_phone'))) ?></a>
-        <?= enquire_btn('callback', 'Callback request', '<i class="fa-solid fa-envelope"></i> <span>Email / callback</span>', 'px-5 py-3 rounded-xl bg-brand-navy dark:bg-white text-white dark:text-brand-navy font-bold text-xs uppercase tracking-wider flex items-center gap-2') ?>
-      </div>
+<?php if (on('ticker_show') && lines('ticker')): $tk = implode('<i>•</i>', array_map('e', lines('ticker'))); ?>
+<div class="utt-ticker" aria-label="Offers"><div class="utt-ticker-track"><span><?= $tk ?></span><i>•</i><span><?= $tk ?></span><i>•</i></div></div>
+<?php endif; ?>
+
+<!-- WELCOME + FACTS -->
+<section class="hm-sec hm-intro">
+  <div class="hm-wrap">
+    <div>
+      <?php if (st('hero_badge') !== ''): ?><span class="hm-eye"><?= e(st('hero_badge')) ?></span><?php endif; ?>
+      <h1><?= e(st('hero_title')) ?> <span><?= e(st('hero_highlight')) ?></span></h1>
+      <p><?= stx('hero_text') ?></p>
     </div>
-    <ul class="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
-      <?php // Cabs have their own UniGo card, so they are not listed here. Icon follows the words in each line.
-      $ico = fn($l) => match (true) { (bool) preg_match('/flight|air/i', $l) => 'fa-plane', (bool) preg_match('/hotel/i', $l) => 'fa-hotel',
-          (bool) preg_match('/train/i', $l) => 'fa-train-subway', (bool) preg_match('/bus/i', $l) => 'fa-bus', (bool) preg_match('/passport/i', $l) => 'fa-id-card',
-          (bool) preg_match('/visa/i', $l) => 'fa-passport', (bool) preg_match('/hajj|umrah/i', $l) => 'fa-kaaba', default => 'fa-circle-check' };
-      foreach (array_filter(lines('help_services'), fn($l) => !preg_match('/\bcabs?\b|taxi/i', $l)) as $line): ?>
-        <li class="flex items-start gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-brand-surfaceDark border border-slate-200 dark:border-brand-royalLight/30 text-sm font-bold text-slate-700 dark:text-slate-200">
-          <i class="fa-solid <?= $ico($line) ?> text-brand-royal dark:text-brand-cyan mt-0.5"></i><span><?= e($line) ?></span></li>
-      <?php endforeach; ?>
+    <ul class="hm-facts">
+      <li><i class="fa-solid fa-plane"></i><b>9,000+ airports</b><span>Anywhere in the world</span></li>
+      <li><i class="fa-solid fa-train-subway"></i><b>8,500+ stations</b><span>All over India, Tatkal too</span></li>
+      <li><i class="fa-solid fa-bus"></i><b>Every PIN code</b><span>Bus tickets across India</span></li>
+      <li><i class="fa-solid fa-headset"></i><b>Real people</b><span>Tamil &amp; English help</span></li>
     </ul>
+  </div>
+</section>
+
+<?php $routeKinds = array_filter(['bus', 'train', 'flight'], fn($k) => on(TRIP_MODES[$k]['show'])); if (on('routes_show') && $routeKinds): ?>
+<!-- POPULAR ROUTES -->
+<section class="hm-sec hm-alt" id="routes">
+  <div class="hm-wrap">
+    <div class="hm-top"><div><h2>Popular routes</h2><p lang="ta">அதிகம் பேர் போகும் ரூட் — தொட்டால் புக் பண்ணலாம்</p></div></div>
+    <div class="hm-routes hm-swipe">
+      <?php foreach ($routeKinds as $k): $m = TRIP_MODES[$k]; ?>
+      <div class="hm-route">
+        <h3><i class="fa-solid <?= e($m['icon']) ?>"></i><?= e($m['Word']) ?> tickets<a href="<?= e(url($m['page'])) ?>">All routes</a></h3>
+        <?php foreach (array_slice(TRIP_ROUTES[$k], 0, 5) as [$a, $b]): $nm = fn($x) => trim(preg_replace('/^MGR |^KSR |(\s+City)?(\s+Jn)?\s*\(.*\)$/', '', $x)); ?>
+        <a href="<?= e(url($m['page']) . '?' . http_build_query(['from' => $a, 'to' => $b])) ?>"><span><?= e($nm($a)) ?> <i class="fa-solid fa-arrow-right"></i> <?= e($nm($b)) ?></span><i class="fa-solid fa-chevron-right"></i></a>
+        <?php endforeach; ?>
+      </div>
+      <?php endforeach; ?>
+    </div>
   </div>
 </section>
 <?php endif; ?>
 
+<!-- PACKAGES -->
+<section id="destinations" class="hm-sec">
+  <div class="hm-wrap">
+    <div class="hm-top">
+      <div><span class="hm-eye"><?= e(st('packages_eyebrow')) ?></span><h2><?= e(st('packages_title')) ?></h2><p><?= stx('packages_text') ?></p></div>
+      <?php if (count($cats) > 1): ?>
+      <div class="hm-pills">
+        <button onclick="filterPackages('all', this)" class="pkg-pill px-4 py-2 rounded-xl text-xs font-bold bg-brand-royal text-white shadow-sm transition-all">All</button>
+        <?php foreach ($cats as $slug => $label): ?>
+          <button onclick="filterPackages('<?= e($slug) ?>', this)" class="pkg-pill px-4 py-2 rounded-xl text-xs font-bold bg-white dark:bg-brand-navy text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-brand-royalLight/30"><?= e($label) ?></button>
+        <?php endforeach; ?>
+      </div>
+      <?php endif; ?>
+    </div>
+    <div class="hm-tours hm-swipe">
+      <?php foreach ($packages as $p): ?>
+      <article class="tour-card cat-<?= e(slug($p['category'])) ?>">
+        <div class="ph">
+          <?php if ($p['image']): ?><img src="<?= e(media($p['image'])) ?>" alt="<?= e($p['title']) ?>" loading="lazy"><?php endif; ?>
+          <?php if ($p['badge']): ?><span class="bd"><?= e($p['badge']) ?></span><?php endif; ?>
+          <?php if ($p['duration']): ?><span class="du"><i class="fa-regular fa-clock"></i> <?= e($p['duration']) ?></span><?php endif; ?>
+        </div>
+        <h3><?= e($p['title']) ?></h3>
+        <p title="<?= e($p['description']) ?>"><?= e($p['description']) ?></p>
+        <ul><?php foreach (array_filter(array_map('trim', explode("\n", $p['features']))) as $f): ?><li><?= e($f) ?></li><?php endforeach; ?></ul>
+        <div class="ft">
+          <?php if ($p['price'] !== null): ?><span>From <b data-base-price="<?= (int) $p['price'] ?>"><?= e(inr((int) $p['price'])) ?></b> <?= e($p['price_note']) ?></span>
+          <?php else: ?><span>Price on request</span><?php endif; ?>
+          <?= enquire_btn('packages', $p['title'], 'Book now', 'hm-btn') ?>
+        </div>
+      </article>
+      <?php endforeach; ?>
+    </div>
+  </div>
+</section>
 
 <?php if (on('unigo_show')): ?>
 <!-- UNIGO AIRPORT TAXI AD -->
-<section class="py-10">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-    <a href="<?= e(unigo_link()) ?>" target="_blank" rel="noopener" class="unigo-ad group flex flex-col md:flex-row items-center gap-6 rounded-3xl p-6 sm:p-8 shadow-card-lux">
-      <img src="<?= e(url('assets/img/unigo-mark.png')) ?>" alt="UniGo" class="w-20 h-20 rounded-2xl shadow-lg shrink-0">
-      <div class="flex-1 text-center md:text-left">
-        <span class="text-[11px] font-black uppercase tracking-widest text-brand-amber">🚖 UniGo · by Unicorn Travel &amp; Tourism</span>
-        <h3 class="text-2xl font-display font-black text-white mt-1"><?= e(st('unigo_title')) ?></h3>
-        <p class="text-sm text-slate-300 mt-1 max-w-2xl"><?= stx('unigo_text') ?></p>
+<section class="hm-sec hm-tight">
+  <div class="hm-wrap">
+    <a href="<?= e(unigo_link()) ?>" target="_blank" rel="noopener" class="hm-unigo">
+      <img class="car" src="<?= e(media(setting('slide_unigo_img', '') ?: 'assets/img/slides/unigo.webp')) ?>" alt="" loading="lazy">
+      <div>
+        <img src="<?= e(url('assets/img/unigo-logo-white.png')) ?>" alt="UniGo" class="lg" width="440" height="105">
+        <h2><?= e(st('unigo_title')) ?></h2>
+        <p><?= stx('unigo_text') ?></p>
+        <span class="hm-btn"><?= e(st('unigo_button')) ?> →</span>
       </div>
-      <span class="px-6 py-3 rounded-xl bg-gradient-to-b from-[#F6D47A] to-[#D4A23A] text-[#0A1128] font-black text-xs uppercase tracking-wider shadow-lg group-hover:brightness-105 shrink-0"><?= e(st('unigo_button')) ?> →</span>
     </a>
   </div>
 </section>
 <?php endif; ?>
 
+<!-- VISA -->
+<?php if ($visas): ?>
+<section id="visa-desk" class="hm-sec hm-alt">
+  <div class="hm-wrap">
+    <div class="hm-top"><div><span class="hm-eye"><?= e(st('visa_eyebrow')) ?></span><h2><?= e(st('visa_title')) ?></h2>
+      <p><?= stx('visa_text') ?> <?php if (st('visa_email')): ?>Email our visa team: <a href="mailto:<?= e(st('visa_email')) ?>"><?= e(st('visa_email')) ?></a><?php endif; ?></p></div></div>
+    <div class="hm-visas">
+      <?php foreach ($visas as $v): ?>
+      <button type="button" onclick="openCallbackModal(<?= e(json_encode($v['title'] . ' visa')) ?>, 'visa')">
+        <i class="<?= e($v['icon'] ?: 'fa-solid fa-passport') ?>"></i><span><b><?= e($v['title']) ?></b><small><?= e($v['description']) ?></small></span><i class="fa-solid fa-chevron-right go"></i>
+      </button>
+      <?php endforeach; ?>
+    </div>
+  </div>
+</section>
+<?php endif; ?>
+
+<?php if (on('umrah_show')): ?>
+<section id="umrah-sanctuary" class="hm-umrah bg-brand-navy text-white relative overflow-hidden">
+  <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+      <div class="lg:col-span-5 space-y-6">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-brand-amber/15 border border-brand-amber/40 text-brand-amber text-xs font-black uppercase tracking-wider"><i class="fa-solid fa-kaaba"></i><span><?= e(st('umrah_badge')) ?></span></div>
+        <h2 class="text-3xl sm:text-4xl font-display font-black leading-tight"><?= e(st('umrah_title')) ?></h2>
+        <p class="text-slate-300 text-sm leading-relaxed"><?= stx('umrah_text') ?></p>
+        <div class="space-y-3 text-xs text-slate-200">
+          <?php foreach (lines('umrah_points') as $pt): ?>
+            <div class="flex items-center gap-3"><div class="w-5 h-5 rounded-full bg-brand-amber/20 flex items-center justify-center text-brand-amber font-bold shrink-0">✓</div><span><?= e($pt) ?></span></div>
+          <?php endforeach; ?>
+        </div>
+        <?= enquire_btn('umrah', 'Umrah custom package', '<i class="fa-solid fa-phone-volume"></i><span>Consult Our Umrah Desk</span>', 'px-6 py-3.5 bg-gradient-sunset hover:brightness-105 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-glow-sunset transition-all flex items-center gap-2') ?>
+      </div>
+      <div class="hm-umrah-cards lg:col-span-7">
+        <?php foreach ($umrahs as $u): ?>
+        <div class="bg-brand-surfaceDark border border-brand-royalLight/40 rounded-3xl p-6 flex flex-col justify-between shadow-xl">
+          <div>
+            <?php if ($u['badge']): ?><span class="text-[11px] font-black text-brand-amber uppercase tracking-wider block mb-1"><?= e($u['badge']) ?></span><?php endif; ?>
+            <h3 class="text-xl font-bold font-display"><?= e($u['title']) ?></h3>
+            <p class="text-xs text-slate-300 mt-2"><?= nl2br(e($u['description'])) ?></p>
+            <ul class="mt-4 space-y-2 text-xs text-slate-300 border-t border-brand-royalLight/30 pt-4">
+              <?php foreach (array_filter(array_map('trim', explode("\n", $u['features']))) as $f): ?><li>• <?= e($f) ?></li><?php endforeach; ?>
+            </ul>
+          </div>
+          <div class="mt-6 pt-4 border-t border-brand-royalLight/30 flex items-center justify-between">
+            <div><?php if ($u['price'] !== null): ?><span class="text-[11px] text-slate-400 block font-medium">Starting from</span>
+              <span class="text-xl font-black text-emerald-400" data-base-price="<?= (int) $u['price'] ?>"><?= e(inr((int) $u['price'])) ?></span><?php else: ?><span class="text-sm text-slate-300">Price on request</span><?php endif; ?></div>
+            <?= enquire_btn('umrah', $u['title'], 'Inquire', 'px-4 py-2 bg-brand-royal hover:bg-brand-royalLight text-white font-black text-xs rounded-xl uppercase') ?>
+          </div>
+        </div>
+        <?php endforeach; ?>
+      </div>
+    </div>
+  </div>
+</section>
+<?php endif; ?>
+
+<?php if (on('steps_show')): ?>
+<!-- HOW IT WORKS -->
+<section class="hm-sec">
+  <div class="hm-wrap">
+    <div class="hm-top"><div><h2>How it works</h2><p lang="ta">மூணு ஸ்டெப்ல டிக்கெட் ரெடி</p></div></div>
+    <ol class="hm-steps">
+      <li><i class="fa-solid fa-pen-to-square"></i><div><b>Tell us your trip</b><span>From, to, date and passengers. It takes one minute.</span></div></li>
+      <li><i class="fa-brands fa-whatsapp"></i><div><b>Get your fare</b><span>We compare the options and send you the fare on WhatsApp or email.</span></div></li>
+      <li><i class="fa-solid fa-ticket"></i><div><b>Pay and travel</b><span>Say yes, pay, and your e-ticket comes to your phone.</span></div></li>
+    </ol>
+  </div>
+</section>
+<?php endif; ?>
+
+<?php if (on('help_show')): ?>
+<!-- ONE CALL BOOKS EVERYTHING -->
+<section class="hm-sec hm-tight">
+  <div class="hm-wrap">
+    <div class="hm-help">
+      <div>
+        <h2><?= e(st('help_title')) ?></h2>
+        <p><?= stx('help_text') ?></p>
+        <ul>
+          <?php // Cabs have their own UniGo card, so they are not listed here.
+          foreach (array_filter(lines('help_services'), fn($l) => !preg_match('/\bcabs?\b|taxi/i', $l)) as $line): ?><li title="<?= e($line) ?>"><?= e(trim(preg_replace('/\s*[—(].*$/u', '', $line))) ?></li><?php endforeach; ?>
+        </ul>
+      </div>
+      <div class="act">
+        <a class="hm-btn" href="tel:<?= e(preg_replace('/[^\d+]/', '', st('help_phone'))) ?>"><i class="fa-solid fa-phone"></i> Call <?= e(show_phone(st('help_phone'))) ?></a>
+        <?= enquire_btn('callback', 'Callback request', '<i class="fa-solid fa-envelope"></i> Ask us to call back', 'hm-btn ghost') ?>
+      </div>
+    </div>
+  </div>
+</section>
+<?php endif; ?>
+
 <?php if (on('reel_show')): ?>
-<section id="video-reels" class="py-20 bg-slate-100 dark:bg-brand-surfaceDark/60 border-y border-slate-200 dark:border-brand-royalLight/30 transition-colors">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-    <div class="text-center max-w-3xl mx-auto mb-10"><h2 class="text-3xl sm:text-4xl font-display font-black text-brand-navy dark:text-white"><?= e(st('reel_title')) ?></h2></div>
-    <div class="flex justify-center items-center">
+<section id="video-reels" class="hm-sec hm-alt">
+  <div class="hm-wrap hm-reel">
+    <div>
+      <h2><?= e(st('reel_title')) ?></h2>
+      <p>See our trips, offers and travel tips on Instagram.<br><span lang="ta">எங்க பயண வீடியோக்களை இன்ஸ்டாகிராம்ல பாருங்க.</span></p>
+      <?php if ($insta): ?><a class="hm-btn" href="<?= e(contact_href($insta)) ?>" target="_blank" rel="noopener"><i class="fa-brands fa-instagram"></i> Follow <?= e(contact_display($insta)) ?></a><?php endif; ?>
+    </div>
       <div class="relative w-full max-w-[340px] sm:max-w-[360px] aspect-[9/16] rounded-[44px] overflow-hidden shadow-phone-bevel border-[7px] border-slate-900 bg-black group">
         <div class="absolute top-2.5 left-1/2 -translate-x-1/2 w-28 h-4 bg-slate-900 rounded-full z-30 flex items-center justify-center pointer-events-none"><div class="w-2.5 h-2.5 rounded-full bg-slate-950 mr-2 border border-slate-800"></div><div class="w-8 h-1.5 rounded-full bg-slate-800"></div></div>
         <video id="reelsPlayer" class="w-full h-full object-contain bg-black cursor-pointer" poster="<?= e(media(st('video_poster'))) ?>" playsinline loop preload="metadata">
@@ -357,128 +485,12 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
           <?php endif; ?>
         </div>
       </div>
-    </div>
-  </div>
-</section>
-<?php endif; ?>
-
-<!-- PACKAGES -->
-<section id="destinations" class="py-20 bg-slate-50 dark:bg-brand-deepDark transition-colors">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-    <div class="flex flex-col md:flex-row md:items-end justify-between mb-12">
-      <div>
-        <span class="text-brand-cyan text-xs font-black uppercase tracking-widest"><?= e(st('packages_eyebrow')) ?></span>
-        <h2 class="text-3xl sm:text-4xl font-display font-black text-brand-navy dark:text-white mt-1"><?= e(st('packages_title')) ?></h2>
-        <p class="text-slate-600 dark:text-slate-300 text-sm mt-1 max-w-xl"><?= stx('packages_text') ?></p>
-      </div>
-      <?php if (count($cats) > 1): ?>
-      <div class="flex items-center gap-2 flex-wrap mt-6 md:mt-0">
-        <button onclick="filterPackages('all', this)" class="pkg-pill px-4 py-2 rounded-xl text-xs font-bold bg-brand-royal text-white shadow-sm transition-all">All</button>
-        <?php foreach ($cats as $slug => $label): ?>
-          <button onclick="filterPackages('<?= e($slug) ?>', this)" class="pkg-pill px-4 py-2 rounded-xl text-xs font-bold bg-white dark:bg-brand-navy text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-brand-royalLight/30"><?= e($label) ?></button>
-        <?php endforeach; ?>
-      </div>
-      <?php endif; ?>
-    </div>
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-      <?php foreach ($packages as $p): ?>
-      <div class="tour-card cat-<?= e(slug($p['category'])) ?> bg-white dark:bg-brand-navy rounded-3xl overflow-hidden border border-slate-200 dark:border-brand-royalLight/40 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between group">
-        <div>
-          <div class="relative h-56 overflow-hidden bg-gradient-royal">
-            <?php if ($p['image']): ?><img src="<?= e(media($p['image'])) ?>" alt="<?= e($p['title']) ?>" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"><?php endif; ?>
-            <?php if ($p['badge']): ?><span class="absolute top-3 left-3 bg-brand-navy text-brand-amber border border-brand-amber/40 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-wider shadow"><?= e($p['badge']) ?></span><?php endif; ?>
-            <?php if ($p['duration']): ?><span class="absolute bottom-3 right-3 bg-brand-navy/90 backdrop-blur-md text-white text-xs font-bold px-2.5 py-1 rounded-lg"><?= e($p['duration']) ?></span><?php endif; ?>
-          </div>
-          <div class="p-6">
-            <h3 class="text-xl font-display font-black text-brand-navy dark:text-white"><?= e($p['title']) ?></h3>
-            <p class="text-xs text-slate-600 dark:text-slate-300 mt-2"><?= nl2br(e($p['description'])) ?></p>
-            <div class="flex flex-wrap gap-2 mt-4 text-[11px] text-slate-600 dark:text-slate-300 font-semibold">
-              <?php foreach (array_filter(array_map('trim', explode("\n", $p['features']))) as $f): ?><span class="bg-slate-100 dark:bg-brand-surfaceDark px-2.5 py-1 rounded-lg"><?= e($f) ?></span><?php endforeach; ?>
-            </div>
-          </div>
-        </div>
-        <div class="p-6 pt-4 border-t border-slate-100 dark:border-brand-royalLight/20 flex items-center justify-between mt-4">
-          <div>
-            <?php if ($p['price'] !== null): ?>
-              <span class="text-[11px] text-slate-400 block font-medium">Starting from</span>
-              <span class="text-2xl font-black font-display text-brand-royal dark:text-brand-cyan" data-base-price="<?= (int) $p['price'] ?>"><?= e(inr((int) $p['price'])) ?></span>
-              <span class="text-[11px] text-slate-400"><?= e($p['price_note']) ?></span>
-            <?php else: ?><span class="text-sm font-bold text-slate-500">Price on request</span><?php endif; ?>
-          </div>
-          <?= enquire_btn('packages', $p['title'], 'Book Now', 'px-5 py-2.5 bg-gradient-sunset hover:brightness-105 text-white font-black text-xs uppercase tracking-wider rounded-xl transition-all shadow-md') ?>
-        </div>
-      </div>
-      <?php endforeach; ?>
-    </div>
-  </div>
-</section>
-
-<!-- VISA -->
-<?php if ($visas): ?>
-<section id="visa-desk" class="py-20 bg-white dark:bg-brand-navy border-y border-slate-200 dark:border-brand-royalLight/30 transition-colors">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-    <div class="text-center max-w-2xl mx-auto mb-14">
-      <span class="text-brand-sunset text-xs font-black uppercase tracking-widest"><?= e(st('visa_eyebrow')) ?></span>
-      <h2 class="text-3xl sm:text-4xl font-display font-black text-brand-navy dark:text-white mt-1"><?= e(st('visa_title')) ?></h2>
-      <p class="text-slate-600 dark:text-slate-300 text-sm mt-2"><?= stx('visa_text') ?> <?php if (st('visa_email')): ?>Directly reach our visa unit at <strong class="text-brand-royal dark:text-brand-cyan"><?= e(st('visa_email')) ?></strong>.<?php endif; ?></p>
-    </div>
-    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6">
-      <?php foreach ($visas as $v): ?>
-      <div class="p-6 rounded-2xl bg-slate-50 dark:bg-brand-surfaceDark border border-slate-200 dark:border-brand-royalLight/30 text-center hover:border-brand-cyan transition-all flex flex-col justify-between">
-        <div>
-          <div class="w-12 h-12 rounded-xl bg-blue-600/10 text-blue-600 dark:text-brand-cyan flex items-center justify-center mx-auto mb-3"><i class="<?= e($v['icon'] ?: 'fa-solid fa-passport') ?> text-xl"></i></div>
-          <h3 class="font-display font-black text-base text-brand-navy dark:text-white"><?= e($v['title']) ?></h3>
-          <p class="text-xs text-slate-500 dark:text-slate-400 mt-2"><?= nl2br(e($v['description'])) ?></p>
-        </div>
-        <?= enquire_btn('visa', $v['title'] . ' visa', 'Apply Assistance &rarr;', 'mt-4 text-xs font-bold text-brand-cyan hover:underline') ?>
-      </div>
-      <?php endforeach; ?>
-    </div>
-  </div>
-</section>
-<?php endif; ?>
-
-<?php if (on('umrah_show')): ?>
-<section id="umrah-sanctuary" class="py-20 bg-brand-navy text-white relative overflow-hidden">
-  <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-      <div class="lg:col-span-5 space-y-6">
-        <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-brand-amber/15 border border-brand-amber/40 text-brand-amber text-xs font-black uppercase tracking-wider"><i class="fa-solid fa-kaaba"></i><span><?= e(st('umrah_badge')) ?></span></div>
-        <h2 class="text-3xl sm:text-4xl font-display font-black leading-tight"><?= e(st('umrah_title')) ?></h2>
-        <p class="text-slate-300 text-sm leading-relaxed"><?= stx('umrah_text') ?></p>
-        <div class="space-y-3 text-xs text-slate-200">
-          <?php foreach (lines('umrah_points') as $pt): ?>
-            <div class="flex items-center gap-3"><div class="w-5 h-5 rounded-full bg-brand-amber/20 flex items-center justify-center text-brand-amber font-bold shrink-0">✓</div><span><?= e($pt) ?></span></div>
-          <?php endforeach; ?>
-        </div>
-        <?= enquire_btn('umrah', 'Umrah custom package', '<i class="fa-solid fa-phone-volume"></i><span>Consult Our Umrah Desk</span>', 'px-6 py-3.5 bg-gradient-sunset hover:brightness-105 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-glow-sunset transition-all flex items-center gap-2') ?>
-      </div>
-      <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-6">
-        <?php foreach ($umrahs as $u): ?>
-        <div class="bg-brand-surfaceDark border border-brand-royalLight/40 rounded-3xl p-6 flex flex-col justify-between shadow-xl">
-          <div>
-            <?php if ($u['badge']): ?><span class="text-[11px] font-black text-brand-amber uppercase tracking-wider block mb-1"><?= e($u['badge']) ?></span><?php endif; ?>
-            <h3 class="text-xl font-bold font-display"><?= e($u['title']) ?></h3>
-            <p class="text-xs text-slate-300 mt-2"><?= nl2br(e($u['description'])) ?></p>
-            <ul class="mt-4 space-y-2 text-xs text-slate-300 border-t border-brand-royalLight/30 pt-4">
-              <?php foreach (array_filter(array_map('trim', explode("\n", $u['features']))) as $f): ?><li>• <?= e($f) ?></li><?php endforeach; ?>
-            </ul>
-          </div>
-          <div class="mt-6 pt-4 border-t border-brand-royalLight/30 flex items-center justify-between">
-            <div><?php if ($u['price'] !== null): ?><span class="text-[11px] text-slate-400 block font-medium">Starting from</span>
-              <span class="text-xl font-black text-emerald-400" data-base-price="<?= (int) $u['price'] ?>"><?= e(inr((int) $u['price'])) ?></span><?php else: ?><span class="text-sm text-slate-300">Price on request</span><?php endif; ?></div>
-            <?= enquire_btn('umrah', $u['title'], 'Inquire', 'px-4 py-2 bg-brand-royal hover:bg-brand-royalLight text-white font-black text-xs rounded-xl uppercase') ?>
-          </div>
-        </div>
-        <?php endforeach; ?>
-      </div>
-    </div>
   </div>
 </section>
 <?php endif; ?>
 
 <!-- ABOUT -->
-<section id="about-us" class="py-20 bg-white dark:bg-brand-navy border-b border-slate-200/80 dark:border-brand-royalLight/30 transition-colors">
+<section id="about-us" class="hm-pad bg-white dark:bg-brand-navy border-b border-slate-200/80 dark:border-brand-royalLight/30 transition-colors">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
     <div class="lg:col-span-7 space-y-5">
       <span class="text-brand-sunset text-xs font-black uppercase tracking-widest"><?= e(st('about_eyebrow')) ?></span>
@@ -490,7 +502,7 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
     </div>
     <div class="lg:col-span-5">
       <div class="relative">
-        <div class="rounded-3xl overflow-hidden shadow-2xl border border-slate-200 dark:border-brand-royalLight/40"><img src="<?= e(media(st('about_image'))) ?>" alt="Travel consultation" loading="lazy" class="w-full h-[420px] object-cover"></div>
+        <div class="rounded-3xl overflow-hidden shadow-2xl border border-slate-200 dark:border-brand-royalLight/40"><img src="<?= e(media(st('about_image'))) ?>" alt="Travel consultation" loading="lazy" class="w-full hm-about-img object-cover"></div>
         <?php if ($insta): ?>
         <div class="absolute -bottom-6 -left-4 sm:bottom-6 sm:-left-6 bg-white dark:bg-brand-surfaceDark p-4 rounded-2xl shadow-xl border border-slate-200 dark:border-brand-royalLight/40 max-w-xs">
           <a href="<?= e(contact_href($insta)) ?>" target="_blank" rel="noopener" class="flex items-center gap-3">
@@ -505,9 +517,9 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
 </section>
 
 <!-- CONTACT -->
-<section id="contact" class="py-20 bg-slate-50 dark:bg-brand-deepDark transition-colors">
+<section id="contact" class="hm-pad bg-slate-50 dark:bg-brand-deepDark transition-colors">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-    <div class="text-center max-w-2xl mx-auto mb-14">
+    <div class="text-center max-w-2xl mx-auto mb-8">
       <span class="text-brand-sunset text-xs font-black uppercase tracking-widest">Prompt Assistance</span>
       <h2 class="text-3xl sm:text-4xl font-display font-black text-brand-navy dark:text-white mt-1"><?= e(st('contact_title')) ?></h2>
       <p class="text-slate-600 dark:text-slate-300 text-sm mt-1"><?= stx('contact_text') ?></p>
@@ -614,7 +626,16 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
   </div>
 </footer>
 
-<a href="<?= e(wa_link($wa, 'Hello Unicorn Travel, I would like to plan a trip')) ?>" target="_blank" rel="noopener" aria-label="Chat on WhatsApp" class="fixed bottom-6 right-6 z-50 w-14 h-14 bg-emerald-500 hover:bg-emerald-600 text-white rounded-full flex items-center justify-center shadow-glow-whatsapp hover:scale-110 active:scale-95 transition-all"><i class="fa-brands fa-whatsapp text-2xl"></i></a>
+<a href="<?= e(wa_link($wa, 'Hello Unicorn Travel, I would like to plan a trip')) ?>" target="_blank" rel="noopener" aria-label="Chat on WhatsApp" class="hm-wa fixed bottom-6 right-6 z-50 w-14 h-14 bg-emerald-500 hover:bg-emerald-600 text-white rounded-full flex items-center justify-center shadow-glow-whatsapp hover:scale-110 active:scale-95 transition-all"><i class="fa-brands fa-whatsapp text-2xl"></i></a>
+
+<!-- PHONE BAR -->
+<nav class="hm-bar" aria-label="Quick menu / மெனு">
+  <a href="#slides"><i class="fa-solid fa-house"></i>Home</a>
+  <a href="<?= e(on('bus_show') ? url('bus.php') : '#booking-engine') ?>"><i class="fa-solid fa-bus"></i>Bus</a>
+  <a href="<?= e(on('flight_show') ? url('flight.php') : '#booking-engine') ?>"><i class="fa-solid fa-plane"></i>Flights</a>
+  <a href="#destinations"><i class="fa-solid fa-umbrella-beach"></i>Holidays</a>
+  <a href="<?= e(wa_link($wa, 'Hello Unicorn Travel, I would like to plan a trip')) ?>" target="_blank" rel="noopener" class="wa"><i class="fa-brands fa-whatsapp"></i>WhatsApp</a>
+</nav>
 
 <!-- ENQUIRY MODAL -->
 <div id="callbackModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-brand-navy/80 backdrop-blur-sm">

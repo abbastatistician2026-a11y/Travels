@@ -25,6 +25,7 @@ const UTT_DEFAULTS = [
     'hero_text'        => 'Personalized guidance and complete coordination for international holidays, bespoke family vacations, competitive flight bookings, express visa approvals, and revered Umrah journeys.',
     // Photo slides at the top of the home page (texts and photos per slide: see SLIDES)
     'slides_show'      => '1',
+    'routes_show'      => '1', 'steps_show' => '1',
     // UniGo ad
     'unigo_show'       => '1',
     'unigo_url'        => 'https://unigo.unicorntravelandtourism.com/',

@@ -7,15 +7,15 @@ if (!on($m['show'])) redirect(url('#booking-engine'));
 $copy = [
     'bus' => ['Bus tickets — any route in India', 'Bus tickets to <span>anywhere</span><br>in India', 'எந்த ஊருக்கும் பஸ் டிக்கெட் — விவரம் கொடுங்கள், சிறந்த கட்டணத்தை WhatsApp-ல் அனுப்புவோம்.',
         ['🚌 All private operators + SETC / KSRTC', '📍 Every PIN code in India', '🛏️ Sleeper · Seater · Volvo', '📲 e-Ticket on email'],
-        'Town, area or PIN code', 'Town, area or PIN code', [['Chennai', 'Bengaluru'], ['Chidambaram', 'Chennai'], ['Tiruchirappalli', 'Chennai'], ['Chennai', 'Madurai'], ['Chennai', 'Coimbatore'], ['Chennai', 'Hyderabad'], ['Bengaluru', 'Kochi']],
+        'Town, area or PIN code', 'Town, area or PIN code', TRIP_ROUTES['bus'],
         'We compare all operators and WhatsApp/email you the options.', 'PNR, seat and boarding point on your page and email.'],
     'train' => ['Train tickets — all stations in India', 'Train tickets from <span>any station</span><br>in India', 'இந்தியாவின் எந்த ஸ்டேஷனுக்கும் ரயில் டிக்கெட் — விவரம் கொடுங்கள், மற்றதை நாங்கள் பார்த்துக்கொள்கிறோம்.',
         ['🚆 8,500+ railway stations', '⚡ Tatkal help', '🛏️ Sleeper · AC · Chair car', '📲 e-Ticket on email'],
-        'Station name or code', 'Station name or code', [['MGR Chennai Central (MAS)', 'KSR Bengaluru City Jn (SBC)'], ['Chidambaram (CDM)', 'Chennai Egmore (MS)'], ['Chennai Egmore (MS)', 'Madurai Jn (MDU)'], ['MGR Chennai Central (MAS)', 'Coimbatore Jn (CBE)'], ['MGR Chennai Central (MAS)', 'New Delhi (NDLS)'], ['Mayiladuthurai Jn (MV)', 'Tiruchirappalli Jn (TPJ)']],
+        'Station name or code', 'Station name or code', TRIP_ROUTES['train'],
         'We check the trains and seats and WhatsApp/email you the options.', 'PNR, coach and berth on your page and email.'],
     'flight' => ['Flight tickets — any airport in the world', 'Fly to <span>any airport</span><br>in the world', 'உலகின் எந்த ஏர்போர்ட்டுக்கும் விமான டிக்கெட் — விவரம் கொடுங்கள், சிறந்த கட்டணத்தை அனுப்புவோம்.',
         ['✈️ 9,000+ airports worldwide', '🌍 Domestic + international', '🕋 Gulf & Umrah flights', '📲 e-Ticket on email'],
-        'City, airport or code', 'City, airport or code', [['Chennai (MAA)', 'Muscat (MCT)'], ['Tiruchirappalli (TRZ)', 'Dubai (DXB)'], ['Chennai (MAA)', 'Jeddah (JED)'], ['Chennai (MAA)', 'Singapore (SIN)'], ['Tiruchirappalli (TRZ)', 'Kuala Lumpur (KUL)'], ['Chennai (MAA)', 'Delhi (DEL)']],
+        'City, airport or code', 'City, airport or code', TRIP_ROUTES['flight'],
         'We compare the airlines and WhatsApp/email you the options.', 'PNR, flight time and terminal on your page and email.'],
 ][$mode];
 bus_ensure_table();

@@ -31,6 +31,12 @@ const TRIP_MODES = [
         'extra' => ['any' => 'Cheapest (any stops)', 'direct' => 'Direct flights only', 'baggage' => 'Extra baggage needed'], 'extra_label' => 'Flight choice',
         'portal' => ['flight booking portal', ''], 'point' => 'Airport / terminal', 'seat_word' => 'seat', 'early' => ['Reach the airport 2 hours early (3 hours for international flights) and carry your ID or passport.', '2 மணி நேரம் முன்பே (வெளிநாட்டு விமானம் என்றால் 3 மணி நேரம்) ஏர்போர்ட் வாருங்கள். ID அல்லது பாஸ்போர்ட் கொண்டு வாருங்கள்.']],
 ];
+/** Popular routes: quick buttons on each ticket page and on the home page. */
+const TRIP_ROUTES = [
+    'bus' => [['Chennai', 'Bengaluru'], ['Chidambaram', 'Chennai'], ['Tiruchirappalli', 'Chennai'], ['Chennai', 'Madurai'], ['Chennai', 'Coimbatore'], ['Chennai', 'Hyderabad'], ['Bengaluru', 'Kochi']],
+    'train' => [['MGR Chennai Central (MAS)', 'KSR Bengaluru City Jn (SBC)'], ['Chidambaram (CDM)', 'Chennai Egmore (MS)'], ['Chennai Egmore (MS)', 'Madurai Jn (MDU)'], ['MGR Chennai Central (MAS)', 'Coimbatore Jn (CBE)'], ['MGR Chennai Central (MAS)', 'New Delhi (NDLS)'], ['Mayiladuthurai Jn (MV)', 'Tiruchirappalli Jn (TPJ)']],
+    'flight' => [['Chennai (MAA)', 'Muscat (MCT)'], ['Tiruchirappalli (TRZ)', 'Dubai (DXB)'], ['Chennai (MAA)', 'Jeddah (JED)'], ['Chennai (MAA)', 'Singapore (SIN)'], ['Tiruchirappalli (TRZ)', 'Kuala Lumpur (KUL)'], ['Chennai (MAA)', 'Delhi (DEL)']],
+];
 function trip_mode(?array $row): array { return TRIP_MODES[$row['mode'] ?? 'bus'] ?? TRIP_MODES['bus']; }
 /** One line with the customer's choices: class, quota, time, seat. */
 function trip_choices(array $b): string {

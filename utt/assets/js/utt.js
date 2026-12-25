@@ -64,11 +64,17 @@ const TAB_LABEL = { flight: 'Get Flight Fares', hotel: 'Request Hotel Rates', ca
 function switchSearchTab(tab) {
   activeTab = tab;
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
-  document.querySelectorAll('.booking-tab').forEach(b => { b.classList.remove('bg-brand-royal', 'text-white', 'shadow-md'); b.classList.add('text-slate-600', 'dark:text-slate-300'); });
   $id('tab-panel-' + tab)?.classList.remove('hidden');
-  const btn = $id('tab-btn-' + tab);
-  if (btn) { btn.classList.remove('text-slate-600', 'dark:text-slate-300'); btn.classList.add('bg-brand-royal', 'text-white', 'shadow-md'); }
+  document.querySelectorAll('.booking-tab').forEach(b => { const on = b.id === 'tab-btn-' + tab; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on); });
+  const btn = $id('tab-btn-' + tab), row = btn?.parentElement;
+  if (row) row.scrollTo({ left: btn.offsetLeft - (row.clientWidth - btn.clientWidth) / 2, behavior: 'smooth' });
   $id('searchBtnLabel').textContent = TAB_LABEL[tab];
+}
+
+/** Swap From and To. */
+function swapPlaces(btn) {
+  const [a, b] = btn.closest('.tab-panel').querySelectorAll('input[type=text]');
+  [a.value, b.value] = [b.value, a.value];
 }
 
 /* Package filter */
@@ -80,6 +86,7 @@ function filterPackages(cat, btn) {
   btn.classList.remove('bg-white', 'dark:bg-brand-navy', 'text-slate-700', 'dark:text-slate-300');
   btn.classList.add('bg-brand-royal', 'text-white', 'shadow-sm');
   document.querySelectorAll('.tour-card').forEach(c => c.classList.toggle('hidden', cat !== 'all' && !c.classList.contains('cat-' + cat)));
+  document.querySelector('.hm-tours')?.scrollTo({ left: 0 });
 }
 
 /* Currency display (approximate conversion for guidance only) */

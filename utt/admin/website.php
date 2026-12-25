@@ -41,7 +41,9 @@ const GROUPS = [
         'help_text'     => ['Text (phone number & working hours)', 'area'],
         'help_phone'    => ['Call button number', 'text'],
         'help_services' => ['Services list (one per line)', 'area'],
-        'ticker_show'   => ['Show the running ads strip at the top', 'toggle'],
+        'routes_show'   => ['Show the popular routes', 'toggle'],
+        'steps_show'    => ['Show "How it works" (3 steps)', 'toggle'],
+        'ticker_show'   => ['Show the running ads strip under the booking card', 'toggle'],
         'ticker'        => ['Running ads (one per line)', 'area'],
     ],
     'UniGo taxi ad' => [

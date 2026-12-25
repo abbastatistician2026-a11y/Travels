@@ -24,7 +24,8 @@ update "Last change" and "Next", then commit.
 - App: `export PATH=/opt/flutter/bin:$PATH; cd mobile; flutter analyze; flutter test`. No Android SDK locally → rely on CI.
 
 ## Last change (2026-12-25)
-UTT home: running photo slides on top (flight, bus, train, unigo, visa, holiday, domestic, international), booking card overlaps them. Texts in `SLIDES`/`slides()` (`utt/inc/content.php`), photos `utt/assets/img/slides/<key>.webp` (a slide without its photo is hidden; the UniGo car has the logo on its doors, clean logo = `unigo-logo-white.png`), JS/CSS at the end of `utt.js`/`utt.css`, admin: Website > Photo slides.
+UTT home page redesigned: `utt/assets/css/home.css` (classes `hm-*`, search card `bk-*`), order in `utt/index.php`: slides, search card, running ads, welcome + facts, popular routes, holidays, UniGo, visa, Umrah, how it works, one call, reel, about, contact; phone bottom bar. Popular routes = `TRIP_ROUTES` (`utt/inc/bus.php`), shared with the ticket pages. New admin switches `routes_show`, `steps_show`. Never add made-up reviews or numbers.
+Slides: `SLIDES`/`slides()` (`utt/inc/content.php`), photos `utt/assets/img/slides/<key>.webp`. UTT logo is painted on the plane and bus (`utt/tools/slide_livery.py`) + badge `utt-badge.webp`; UniGo logo on the car.
 Rule: UTT is independent. No partner names (Israh etc.) and no "concierge" label; UniGo is the only brand advertised on UTT. Saved partner wording is cleared once by `independent_fix`.
 Before that: `docs/reels/UniGo-Ad-Kit.pdf` for Gemini; user rejected all our photo-style ads.
 Office address (both sites): Office No. 3, Chidambaram Main Road, Lalpet – 608303 (NOT 608301), map https://maps.app.goo.gl/JLDq3cTwjpsMPdGt6. UTT: `office_address` + contact card; UniGo: contact card "address | map link" (`inc/migrate.php` v19) + `app_page_contact()`.
