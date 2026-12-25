@@ -162,7 +162,7 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
       <img src="<?= e($s['img']) ?>" alt="" width="1600" height="889" <?= $i === 1 ? 'fetchpriority="high"' : 'loading="lazy"' ?>>
       <span class="utt-slide-box">
         <?php if ($k === 'unigo'): ?><img class="utt-slide-logo" src="<?= e(url('assets/img/unigo-logo-white.png')) ?>" alt="UniGo" width="440" height="105">
-        <?php elseif ($k === 'flight' || $k === 'bus'): ?><img class="utt-slide-logo" src="<?= e(url('assets/img/utt-badge.webp')) ?>" alt="Unicorn Travel &amp; Tourism" width="479" height="150"><?php endif; ?>
+        <?php elseif ($k === 'flight' || $k === 'bus'): ?><img class="utt-slide-logo" src="<?= e(url('assets/img/utt-badge.webp')) ?>?v=1" alt="Unicorn Travel &amp; Tourism" width="479" height="150"><?php endif; ?>
         <strong><?= e($s['title']) ?></strong>
         <b lang="ta"><?= e($s['ta']) ?></b>
         <span><?= e($s['text']) ?></span>
@@ -346,7 +346,7 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
 <section class="hm-sec hm-tight">
   <div class="hm-wrap">
     <a href="<?= e(unigo_link()) ?>" target="_blank" rel="noopener" class="hm-unigo">
-      <img class="car" src="<?= e(media(setting('slide_unigo_img', '') ?: 'assets/img/slides/unigo.webp')) ?>" alt="" loading="lazy">
+      <img class="car" src="<?php $car = setting('slide_unigo_img', '') ?: 'assets/img/slides/unigo.webp'; echo e(media($car) . (is_file(ROOT . '/' . $car) ? '?v=' . filemtime(ROOT . '/' . $car) : '')); ?>" alt="" loading="lazy">
       <div>
         <img src="<?= e(url('assets/img/unigo-logo-white.png')) ?>" alt="UniGo" class="lg" width="440" height="105">
         <h2><?= e(st('unigo_title')) ?></h2>
