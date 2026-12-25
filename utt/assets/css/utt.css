@@ -26,3 +26,42 @@ body{transition:background-color .25s ease,color .25s ease}
 .utt-ticker:hover .utt-ticker-track{animation-play-state:paused}
 @keyframes utttick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 @media (prefers-reduced-motion:reduce){.utt-ticker-track{animation:none}}
+
+/* Home page photo slides */
+.utt-slides{position:relative;background:#0A1128;overflow:hidden}
+.utt-slides-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.utt-slides-track::-webkit-scrollbar{display:none}
+.utt-slide{position:relative;flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;height:clamp(340px,36vw,540px);display:flex;align-items:center;color:#fff;overflow:hidden}
+.utt-slide img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.utt-slide::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,17,40,.86) 0%,rgba(10,17,40,.6) 38%,rgba(10,17,40,0) 72%)}
+.utt-slide-box{position:relative;z-index:1;display:flex;flex-direction:column;align-items:flex-start;gap:8px;width:100%;max-width:80rem;margin:0 auto;padding:0 5.5rem 5.5rem}
+.utt-slide-box strong{font:900 clamp(1.7rem,4vw,3.2rem)/1.1 Outfit,sans-serif}
+.utt-slide-box b{color:#F6D47A;font-size:clamp(1.05rem,2vw,1.6rem);line-height:1.4}
+.utt-slide-box>span{max-width:30rem;font-size:clamp(.85rem,1.2vw,1.05rem);line-height:1.5}
+.utt-slide-box em{margin-top:8px;padding:.7rem 1.2rem;border-radius:999px;background:linear-gradient(180deg,#F6D47A,#D4A23A);color:#0A1128;font-style:normal;font-weight:800;font-size:.85rem}
+.utt-slide-box em i{font-style:normal}
+.utt-slides-nav{position:absolute;z-index:2;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;background:rgba(10,17,40,.55);color:#fff;font-size:28px;line-height:38px;text-align:center}
+.utt-slides-nav:hover{background:#D4A23A;color:#0A1128}
+.utt-slides-nav.prev{left:16px}.utt-slides-nav.next{right:16px}
+.utt-slides-dots{position:absolute;z-index:2;left:0;right:0;bottom:62px;align-items:center;display:flex;justify-content:center}
+.utt-slides-dots button:not(.utt-slides-pause){width:26px;height:26px;padding:0;background:none}
+.utt-slides-dots button:not(.utt-slides-pause)::before{content:"";display:block;width:9px;height:9px;margin:auto;border-radius:9px;background:rgba(255,255,255,.55);transition:width .2s}
+.utt-slides-dots button[aria-current]::before{width:22px;background:#F6D47A}
+.utt-slides-pause{width:26px;height:26px;color:#fff;font-size:9px;line-height:26px;text-align:center}
+/* Booking card sits over the bottom edge of the slides, like the big travel sites */
+.utt-after-slides{padding-top:0!important;overflow:visible!important}
+.utt-hero-wrap{position:relative}
+.utt-after-slides .utt-hero-wrap{display:flex;flex-direction:column;z-index:3}
+.utt-after-slides #booking-engine{width:100%;margin-top:-56px}
+.utt-after-slides .utt-hero-text{order:2;margin:3rem auto 0}
+.utt-after-slides .utt-hero-text h1{font-size:clamp(1.7rem,3.6vw,2.8rem)}
+@media (max-width:640px){
+  .utt-slide{height:370px;align-items:flex-end}
+  .utt-slide::after{background:linear-gradient(0deg,rgba(10,17,40,.92) 0%,rgba(10,17,40,.6) 55%,rgba(10,17,40,0) 100%)}
+  .utt-slide-box{padding:0 1.25rem 5.4rem;gap:5px}
+  .utt-slides-dots{bottom:48px}
+  .utt-after-slides #booking-engine{margin-top:-42px}
+  .utt-slides-nav{display:none}
+}
+/* room for the sticky header */
+#booking-engine,#destinations,#visa-desk{scroll-margin-top:90px}

@@ -99,6 +99,16 @@ if (is_post()) {
                 setting_set($k, $v === (UTT_DEFAULTS[$k] ?? null) ? '' : $v);
             }
         }
+        setting_set('slides_show', post('slides_show') ? '1' : '0');
+        foreach (SLIDES as $k => [, $title, $ta, $text]) {
+            setting_set("slide_{$k}_show", post("slide_{$k}_show") ? '1' : '0');
+            foreach (['title' => $title, 'ta' => $ta, 'text' => $text] as $f => $def) {
+                $v = mb_substr(post("slide_{$k}_$f"), 0, 300);
+                setting_set("slide_{$k}_$f", $v === $def ? '' : $v);
+            }
+            if (post("slide_{$k}_reset")) setting_set("slide_{$k}_img", '');
+            if ($path = save_upload("slide_{$k}_file", 'image')) setting_set("slide_{$k}_img", $path);
+        }
         foreach (['logo' => 'image', 'video_file' => 'video', 'poster_file' => 'image', 'about_file' => 'image'] as $field => $kind) {
             if ($path = save_upload($field, $kind)) {
                 setting_set(['logo' => 'logo', 'video_file' => 'video_url', 'poster_file' => 'video_poster', 'about_file' => 'about_image'][$field], $path);
@@ -130,6 +140,23 @@ admin_head('Website texts');
       <div><label>About-us photo<input type="file" name="about_file" accept="image/*"></label></div>
     </div>
   </div>
+  <details class="card"><summary>Photo slides (top of the home page)</summary><div style="margin-top:12px">
+    <label><input type="checkbox" name="slides_show" value="1" <?= on('slides_show') ? 'checked' : '' ?>>Show the slides</label>
+    <?php foreach (SLIDES as $k => [$name, $title, $ta, $text]): $img = setting("slide_{$k}_img", ''); ?>
+    <h3 style="margin-top:18px"><?= e($name) ?></h3>
+    <label><input type="checkbox" name="slide_<?= $k ?>_show" value="1" <?= setting("slide_{$k}_show", '1') === '1' ? 'checked' : '' ?>>Show this slide</label>
+    <div class="grid2">
+      <div>
+        <label>Title (English)<input name="slide_<?= $k ?>_title" value="<?= e(setting("slide_{$k}_title", '')) ?>" placeholder="<?= e($title) ?>" maxlength="300"></label>
+        <label>Title (Tamil)<input name="slide_<?= $k ?>_ta" value="<?= e(setting("slide_{$k}_ta", '')) ?>" placeholder="<?= e($ta) ?>" maxlength="300"></label>
+        <label>Text<textarea name="slide_<?= $k ?>_text" rows="2" maxlength="300" placeholder="<?= e($text) ?>"><?= e(setting("slide_{$k}_text", '')) ?></textarea></label>
+      </div>
+      <div><label>Change photo (wide photo works best)<input type="file" name="slide_<?= $k ?>_file" accept="image/*"></label>
+        <img src="<?= e(media($img !== '' ? $img : "assets/img/slides/$k.webp")) ?>" alt="" loading="lazy" style="width:100%;max-width:260px;border-radius:10px">
+        <?php if ($img !== ''): ?><label style="margin-top:6px"><input type="checkbox" name="slide_<?= $k ?>_reset" value="1">Go back to the original photo</label><?php endif; ?></div>
+    </div>
+    <?php endforeach; ?>
+  </div></details>
   <?php foreach (GROUPS as $group => $fields): ?>
   <details class="card" <?= $group === 'Enquiry inboxes' ? 'open' : '' ?>><summary><?= e($group) ?></summary><div style="margin-top:12px">
     <?php foreach ($fields as $k => [$label, $type]): $cur = setting($k); $def = UTT_DEFAULTS[$k] ?? ''; ?>

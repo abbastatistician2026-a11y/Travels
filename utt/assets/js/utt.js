@@ -203,3 +203,56 @@ async function handleCallbackSubmit(e) {
     bad.classList.remove('hidden');
   } finally { btn.disabled = false; $id('cbBtnText').textContent = 'Submit Callback Request'; }
 }
+
+/* ---------------- Home page photo slides ---------------- */
+(() => {
+  const box = $id('slides'); if (!box) return;
+  const track = box.querySelector('.utt-slides-track'), dots = [...box.querySelectorAll('.utt-slides-dots button:not(.utt-slides-pause)')], n = track.children.length;
+  const pause = box.querySelector('.utt-slides-pause'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (n > 1) {   // a copy of the first slide at the end, so the slides keep running forward without a jump back
+    const copy = track.children[0].cloneNode(true); copy.setAttribute('aria-hidden', 'true'); copy.tabIndex = -1; track.append(copy);
+  }
+  const at = () => Math.round(track.scrollLeft / track.clientWidth);
+  const jump = i => track.scrollTo({ left: i * track.clientWidth, behavior: 'instant' });
+  const go = i => {
+    if (i < 0) { jump(n); i = n - 1; } else if (i > n) { jump(0); i = 1; }
+    track.scrollTo({ left: i * track.clientWidth, behavior: calm ? 'instant' : 'smooth' });
+  };
+  const mark = () => dots.forEach((d, i) => i === at() % n ? d.setAttribute('aria-current', 'true') : d.removeAttribute('aria-current'));
+  let timer, settle, hold = false, stopped = false;
+  const start = () => { clearInterval(timer); if (n > 1) timer = setInterval(() => { if (!hold && !stopped && !document.hidden) go(at() + 1); }, 5000); };
+  track.addEventListener('scroll', () => {
+    mark(); clearTimeout(settle);
+    settle = setTimeout(() => { if (Math.abs(track.scrollLeft - n * track.clientWidth) < 3) jump(0); }, 140);
+  }, { passive: true });
+  track.addEventListener('touchstart', () => { hold = true; }, { passive: true });
+  ['touchend', 'touchcancel'].forEach(x => track.addEventListener(x, () => { hold = false; start(); }, { passive: true }));
+  box.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') hold = true; });
+  box.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hold = false; });
+  box.addEventListener('focusin', e => { hold = e.target.matches(':focus-visible'); }); box.addEventListener('focusout', () => { hold = false; });
+  box.querySelector('.prev')?.addEventListener('click', () => { go(at() - 1); start(); });
+  box.querySelector('.next')?.addEventListener('click', () => { go(at() + 1); start(); });
+  pause?.addEventListener('click', () => { stopped = !stopped; pause.setAttribute('aria-pressed', stopped); pause.textContent = stopped ? '▶' : '❚❚'; });
+  dots.forEach((d, i) => d.addEventListener('click', () => { go(i); start(); }));
+  addEventListener('resize', () => jump(at() % n));
+  // Slides that lead to a part of this page: open the matching booking tab or show the matching tours
+  track.addEventListener('click', e => {
+    const a = e.target.closest('.utt-slide'); if (!a || !a.getAttribute('href').startsWith('#')) return;
+    const k = a.dataset.slide;
+    if (a.hash === '#booking-engine') switchSearchTab(k === 'holiday' ? 'packages' : k);
+    if (k === 'domestic' || k === 'international') showTours(k);
+  });
+  mark(); start();
+})();
+
+/** Show only India tours, or only tours abroad (all tours if there are none of that kind). */
+function showTours(kind) {
+  const cards = [...document.querySelectorAll('.tour-card')], india = c => /\bcat-[a-z0-9-]*(domestic|india)/.test(c.className);
+  const pick = cards.filter(c => india(c) === (kind === 'domestic')), show = pick.length ? pick : cards;
+  cards.forEach(c => { c.classList.toggle('hidden', !show.includes(c)); });
+  document.querySelectorAll('.pkg-pill').forEach(b => {
+    const on = kind === 'domestic' && pick.length > 0 && /domestic|india/.test(b.getAttribute('onclick'));
+    ['bg-brand-royal', 'text-white', 'shadow-sm'].forEach(x => b.classList.toggle(x, on));
+    ['bg-white', 'dark:bg-brand-navy', 'text-slate-700', 'dark:text-slate-300'].forEach(x => b.classList.toggle(x, !on));
+  });
+}

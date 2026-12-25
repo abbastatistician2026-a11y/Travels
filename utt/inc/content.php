@@ -24,6 +24,8 @@ const UTT_DEFAULTS = [
     'hero_title'       => 'Your Journey Begins with',
     'hero_highlight'   => 'Unicorn Travel & Tourism',
     'hero_text'        => 'Personalized guidance and complete coordination for international holidays, bespoke family vacations, competitive flight bookings, express visa approvals, and revered Umrah journeys.',
+    // Photo slides at the top of the home page (texts and photos per slide: see SLIDES)
+    'slides_show'      => '1',
     // Partner strip
     'partner_show'     => '1',
     'partner_label'    => 'International Partnership',
@@ -77,6 +79,36 @@ const UTT_DEFAULTS = [
     'visa_email'       => 'Visas@unicorntravelandtourism.com',
     'logo'             => 'assets/img/utt-emblem.webp',
 ];
+
+/** Home page slides: key => [admin name, title, Tamil title, text, button, Tamil button]. Photos: assets/img/slides/<key>.webp */
+const SLIDES = [
+    'flight'        => ['Flight tickets', 'Flight Tickets', 'விமான டிக்கெட்', 'Any airport in the world. We compare the airlines and send you the best fare.', 'Get flight fare', 'விலை கேளுங்க'],
+    'visa'          => ['Visa', 'Visa Assistance', 'விசா உதவி', 'Schengen, New Zealand, Singapore, Malaysia and Gulf visas, with help for every document.', 'See visa services', 'விசா விவரம்'],
+    'holiday'       => ['Holiday packages', 'Holiday Packages', 'ஹாலிடே பேக்கேஜ்', 'Hotels, transfers and sightseeing planned around your dates and budget.', 'Plan my holiday', 'பயணத்தை திட்டமிடுங்க'],
+    'bus'           => ['Bus tickets', 'Bus Tickets', 'பஸ் டிக்கெட்', 'Any town in India. Give your pickup and drop PIN code and we find the right bus.', 'Book bus ticket', 'பஸ் புக் பண்ணுங்க'],
+    'domestic'      => ['Domestic tours', 'Domestic Tour Packages', 'உள்நாட்டு சுற்றுலா', 'Kashmir, Kerala and more: see the best of India with your family.', 'See India tours', 'இந்தியா டூர் பாருங்க'],
+    'international' => ['International tours', 'International Tour Packages', 'வெளிநாட்டு சுற்றுலா', 'Dubai, Oman, Singapore, Malaysia and Europe, with visa and tickets arranged.', 'See world tours', 'வெளிநாட்டு டூர் பாருங்க'],
+];
+
+/** Slides switched on in Admin → Website, with their texts, photo and link. */
+function slides(): array {
+    $out = [];
+    foreach (SLIDES as $k => [, $title, $ta, $text, $btn, $btnTa]) {
+        if (setting("slide_{$k}_show", '1') !== '1') continue;
+        $img = setting("slide_{$k}_img", '') ?: "assets/img/slides/$k.webp";
+        if (!preg_match('#^https?://#', $img) && !is_file(ROOT . '/' . $img)) continue;   // never show a broken photo
+        $out[$k] = [
+            'title' => setting("slide_{$k}_title", $title), 'ta' => setting("slide_{$k}_ta", $ta), 'text' => setting("slide_{$k}_text", $text),
+            'btn' => $btn, 'btn_ta' => $btnTa, 'img' => media($img),
+            'href' => match ($k) {
+                'flight' => on('flight_show') ? url('flight.php') : '#booking-engine',
+                'bus' => on('bus_show') ? url('bus.php') : '#booking-engine',
+                'visa' => '#visa-desk', 'holiday' => '#booking-engine', default => '#destinations',
+            },
+        ];
+    }
+    return $out;
+}
 
 function st(string $key): string { return setting($key, UTT_DEFAULTS[$key] ?? ''); }
 function on(string $key): bool { return st($key) === '1'; }

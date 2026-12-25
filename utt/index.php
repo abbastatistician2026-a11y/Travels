@@ -44,7 +44,7 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
       document.documentElement.classList.add('dark');
     } else { document.documentElement.classList.remove('dark'); }
   </script>
-  <link rel="stylesheet" href="<?= e(url('assets/css/utt.css')) ?>">
+  <link rel="stylesheet" href="<?= e(url('assets/css/utt.css')) ?>?v=<?= filemtime(ROOT . '/assets/css/utt.css') ?>">
   <script type="application/ld+json"><?= json_encode([
       '@context' => 'https://schema.org', '@type' => 'TravelAgency', 'name' => 'Unicorn Travel & Tourism',
       'url' => url(''), 'logo' => url('assets/img/utt-logo-wide.webp'), 'description' => st('seo_description'),
@@ -155,13 +155,36 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
 <div class="utt-ticker" aria-label="Offers"><div class="utt-ticker-track"><span><?= $tk ?></span><i>•</i><span><?= $tk ?></span><i>•</i></div></div>
 <?php endif; ?>
 <main>
+<?php if (on('slides_show') && $slides = slides()): $n = count($slides); $i = 0; ?>
+<!-- PHOTO SLIDES -->
+<section class="utt-slides" id="slides" aria-roledescription="carousel" aria-label="Our services / எங்கள் சேவைகள்">
+  <div class="utt-slides-track" tabindex="0">
+    <?php foreach ($slides as $k => $s): $i++; ?>
+    <a class="utt-slide" data-slide="<?= e($k) ?>" href="<?= e($s['href']) ?>" aria-label="<?= e("$i / $n: {$s['title']}") ?>">
+      <img src="<?= e($s['img']) ?>" alt="" width="1600" height="889" <?= $i === 1 ? 'fetchpriority="high"' : 'loading="lazy"' ?>>
+      <span class="utt-slide-box">
+        <strong><?= e($s['title']) ?></strong>
+        <b lang="ta"><?= e($s['ta']) ?></b>
+        <span><?= e($s['text']) ?></span>
+        <em><?= e($s['btn']) ?> · <i lang="ta"><?= e($s['btn_ta']) ?></i></em>
+      </span>
+    </a>
+    <?php endforeach; ?>
+  </div>
+  <?php if ($n > 1): ?>
+  <button type="button" class="utt-slides-nav prev" aria-label="Previous slide / முந்தையது">‹</button>
+  <button type="button" class="utt-slides-nav next" aria-label="Next slide / அடுத்தது">›</button>
+  <div class="utt-slides-dots"><button type="button" class="utt-slides-pause" aria-label="Pause slides / நிறுத்து" aria-pressed="false">❚❚</button><?php foreach ($slides as $s): ?><button type="button" aria-label="<?= e($s['title']) ?>"></button><?php endforeach; ?></div>
+  <?php endif; ?>
+</section>
+<?php endif; ?>
 <!-- HERO + BOOKING DESK -->
-<section class="relative overflow-hidden pt-12 pb-20 lg:pt-16 lg:pb-28 hero-mesh bg-slate-50 dark:bg-brand-deepDark transition-colors">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+<section class="<?= !empty($slides) ? 'utt-after-slides ' : '' ?>relative overflow-hidden pt-12 pb-20 lg:pt-16 lg:pb-28 hero-mesh bg-slate-50 dark:bg-brand-deepDark transition-colors">
+  <div class="utt-hero-wrap max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
     <?php if ($sent !== ''): ?>
       <div class="max-w-3xl mx-auto mb-6 p-4 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-sm"><i class="fa-solid fa-circle-check"></i> Thank you! Your enquiry <strong><?= e($sent) ?></strong> was sent to our team. We'll contact you shortly.</div>
     <?php endif; ?>
-    <div class="text-center max-w-3xl mx-auto space-y-4 mb-10">
+    <div class="utt-hero-text text-center max-w-3xl mx-auto space-y-4 mb-10">
       <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white dark:bg-brand-surfaceDark border border-brand-cyan/30 shadow-sm text-brand-royal dark:text-brand-cyan text-xs font-black uppercase tracking-wider">
         <i class="fa-solid fa-globe text-brand-sunset"></i><span><?= e(st('hero_badge')) ?></span>
       </div>
