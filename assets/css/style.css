@@ -789,3 +789,6 @@ img,table{max-width:100%}
   .menu-btn{font-size:1.4rem}
   .logo img{max-width:118px;height:auto}
 }
+
+/* The office address shows in full */
+.cc-location .cc-txt small{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
