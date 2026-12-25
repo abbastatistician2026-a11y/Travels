@@ -159,6 +159,7 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
     <a class="utt-slide" data-slide="<?= e($k) ?>" href="<?= e($s['href']) ?>" aria-label="<?= e("$i / $n: {$s['title']}") ?>">
       <img src="<?= e($s['img']) ?>" alt="" width="1600" height="889" <?= $i === 1 ? 'fetchpriority="high"' : 'loading="lazy"' ?>>
       <span class="utt-slide-box">
+        <?php if ($k === 'unigo'): ?><img class="utt-slide-logo" src="<?= e(url('assets/img/unigo-logo-white.png')) ?>" alt="UniGo" width="440" height="105"><?php endif; ?>
         <strong><?= e($s['title']) ?></strong>
         <b lang="ta"><?= e($s['ta']) ?></b>
         <span><?= e($s['text']) ?></span>

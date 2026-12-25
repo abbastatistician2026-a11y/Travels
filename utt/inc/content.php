@@ -92,7 +92,7 @@ function slides(): array {
         if (!preg_match('#^https?://#', $img) && !is_file(ROOT . '/' . $img)) continue;   // never show a broken photo
         $out[$k] = [
             'title' => setting("slide_{$k}_title", $title), 'ta' => setting("slide_{$k}_ta", $ta), 'text' => setting("slide_{$k}_text", $text),
-            'btn' => $btn, 'btn_ta' => $btnTa, 'img' => media($img),
+            'btn' => $btn, 'btn_ta' => $btnTa, 'img' => media($img) . (is_file(ROOT . '/' . $img) ? '?v=' . filemtime(ROOT . '/' . $img) : ''),
             'href' => match ($k) {
                 'flight' => on('flight_show') ? url('flight.php') : '#booking-engine',
                 'bus' => on('bus_show') ? url('bus.php') : '#booking-engine',
