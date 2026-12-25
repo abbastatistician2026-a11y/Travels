@@ -24,14 +24,13 @@ const GROUPS = [
     ],
     'Top of the page' => [
         'announcement'  => ['Announcement bar (empty = hidden)', 'text'],
-        'topbar_label'  => ['Top bar label', 'text'],
-        'partner_short' => ['Top bar partner text (empty = hidden)', 'text'],
+        'topbar_label'  => ['Top bar label (empty = hidden)', 'text'],
         'show_currency' => ['Show currency switcher', 'toggle'],
         'seo_title'     => ['Browser tab / Google title', 'text'],
         'seo_description' => ['Google description', 'area'],
     ],
     'Hero (first screen)' => [
-        'hero_badge'     => ['Small badge above the title', 'text'],
+        'hero_badge'     => ['Small badge above the title (empty = hidden)', 'text'],
         'hero_title'     => ['Title (first line)', 'text'],
         'hero_highlight' => ['Title (coloured second line)', 'text'],
         'hero_text'      => ['Text under the title', 'area'],
@@ -44,13 +43,6 @@ const GROUPS = [
         'help_services' => ['Services list (one per line)', 'area'],
         'ticker_show'   => ['Show the running ads strip at the top', 'toggle'],
         'ticker'        => ['Running ads (one per line)', 'area'],
-    ],
-    'Partner strip (Israh Holidays)' => [
-        'partner_show'   => ['Show this strip', 'toggle'],
-        'partner_label'  => ['Small label', 'text'],
-        'partner_title'  => ['Title', 'text'],
-        'partner_text'   => ['Text', 'area'],
-        'partner_button' => ['Button text', 'text'],
     ],
     'UniGo taxi ad' => [
         'unigo_show'   => ['Show the UniGo ad and menu link', 'toggle'],
@@ -75,12 +67,12 @@ const GROUPS = [
     ],
     'About us' => [
         'about_eyebrow' => ['Small label', 'text'], 'about_title' => ['Title', 'text'], 'about_text' => ['Paragraphs (one per line)', 'area'],
-        'about_partner' => ['Partner box text (empty = hidden)', 'area'], 'about_quote' => ['Quote (empty = hidden)', 'area'],
+        'about_quote' => ['Quote (empty = hidden)', 'area'],
         'about_image' => ['Photo (address)', 'text'],
     ],
     'Contact section & footer' => [
         'contact_title' => ['Contact title', 'text'], 'contact_text' => ['Contact text', 'area'],
-        'office_address' => ['Registered office address', 'area'], 'partner_office' => ['Partner office (empty = hidden)', 'area'],
+        'office_address' => ['Registered office address', 'area'],
         'footer_text' => ['Footer text', 'area'],
     ],
 ];

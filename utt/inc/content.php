@@ -16,22 +16,15 @@ const UTT_DEFAULTS = [
     'announcement'     => '',
     'seo_title'        => 'Unicorn Travel & Tourism | Global Holidays, Flights & Bespoke Journeys',
     'seo_description'  => 'Unicorn Travel & Tourism, Lalpet - flight, train, bus & hotel bookings, cabs (UniGo), Schengen/New Zealand/Gulf visas, passport services, Hajj & Umrah. Call +91 4144 454653.',
-    'topbar_label'     => 'Global Holiday Concierge',
-    'partner_short'    => 'Partner: Israh Holidays (Muscat, Oman)',
+    'topbar_label'     => '',
     'show_currency'    => '1',
     // Hero
-    'hero_badge'       => 'Global Holiday Concierge • In Collaboration with Israh Holidays Muscat',
+    'hero_badge'       => '',
     'hero_title'       => 'Your Journey Begins with',
     'hero_highlight'   => 'Unicorn Travel & Tourism',
     'hero_text'        => 'Personalized guidance and complete coordination for international holidays, bespoke family vacations, competitive flight bookings, express visa approvals, and revered Umrah journeys.',
     // Photo slides at the top of the home page (texts and photos per slide: see SLIDES)
     'slides_show'      => '1',
-    // Partner strip
-    'partner_show'     => '1',
-    'partner_label'    => 'International Partnership',
-    'partner_title'    => 'Unicorn Travel & Tourism • Israh Holidays (Muscat, Oman)',
-    'partner_text'     => 'Combining domestic care with international on-ground coordination across the GCC, exclusive desert expeditions, transfers, and tourist visa assistance.',
-    'partner_button'   => 'Explore Oman Tours',
     // UniGo ad
     'unigo_show'       => '1',
     'unigo_url'        => 'https://unigo.unicorntravelandtourism.com/',
@@ -54,18 +47,16 @@ const UTT_DEFAULTS = [
     'umrah_badge'      => 'Revered Pilgrimage Care',
     'umrah_title'      => 'Sacred Hajj & Umrah Journeys Planned With Reverence & Care',
     'umrah_text'       => "Every pilgrim's journey deserves thoughtful organization. We coordinate authorized Umrah visas, near-Haram hotels in Makkah and Madinah, direct flights, guided Ziyarah, and wholesome catering for families and senior citizens.",
-    'umrah_points'     => "Hajj & Umrah packages with authorized visa processing\nAuthorized Umrah E-Visa and Health Insurance Coverage\nHotels within short walking distance of Masjid al-Haram & Nabawi\nDepartures from Chennai, Trichy, Bengaluru or Muscat\nZamzam water supply & guided historical Ziyarah",
+    'umrah_points'     => "Hajj & Umrah packages with authorized visa processing\nAuthorized Umrah E-Visa and Health Insurance Coverage\nHotels within short walking distance of Masjid al-Haram & Nabawi\nDepartures from Chennai, Trichy, Bengaluru or Hyderabad\nZamzam water supply & guided historical Ziyarah",
     'about_eyebrow'    => 'Our Heritage & Vision',
     'about_title'      => 'Your Journey Begins with Unicorn Travel & Tourism',
     'about_text'       => "Unicorn Travel & Tourism helps you plan holidays with personal attention and clear guidance. From international getaways and family vacations to flight bookings and visa assistance, we bring your travel plans together around your interests, schedule, and budget.\nWe offer customised holiday packages, hotel reservations, airport transfers, sightseeing arrangements, and visa application assistance for destinations including the Schengen countries, Singapore, Malaysia, UAE, and Oman.",
-    'about_partner'    => 'Working alongside Israh Holidays in Muscat, Oman, we combine attentive personalized service with international travel coordination to support you from your first enquiry through your entire journey.',
     'about_quote'      => 'We believe memorable holidays begin with thoughtful planning, transparent communication, and genuine care for every traveller. Explore the world with us—make your next journey unforgettable.',
     'about_image'      => 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&fit=crop&w=800&q=80',
     'contact_title'    => 'Request A Callback Or Speak With Us',
     'contact_text'     => 'Submit your contact details below. Our team receives your inquiry instantly by email and connects with you right away.',
     'office_address'   => "Unicorn Travel & Tourism\nMain Road, Lalpet – 608301,\nCuddalore District, Tamil Nadu, India.",
-    'partner_office'   => "Israh Holidays\nMuscat, Sultanate of Oman.",
-    'footer_text'      => 'Delivering thoughtful planning, transparent communication, and personalized care for every traveller. Working alongside Israh Holidays in Muscat, Oman to curate remarkable holidays across the globe.',
+    'footer_text'      => 'Delivering thoughtful planning, transparent communication, and personalized care for every traveller. We plan remarkable holidays across the globe.',
     // "One call books everything" strip
     'help_show'        => '1',
     'help_title'       => 'One call — we book it all for you',
@@ -83,9 +74,11 @@ const UTT_DEFAULTS = [
 /** Home page slides: key => [admin name, title, Tamil title, text, button, Tamil button]. Photos: assets/img/slides/<key>.webp */
 const SLIDES = [
     'flight'        => ['Flight tickets', 'Flight Tickets', 'விமான டிக்கெட்', 'Any airport in the world. We compare the airlines and send you the best fare.', 'Get flight fare', 'விலை கேளுங்க'],
+    'bus'           => ['Bus tickets', 'Bus Tickets', 'பஸ் டிக்கெட்', 'Any town in India. Give your pickup and drop PIN code and we find the right bus.', 'Book bus ticket', 'பஸ் புக் பண்ணுங்க'],
+    'train'         => ['Train tickets', 'Train Tickets', 'ரயில் டிக்கெட்', 'Any station in India, Tatkal too. We check trains and seats and send you the fare.', 'Book train ticket', 'ரயில் புக் பண்ணுங்க'],
+    'unigo'         => ['UniGo cab', 'UniGo Cab Booking', 'யூனிகோ கேப் புக்கிங்', 'Our own taxi service: share a cab or take the full car, with doorstep pickup and airport drop.', 'Book a UniGo cab', 'கேப் புக் பண்ணுங்க'],
     'visa'          => ['Visa', 'Visa Assistance', 'விசா உதவி', 'Schengen, New Zealand, Singapore, Malaysia and Gulf visas, with help for every document.', 'See visa services', 'விசா விவரம்'],
     'holiday'       => ['Holiday packages', 'Holiday Packages', 'ஹாலிடே பேக்கேஜ்', 'Hotels, transfers and sightseeing planned around your dates and budget.', 'Plan my holiday', 'பயணத்தை திட்டமிடுங்க'],
-    'bus'           => ['Bus tickets', 'Bus Tickets', 'பஸ் டிக்கெட்', 'Any town in India. Give your pickup and drop PIN code and we find the right bus.', 'Book bus ticket', 'பஸ் புக் பண்ணுங்க'],
     'domestic'      => ['Domestic tours', 'Domestic Tour Packages', 'உள்நாட்டு சுற்றுலா', 'Kashmir, Kerala and more: see the best of India with your family.', 'See India tours', 'இந்தியா டூர் பாருங்க'],
     'international' => ['International tours', 'International Tour Packages', 'வெளிநாட்டு சுற்றுலா', 'Dubai, Oman, Singapore, Malaysia and Europe, with visa and tickets arranged.', 'See world tours', 'வெளிநாட்டு டூர் பாருங்க'],
 ];
@@ -94,7 +87,7 @@ const SLIDES = [
 function slides(): array {
     $out = [];
     foreach (SLIDES as $k => [, $title, $ta, $text, $btn, $btnTa]) {
-        if (setting("slide_{$k}_show", '1') !== '1') continue;
+        if (setting("slide_{$k}_show", '1') !== '1' || ($k === 'unigo' && !on('unigo_show'))) continue;
         $img = setting("slide_{$k}_img", '') ?: "assets/img/slides/$k.webp";
         if (!preg_match('#^https?://#', $img) && !is_file(ROOT . '/' . $img)) continue;   // never show a broken photo
         $out[$k] = [
@@ -103,6 +96,8 @@ function slides(): array {
             'href' => match ($k) {
                 'flight' => on('flight_show') ? url('flight.php') : '#booking-engine',
                 'bus' => on('bus_show') ? url('bus.php') : '#booking-engine',
+                'train' => on('train_show') ? url('train.php') : '#booking-engine',
+                'unigo' => st('unigo_url'),
                 'visa' => '#visa-desk', 'holiday' => '#booking-engine', default => '#destinations',
             },
         ];
@@ -237,6 +232,16 @@ function utt_upgrade_content(): void {
             $sz = $l !== '' && str_starts_with($l, 'uploads/') && is_file(ROOT . '/' . $l) ? @getimagesize(ROOT . '/' . $l) : false;
             if ($sz && $sz[1] > $sz[0] * 1.6) setting_set('logo', '');
             setting_set('logo_fix', '1');
+        }
+    } catch (Throwable $e) {}
+    // One-time: UTT is independent, so the old partner wording is taken out of saved texts and cards too.
+    try {
+        if (setting('independent_fix') !== '1') {
+            foreach (['partner_show', 'partner_label', 'partner_title', 'partner_text', 'partner_button', 'partner_short', 'partner_office', 'about_partner'] as $k) setting_set($k, '');
+            foreach (settings_all() as $k => $v) if (preg_match('/israh|holiday concierge/i', $v) && isset(UTT_DEFAULTS[$k])) setting_set($k, '');   // back to the new default
+            q("UPDATE utt_items SET badge = 'Oman Holiday' WHERE badge LIKE '%Israh%'");
+            q("UPDATE utt_items SET description = 'Direct tourist and visit e-visa processing, with help for every document.' WHERE section = 'visa' AND description LIKE '%Israh%'");
+            setting_set('independent_fix', '1');
         }
     } catch (Throwable $e) {}
     try { if (setting('content_version') === UTT_CONTENT_VERSION || (int) val('SELECT COUNT(*) FROM utt_admins') === 0) return; }

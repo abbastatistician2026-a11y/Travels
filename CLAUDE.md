@@ -24,7 +24,8 @@ update "Last change" and "Next", then commit.
 - App: `export PATH=/opt/flutter/bin:$PATH; cd mobile; flutter analyze; flutter test`. No Android SDK locally → rely on CI.
 
 ## Last change (2026-12-25)
-UTT home: running photo slides on top (flight, visa, holiday, bus, domestic, international), booking card overlaps them. Texts in `SLIDES`/`slides()` (`utt/inc/content.php`), photos `utt/assets/img/slides/<key>.webp` (a slide without its photo is hidden), JS/CSS at the end of `utt.js`/`utt.css`, admin: Website > Photo slides.
+UTT home: running photo slides on top (flight, bus, train, unigo, visa, holiday, domestic, international), booking card overlaps them. Texts in `SLIDES`/`slides()` (`utt/inc/content.php`), photos `utt/assets/img/slides/<key>.webp` (a slide without its photo is hidden), JS/CSS at the end of `utt.js`/`utt.css`, admin: Website > Photo slides.
+Rule: UTT is independent. No partner names (Israh etc.) and no "concierge" label; UniGo is the only brand advertised on UTT. Saved partner wording is cleared once by `independent_fix`.
 Before that: `docs/reels/UniGo-Ad-Kit.pdf` for Gemini; user rejected all our photo-style ads.
 UTT deploy job often fails with "Timeout (control socket)": rerun failed jobs.
 Station list is an older public one with renamed stations fixed by hand (`RN` in build_places.py); add newer stations in `XJ`.

@@ -64,13 +64,9 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
 <div class="bg-brand-navy text-slate-300 text-xs py-2.5 px-4 border-b border-brand-royalLight/40">
   <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-2.5">
     <div class="flex flex-wrap items-center justify-center md:justify-start gap-3 sm:gap-4 text-[11px] sm:text-xs">
-      <span class="inline-flex items-center gap-1.5 font-bold text-brand-cyan"><i class="fa-solid fa-gem text-brand-sunset text-xs"></i><span><?= e(st('topbar_label')) ?></span></span>
-      <?php if (st('partner_short') !== ''): ?>
-        <span class="text-slate-600 hidden sm:inline">|</span>
-        <span class="inline-flex items-center gap-1.5 text-slate-300"><i class="fa-solid fa-handshake text-brand-amber"></i><span><?= e(st('partner_short')) ?></span></span>
-      <?php endif; ?>
+      <?php if (st('topbar_label') !== ''): ?><span class="inline-flex items-center gap-1.5 font-bold text-brand-cyan"><i class="fa-solid fa-gem text-brand-sunset text-xs"></i><span><?= e(st('topbar_label')) ?></span></span><?php endif; ?>
       <?php foreach (array_slice($emails, 0, 1) as $c): ?>
-        <span class="text-slate-600 hidden lg:inline">|</span>
+        <?php if (st('topbar_label') !== ''): ?><span class="text-slate-600 hidden lg:inline">|</span><?php endif; ?>
         <a href="<?= e(contact_href($c)) ?>" class="hidden lg:inline-flex items-center gap-1.5 text-slate-300 hover:text-brand-cyan transition-colors"><i class="fa-solid fa-umbrella-beach text-brand-sunset"></i><span><?= e($c['value']) ?></span></a>
       <?php endforeach; ?>
     </div>
@@ -185,9 +181,11 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
       <div class="max-w-3xl mx-auto mb-6 p-4 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-sm"><i class="fa-solid fa-circle-check"></i> Thank you! Your enquiry <strong><?= e($sent) ?></strong> was sent to our team. We'll contact you shortly.</div>
     <?php endif; ?>
     <div class="utt-hero-text text-center max-w-3xl mx-auto space-y-4 mb-10">
+      <?php if (st('hero_badge') !== ''): ?>
       <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white dark:bg-brand-surfaceDark border border-brand-cyan/30 shadow-sm text-brand-royal dark:text-brand-cyan text-xs font-black uppercase tracking-wider">
         <i class="fa-solid fa-globe text-brand-sunset"></i><span><?= e(st('hero_badge')) ?></span>
       </div>
+      <?php endif; ?>
       <h1 class="text-4xl sm:text-5xl lg:text-6xl font-display font-black text-brand-navy dark:text-white tracking-tight leading-tight">
         <?= e(st('hero_title')) ?> <br class="hidden sm:inline">
         <span class="bg-gradient-to-r from-brand-royal via-brand-cyan to-brand-sunset bg-clip-text text-transparent"><?= e(st('hero_highlight')) ?></span>
@@ -264,7 +262,7 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
         </div>
         <div id="tab-panel-umrah" class="tab-panel hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <?= $field('Umrah Package', 'fa-solid fa-kaaba text-brand-amber', $sel('umrahType', 'Package', array_merge(['Hajj package'], array_column($umrahs, 'title'), ['Ramadan Special Umrah', 'Private Family Customized Umrah']))) ?>
-          <?= $field('Departure Airport', 'fa-solid fa-plane-departure text-brand-cyan', $sel('umrahCity', 'Departure', ['Chennai (MAA) / Trichy (TRZ)', 'Bengaluru (BLR) / Hyderabad (HYD)', 'Muscat (MCT) - via Israh Holidays'])) ?>
+          <?= $field('Departure Airport', 'fa-solid fa-plane-departure text-brand-cyan', $sel('umrahCity', 'Departure', ['Chennai (MAA) / Trichy (TRZ)', 'Bengaluru (BLR) / Hyderabad (HYD)'])) ?>
           <?= $field('Planned Month', 'fa-regular fa-calendar-check text-brand-sunset', $sel('umrahMonth', 'Month', ['Upcoming 30 Days', "Rajab & Sha'ban Season", 'Holy Ramadan Departures', 'Post-Hajj Season'])) ?>
           <?= $field('Room Sharing', 'fa-solid fa-bed text-brand-amber', $sel('umrahRoom', 'Room', ['Quad Sharing (Economy)', 'Triple Sharing', 'Double Room (Couples / 2 Persons)'])) ?>
         </div>
@@ -308,21 +306,6 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
 </section>
 <?php endif; ?>
 
-<?php if (on('partner_show')): ?>
-<section class="py-10 bg-brand-royal/5 dark:bg-brand-surfaceDark/50 border-y border-brand-royal/10 dark:border-brand-royalLight/30">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-6">
-    <div class="flex items-center gap-4">
-      <div class="w-14 h-14 rounded-2xl bg-gradient-royal text-white flex items-center justify-center shrink-0 shadow-md"><i class="fa-solid fa-handshake-angle text-2xl text-brand-cyan"></i></div>
-      <div>
-        <span class="text-[11px] font-black uppercase tracking-widest text-brand-sunset"><?= e(st('partner_label')) ?></span>
-        <h3 class="text-xl sm:text-2xl font-display font-black text-brand-navy dark:text-white"><?= e(st('partner_title')) ?></h3>
-        <p class="text-xs text-slate-600 dark:text-slate-300 mt-1 max-w-xl"><?= stx('partner_text') ?></p>
-      </div>
-    </div>
-    <?= enquire_btn('packages', st('partner_button'), '<span>' . e(st('partner_button')) . '</span> <i class="fa-solid fa-arrow-right text-xs"></i>', 'px-5 py-2.5 bg-brand-navy dark:bg-white text-white dark:text-brand-navy rounded-xl text-xs font-bold uppercase tracking-wider hover:opacity-90 transition-all flex items-center gap-2 shrink-0') ?>
-  </div>
-</section>
-<?php endif; ?>
 
 <?php if (on('unigo_show')): ?>
 <!-- UNIGO AIRPORT TAXI AD -->
@@ -501,7 +484,6 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
       <h2 class="text-3xl sm:text-4xl font-display font-black text-brand-navy dark:text-white leading-tight"><?= e(st('about_title')) ?></h2>
       <div class="space-y-4 text-slate-600 dark:text-slate-300 text-sm leading-relaxed">
         <?php foreach (lines('about_text') as $i => $para): ?><p class="<?= $i === 0 ? 'font-medium text-slate-800 dark:text-slate-100' : '' ?>"><?= e($para) ?></p><?php endforeach; ?>
-        <?php if (st('about_partner') !== ''): ?><p class="p-4 rounded-2xl bg-brand-cyan/10 dark:bg-brand-surfaceDark border border-brand-cyan/25 text-brand-navy dark:text-brand-cyan font-semibold"><i class="fa-solid fa-handshake mr-1.5 text-brand-sunset"></i><?= e(st('about_partner')) ?></p><?php endif; ?>
         <?php if (st('about_quote') !== ''): ?><p class="italic text-slate-500 dark:text-slate-400">"<?= e(st('about_quote')) ?>"</p><?php endif; ?>
       </div>
     </div>
@@ -585,12 +567,6 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
             <div class="w-9 h-9 rounded-xl bg-brand-royal/15 text-brand-cyan flex items-center justify-center shrink-0"><i class="fa-solid fa-location-dot text-base"></i></div>
             <div><span class="text-slate-400 uppercase font-black block text-[10px]">Registered Office</span><p class="font-bold text-slate-800 dark:text-slate-200 mt-0.5 leading-snug"><?= stx('office_address') ?></p>
               <?php foreach ($locations as $c): ?><a href="<?= e(contact_href($c)) ?>" target="_blank" rel="noopener" class="inline-block mt-1 text-brand-cyan font-bold hover:underline"><i class="fa-solid fa-map"></i> <?= e($c['label'] ?: 'Open in Maps') ?></a><?php endforeach; ?></div>
-          </div>
-          <?php endif; ?>
-          <?php if (st('partner_office') !== ''): ?>
-          <div class="flex items-start gap-3 text-xs pt-2 border-t border-slate-100 dark:border-brand-royalLight/30">
-            <div class="w-9 h-9 rounded-xl bg-amber-500/15 text-brand-sunset flex items-center justify-center shrink-0"><i class="fa-solid fa-handshake-angle text-base"></i></div>
-            <div><span class="text-slate-400 uppercase font-black block text-[10px]">International Partner</span><p class="font-bold text-slate-800 dark:text-slate-200 mt-0.5 leading-snug"><?= stx('partner_office') ?></p></div>
           </div>
           <?php endif; ?>
         </div>
