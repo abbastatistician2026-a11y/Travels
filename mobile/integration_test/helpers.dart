@@ -19,6 +19,12 @@ Finder field(String label) => find.ancestor(of: find.text(label), matching: find
 Future<void> type(WidgetTester t, String label, String text) async {
   // ignore: avoid_print
   print('STEP type: $label');
+  // Long forms build rows lazily: scroll down until the field exists.
+  final list = find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down);
+  for (var i = 0; i < 25 && find.text(label).evaluate().isEmpty && list.evaluate().isNotEmpty; i++) {
+    await t.drag(list.first, const Offset(0, -200), warnIfMissed: false);
+    await t.pump(const Duration(milliseconds: 300));
+  }
   final f = field(label);
   await t.ensureVisible(f);
   await t.pump();
