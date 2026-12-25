@@ -4,7 +4,7 @@
  * After you upload a new version, the first page visit adds any new tables/columns
  * from sql/schema.sql (existing data is never removed). No need to run install.php again.
  */
-const SCHEMA_VERSION = '17';
+const SCHEMA_VERSION = '18';
 
 /** schema.sql as statements for the current database (MySQL or SQLite). */
 function schema_statements(): array {
@@ -72,12 +72,12 @@ function seed_defaults(): void {
             insert('packages', ['name' => $name, 'description' => $desc, 'duration' => $dur, 'icon' => $icon, 'price' => null, 'sort' => ($i + 1) * 10, 'active' => 1]);
         }
     }
-    // v17: office address and map link (the old PIN 608301 was wrong; Lalpet is 608303).
+    // v18: office address and map link (the old PIN 608301 was wrong; Lalpet is 608303).
     if ((int) val('SELECT COUNT(*) FROM contacts') > 0 || setting('contacts_managed') === '1') {
-        $office = 'Kollimai (Kilpadi), Lalpet – 608303, Cuddalore District, Tamil Nadu | https://maps.app.goo.gl/JLDq3cTwjpsMPdGt6';
+        $office = 'Chidambaram Main Road, Lalpet – 608303, Cuddalore District, Tamil Nadu | https://maps.app.goo.gl/JLDq3cTwjpsMPdGt6';
         $loc = row("SELECT id FROM contacts WHERE kind = 'location' ORDER BY sort, id LIMIT 1");
         if (!$loc) insert('contacts', ['kind' => 'location', 'label' => 'Our office / அலுவலகம்', 'value' => $office, 'sort' => 90, 'active' => 1]);
-        elseif (val("SELECT 1 FROM contacts WHERE id = ? AND (value LIKE '%608301%' OR value LIKE '%Main Road%')", [$loc['id']])) update('contacts', (int) $loc['id'], ['value' => $office]);
+        elseif (val("SELECT 1 FROM contacts WHERE id = ? AND (value LIKE '%608301%' OR value LIKE 'Main Road%' OR value LIKE 'Kollimai%')", [$loc['id']])) update('contacts', (int) $loc['id'], ['value' => $office]);
     }
     // Office landline (9 AM – 7 PM) as a contact card.
     if (!val("SELECT 1 FROM contacts WHERE kind = 'phone' AND value LIKE ?", ['%4144454653%'])) {
