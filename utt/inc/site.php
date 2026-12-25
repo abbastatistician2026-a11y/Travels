@@ -82,7 +82,8 @@ function contact_href(array $c): string {
         'whatsapp' => 'https://wa.me/' . digits_intl($v),
         'phone' => 'tel:+' . digits_intl($v),
         'email' => 'mailto:' . $v,
-        'location' => preg_match('#^https?://#', $v) ? $v : 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($v),
+        // Address, map link, or both as "address | map link"
+        'location' => preg_match('#https?://\S+#', $v, $m) ? $m[0] : 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($v),
         'website' => preg_match('#^https?://#', $v) ? $v : 'https://' . $v,
         default => preg_match('#^https?://#', $v) ? $v : ($social[$c['kind']] ?? 'https://') . ltrim($v, '@'),
     };
@@ -94,7 +95,7 @@ function contact_display(array $c): string {
         $path = trim((string) parse_url($v, PHP_URL_PATH), '/');
         return $path !== '' ? '@' . preg_replace('#^@#', '', explode('/', $path)[0]) : (string) parse_url($v, PHP_URL_HOST);
     }
-    if ($c['kind'] === 'location' && preg_match('#^https?://#', $v)) return 'Open in Maps';
+    if ($c['kind'] === 'location') return trim((string) preg_replace('#\s*\|?\s*https?://\S+#', '', $v)) ?: 'Open in Maps';
     return in_array($c['kind'], ['instagram', 'x', 'youtube'], true) ? '@' . ltrim($v, '@') : $v;
 }
 function contact_icon(string $kind): string {

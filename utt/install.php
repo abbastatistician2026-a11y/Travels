@@ -48,7 +48,7 @@ function seed(): void {
             ['email', 'Holidays, Packages & Tickets', 'Holidays@unicorntravelandtourism.com'],
             ['email', 'Visas & Documentation', 'Visas@unicorntravelandtourism.com'],
             ['instagram', 'Instagram', 'https://www.instagram.com/unicorn_travel_tourism'],
-            ['location', 'Open in Google Maps', 'Main Road, Lalpet 608301, Tamil Nadu'],
+            ['location', 'Open in Google Maps', 'https://maps.app.goo.gl/JLDq3cTwjpsMPdGt6'],
         ];
         foreach ($c as $i => [$k, $l, $v]) insert('utt_contacts', ['kind' => $k, 'label' => $l, 'value' => $v, 'sort' => ($i + 1) * 10, 'active' => 1]);
         setting_set('contacts_managed', '1');

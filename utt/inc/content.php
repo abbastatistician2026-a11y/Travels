@@ -55,7 +55,7 @@ const UTT_DEFAULTS = [
     'about_image'      => 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&fit=crop&w=800&q=80',
     'contact_title'    => 'Request A Callback Or Speak With Us',
     'contact_text'     => 'Submit your contact details below. Our team receives your inquiry instantly by email and connects with you right away.',
-    'office_address'   => "Unicorn Travel & Tourism\nMain Road, Lalpet – 608301,\nCuddalore District, Tamil Nadu, India.",
+    'office_address'   => "Unicorn Travel & Tourism\nKollimai (Kilpadi), Lalpet – 608303,\nCuddalore District, Tamil Nadu, India.",
     'footer_text'      => 'Delivering thoughtful planning, transparent communication, and personalized care for every traveller. We plan remarkable holidays across the globe.',
     // "One call books everything" strip
     'help_show'        => '1',
@@ -242,6 +242,16 @@ function utt_upgrade_content(): void {
             q("UPDATE utt_items SET badge = 'Oman Holiday' WHERE badge LIKE '%Israh%'");
             q("UPDATE utt_items SET description = 'Direct tourist and visit e-visa processing, with help for every document.' WHERE section = 'visa' AND description LIKE '%Israh%'");
             setting_set('independent_fix', '1');
+        }
+    } catch (Throwable $e) {}
+    // One-time: correct office address (PIN 608303, not 608301) and the exact map link.
+    try {
+        if (setting('address_fix') !== '1' && (int) val('SELECT COUNT(*) FROM utt_admins') > 0) {
+            if (preg_match('/608301|Main Road/i', setting('office_address'))) setting_set('office_address', '');   // back to the corrected default
+            foreach (settings_all(true) as $k => $v) if (isset(UTT_DEFAULTS[$k]) && preg_match('/Lalpet\s*[-–—,]?\s*608301/iu', $v)) setting_set($k, str_replace('608301', '608303', $v));
+            q("UPDATE utt_contacts SET value = ? WHERE kind = 'location' AND (value LIKE '%608301%' OR value LIKE '%Main Road%')", ['https://maps.app.goo.gl/JLDq3cTwjpsMPdGt6']);
+            setting_set('address_fix', '1');
+            settings_all(true);
         }
     } catch (Throwable $e) {}
     try { if (setting('content_version') === UTT_CONTENT_VERSION || (int) val('SELECT COUNT(*) FROM utt_admins') === 0) return; }
