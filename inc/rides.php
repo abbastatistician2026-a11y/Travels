@@ -103,6 +103,18 @@ function ride_customer_price(array $ride, int $pilotAmount): int {
 }
 function round10(float $n): int { return (int) (round($n / 10) * 10); }
 function ride_points(array $ride): array { return [place_point($ride['from_place']), place_point($ride['to_place'])]; }
+/** Where a point lies against the straight line start → end: [km from that stretch, position (0 = start, 1 = end)]. */
+function route_gap(array $p, array $a, array $b): array {
+    $kx = 111.32 * cos(deg2rad(($a[0] + $b[0]) / 2)); $ky = 110.57;
+    $bx = ($b[1] - $a[1]) * $kx; $by = ($b[0] - $a[0]) * $ky; $px = ($p[1] - $a[1]) * $kx; $py = ($p[0] - $a[0]) * $ky;
+    $l2 = $bx * $bx + $by * $by; $t = $l2 > 0 ? ($px * $bx + $py * $by) / $l2 : 0.0; $c = max(0.0, min(1.0, $t));
+    return [sqrt(($px - $c * $bx) ** 2 + ($py - $c * $by) ** 2), $t];
+}
+/** True unless the ride's ends are known and the pin is more than PIN_RADIUS_KM from the way between them. */
+function pin_on_route(array $ride, ?float $lat, ?float $lng): bool {
+    [$a, $b] = ride_points($ride);
+    return $lat === null || $lng === null || !$a || !$b || route_gap([$lat, $lng], $a, $b)[0] <= PIN_RADIUS_KM;
+}
 /** Approximate road km of the whole ride. */
 function ride_km(array $ride): ?int {
     if (!empty($ride['ride_km'])) return (int) $ride['ride_km'];
@@ -132,10 +144,13 @@ function ride_quote(array $ride, string $from, string $to, int $seats, array $pt
         if (!$p) return $fail('from', 'We could not find this pickup town. Pick it from the list.');
         if (!$q) return $fail('to', 'We could not find this drop town. Pick it from the list.');
         $total = max(1, road_km($a[0], $a[1], $b[0], $b[1]));
-        $ap = road_km($a[0], $a[1], $p[0], $p[1]); $pq = road_km($p[0], $p[1], $q[0], $q[1]); $qb = road_km($q[0], $q[1], $b[0], $b[1]);
-        // On the way = the detour is small, and the pickup comes before the drop.
-        if ($ap + $pq + $qb > $total * 1.3 + 15) return $fail('from', "This is not on the Pilot's route ({$ride['from_place']} → {$ride['to_place']}).");
-        if ($ap >= road_km($a[0], $a[1], $q[0], $q[1])) return $fail('to', 'Your drop must come after your pickup on this route.');
+        $pq = road_km($p[0], $p[1], $q[0], $q[1]);
+        // On the way = within PIN_RADIUS_KM of the stretch from the ride's start to its end, pickup before drop.
+        [$pGap, $pAt] = route_gap($p, $a, $b); [$qGap, $qAt] = route_gap($q, $a, $b);
+        $where = "within " . PIN_RADIUS_KM . " km of the Pilot's route ({$ride['from_place']} → {$ride['to_place']}).";
+        if ($pGap > PIN_RADIUS_KM) return $fail('from', 'Choose a pickup ' . $where);
+        if ($qGap > PIN_RADIUS_KM) return $fail('to', 'Choose a drop ' . $where);
+        if ($pAt >= $qAt) return $fail('to', 'Your drop must come after your pickup on this route.');
         $out['part'] = true; $out['km'] = max(1, $pq); $out['ratio'] = min(1.0, max(0.05, $pq / $total));
     }
     // Seats: number, or the exact seats when seat selection is on.

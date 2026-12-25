@@ -43,6 +43,11 @@ case 'config':
         'airports' => array_map(fn($k, $v) => ['code' => $k, 'name' => $v], array_keys(cfg('airports', [])), cfg('airports', [])),
     ]);
 
+case 'geo.point':     // where a chosen place is, so the map can keep the pin around it
+    $pr = in_int('ride') ? ride_get(in_int('ride')) : null;
+    [$ra, $rb] = $pr ? ride_points($pr) : [null, null];
+    api_ok(['points' => place_points(mb_substr(in_str('name'), 0, 120)), 'route' => $ra && $rb ? [$ra, $rb] : null, 'radius' => PIN_RADIUS_KM]);
+
 case 'geo.reverse':   // map pin → street address (the user adds a landmark)
     if (rate_limited('geo:' . client_ip(), 30, 600)) api_fail('Too many requests. Please type the address.', 429);
     api_ok(['address' => reverse_address((float) in_str('lat'), (float) in_str('lng'))]);

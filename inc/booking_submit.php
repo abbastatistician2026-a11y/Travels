@@ -73,6 +73,14 @@ function booking_submit(array &$v, ?array $ride, callable $emailOk, callable $re
     };
     [$aLat, $aLng] = $pt($v['addr_lat'], $v['addr_lng']);
     [$dLat, $dLng] = $pt($v['drop_lat'], $v['drop_lng']);
+    // A pin must be around the place chosen for it (and, on a Pilot's ride, along the way).
+    $startPlace = $type === 'airport' ? (string) $v['town'] : $from;
+    foreach ([['address', $startPlace, $aLat, $aLng], ['drop_address', $type === 'airport' || $type === 'tour' ? '' : $to, $dLat, $dLng]] as [$field, $place, $la, $lo]) {
+        if (!pin_near_place($place, $la, $lo))
+            $errors[$field] = 'The map pin is more than ' . PIN_RADIUS_KM . ' km from ' . trim(preg_replace('/\s*\(?\d{6}\)?\s*$/', '', $place)) . '. Move the pin closer, or choose the right town from the list.';
+        elseif ($ride && !pin_on_route($ride, $la, $lo))
+            $errors[$field] = "The map pin is more than " . PIN_RADIUS_KM . " km from the Pilot's route. Move it closer to the route.";
+    }
     // Approximate town locations (found from the typed names) are used for the distance when no exact pin is set.
     [$fLat, $fLng] = $pt($v['from_lat'], $v['from_lng']);
     [$tLat, $tLng] = $pt($v['to_lat'], $v['to_lng']);

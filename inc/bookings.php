@@ -707,6 +707,28 @@ function place_point(string $name): ?array {
     return null;
 }
 
+/** A pickup or drop must be this close to the chosen place, or to a Pilot's route. */
+const PIN_RADIUS_KM = 10;
+
+/** Every point a place name can mean (several villages share a name). Empty when the place is not known. */
+function place_points(string $name): array {
+    $k = place_key($name);
+    if ($k === '') return [];
+    $first = place_point($name);
+    $out = $first ? [[(float) $first[0], (float) $first[1]]] : [];
+    if (!preg_match('/\d{6}\)?\s*$/', $name)) foreach (place_search($name, 20) as $p)
+        if (place_key($p['name']) === $k && $p['lat']) $out[] = [(float) $p['lat'], (float) $p['lng']];
+    return $out;
+}
+
+/** False only when the place is known and the pin is farther than PIN_RADIUS_KM from it. */
+function pin_near_place(string $place, ?float $lat, ?float $lng): bool {
+    if ($lat === null || $lng === null) return true;
+    $points = place_points($place);
+    foreach ($points as [$a, $o]) if (km_apart($a, $o, $lat, $lng) <= PIN_RADIUS_KM) return true;
+    return !$points;
+}
+
 const STATE_NAMES = ['TN' => 'Tamil Nadu', 'PY' => 'Puducherry', 'KL' => 'Kerala', 'KA' => 'Karnataka', 'AP' => 'Andhra Pradesh', 'TG' => 'Telangana'];
 /**
  * Search the South India place list (name, PIN, district, state, lat, lng).

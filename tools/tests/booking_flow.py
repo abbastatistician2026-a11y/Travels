@@ -182,6 +182,26 @@ try:
     code, r = api('account.delete', {'role': 'customer'}, token)
     ok('account cannot be deleted during a trip', code == 409, (code, r))
     ok('booking is still there', db.execute('SELECT status FROM bookings WHERE id = ?', (b['id'],)).fetchone()[0] != 'cancelled')
+
+    # A map pin must be within 10 km of the chosen town; on a Pilot's ride, within 10 km of the way.
+    def pin_book(extra):
+        c = sqlite3.connect(site + '/storage/unigo.sqlite', timeout=10, isolation_level=None); c.execute('DELETE FROM rate_limits'); c.close()
+        body = {'type': 'shared', 'share_kind': 'town', 'from': 'Chidambaram', 'to': 'Cuddalore', 'date': day, 'time': '10:00', 'seats': '1',
+                'phone': '9876543210', 'name': 'Test Rider', 'address': '12 Test Street', 'agree': '1', 'price_choice': 'request', 'pay_choice': 'advance'}
+        return api('book', {**body, **extra}, token)
+    code, r = pin_book({'addr_lat': '11.45', 'addr_lng': '79.69'})
+    ok('pickup pin 6 km from the town is accepted', r.get('ok'), r)
+    code, r = pin_book({'addr_lat': '11.9416', 'addr_lng': '79.8083'})
+    ok('pickup pin 60 km from the town is refused', code == 422 and 'address' in r.get('fields', {}), (code, r))
+    code, r = pin_book({'drop_address': 'Somewhere far', 'drop_lat': '13.08', 'drop_lng': '80.27'})
+    ok('drop pin far from the destination is refused', code == 422 and 'drop_address' in r.get('fields', {}), (code, r))
+    php = ('$r = ["from_place"=>"Chidambaram","to_place"=>"Chennai","seats_left"=>4,"pilot_fare"=>600,"fare_per_seat"=>700,"vehicle_type"=>"sedan","ride_km"=>0,"id"=>0];'
+           '$q = fn($pts) => ride_quote($r, "Some Town", "Chennai", 1, $pts, "*");'
+           'echo json_encode([$q([11.75,79.77,null,null])["ok"], $q([11.94,79.49,null,null])["ok"], $q([11.33,79.69,null,null])["ok"], $q([11.10,79.69,null,null])["ok"], PIN_RADIUS_KM]);')
+    out = subprocess.run(['php', '-r', 'require "inc/bootstrap.php"; ' + php], cwd=site, capture_output=True, text=True)
+    ok('ride: on the way yes, 30 km aside no, 8 km behind the start yes, 33 km behind no', out.stdout.endswith('[true,false,true,false,10]'), out.stdout + out.stderr)
+    r = json.load(urllib.request.urlopen(f'http://127.0.0.1:{port}/api/app.php?a=geo.point&name=Cuddalore', timeout=20))
+    ok('the map can ask where a town is', r.get('ok') and r['points'] and r['radius'] == 10, r)
 finally:
     server.terminate()
     shutil.rmtree(tmp, ignore_errors=True)

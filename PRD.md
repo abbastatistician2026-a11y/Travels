@@ -11,6 +11,7 @@ Goal: users can do everything in the apps that the website does, simple and attr
 - **Admin:** approve Pilots/rides/cancel requests, bookings, settings, Excel export, offers, notifications (email/WhatsApp/app push).
 
 ## Key rules
+- Pickup / drop pins stay within 10 km of the chosen town. On a Pilot's ride, pickup and drop may be anywhere within 10 km of the way from its start to its end (straight line, not the road).
 - Auto-publish rides & requests; per-seat price; bargaining rule; seat limits sedan 4 / SUV 7.
 - Refunds: 24h+ 100%, 6h+ 75%, 2h+ 50%, later 0%; Pilot recorded more than 60 min late: 100% (checked by Admin).
 - Once a passenger has paid online, price, seats and cash/online cannot change, and the payment stays with the booking if the Pilot changes.

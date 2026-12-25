@@ -147,10 +147,25 @@ class _BookScreenState extends State<BookScreen> {
     setState(() => flight ? _flightTime = t : _time = t);
   }
 
+  /// The area around the place chosen for this pin (and along a Pilot's ride).
+  Future<PickArea?> _pinArea(bool drop) async {
+    if (drop && (_type == 'airport' || _type == 'tour')) return null;
+    final name = (drop ? _to.text : (_type == 'airport' ? _town.text : _from.text)).trim();
+    if (name.isEmpty && _ride == null) return null;
+    try {
+      final r = await Api.instance.get('geo.point', {'name': name, if (_ride != null) 'ride': '${_ride!['id']}'});
+      return PickArea.from(r, name.replaceAll(RegExp(r'\s*\(?\d{6}\)?$'), ''));
+    } catch (_) {
+      return null; // the server checks the pin again when booking
+    }
+  }
+
   Future<void> _pin({bool drop = false}) async {
+    final area = await _pinArea(drop);
+    if (!mounted) return;
     final p = await Navigator.of(context).push<LatLng>(MaterialPageRoute(
         builder: (_) => MapPickScreen(title: drop ? context.tr('Drop point', 'இறங்கும் இடம்') : context.tr('Pickup point', 'ஏறும் இடம்'),
-            start: drop ? (_dropPt ?? _toPt) : (_addrPt ?? _fromPt))));
+            area: area, start: drop ? (_dropPt ?? _toPt) : (_addrPt ?? _fromPt))));
     if (p != null) {
       setState(() => drop ? _dropPt = p : _addrPt = p);
       _refreshFare();

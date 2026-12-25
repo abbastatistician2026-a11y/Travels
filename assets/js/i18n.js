@@ -1,6 +1,7 @@
 /* UniGo — Tamil translations. English lives in the HTML.
    Give an element data-i18n="key" (or data-i18n-ph="key" for placeholders) and add the key here. */
 window.TA = {
+  'mp.far': 'ரொம்ப தூரம். {place}-ல இருந்து {km} கி.மீ-க்குள்ள ஒரு இடத்தை தேர்ந்தெடுங்க.',
   'cr.label': 'காரணம்',
   'cr.choose': '— காரணத்தை தேர்ந்தெடுங்க —',
   'cr.more': 'கூடுதல் விவரம் (“வேற காரணம்”-க்கு அவசியம்)',
