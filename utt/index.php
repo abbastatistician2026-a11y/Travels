@@ -49,7 +49,7 @@ function enquire_btn(string $service, string $title, string $label, string $cls)
       '@context' => 'https://schema.org', '@type' => 'TravelAgency', 'name' => 'Unicorn Travel & Tourism',
       'url' => url(''), 'logo' => url('assets/img/utt-logo-wide.webp'), 'description' => st('seo_description'),
       'telephone' => '+' . digits_intl($wa), 'email' => $emails[0]['value'] ?? st('holidays_email'),
-      'address' => ['@type' => 'PostalAddress', 'streetAddress' => 'Chidambaram Main Road', 'addressLocality' => 'Lalpet', 'addressRegion' => 'Tamil Nadu', 'postalCode' => '608303', 'addressCountry' => 'IN'],
+      'address' => ['@type' => 'PostalAddress', 'streetAddress' => 'Office No. 3, Chidambaram Main Road', 'addressLocality' => 'Lalpet', 'addressRegion' => 'Tamil Nadu', 'postalCode' => '608303', 'addressCountry' => 'IN'],
       'sameAs' => array_map('contact_href', contacts_of('instagram', 'facebook', 'youtube', 'x', 'linkedin')),
   ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?></script>
 </head>

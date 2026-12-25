@@ -20,7 +20,7 @@ function app_page_contact(): array {
         $phone ? ["Call / WhatsApp: $phone", "அழைக்க / வாட்ஸ்அப்: $phone"] : null,
         $mail ? ["Email: $mail", "மின்னஞ்சல்: $mail"] : null,
         ['Emergency during a trip: use the 🆘 SOS button or call 112.', 'பயணத்தின் போது அவசரம்: 🆘 SOS பொத்தானை அழுத்துங்க அல்லது 112-க்கு அழைங்க.'],
-        ['UniGo is run by Unicorn Travel & Tourism, Chidambaram Main Road, Lalpet – 608303, Cuddalore District, Tamil Nadu, India.', 'UniGo-வை நடத்துவது Unicorn Travel & Tourism, சிதம்பரம் மெயின் ரோடு, லால்பேட்டை – 608303, கடலூர் மாவட்டம், தமிழ்நாடு, இந்தியா.'],
+        ['UniGo is run by Unicorn Travel & Tourism, Office No. 3, Chidambaram Main Road, Lalpet – 608303, Cuddalore District, Tamil Nadu, India.', 'UniGo-வை நடத்துவது Unicorn Travel & Tourism, அலுவலகம் எண் 3, சிதம்பரம் மெயின் ரோடு, லால்பேட்டை – 608303, கடலூர் மாவட்டம், தமிழ்நாடு, இந்தியா.'],
     ]))];
 }
 

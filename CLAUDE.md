@@ -6,7 +6,7 @@ update "Last change" and "Next", then commit.
 
 ## Repo map
 - Web (PHP 8 + MySQL, Hostinger): root `*.php`, `inc/` (logic; `bootstrap.php` loads all), `admin/`, `pilot/`, `api/app.php` (app API), `assets/js/i18n.js` (Tamil).
-- DB: `sql/schema.sql` + `inc/migrate.php` (`SCHEMA_VERSION`, now 18 — bump when adding columns/tables).
+- DB: `sql/schema.sql` + `inc/migrate.php` (`SCHEMA_VERSION`, now 19 — bump when adding columns/tables).
 - Apps (Flutter, `mobile/`): flavors `passenger` (UniGo) and `pilot` (UniGo Pilot). `lib/core` (api, session, alerts), `lib/ui` (theme, widgets), `lib/screens`.
 - UTT site: `utt/`. Bus/train/flight tickets: `bus.php`, `train.php`, `flight.php` → `inc/trip_page.php`; rules per kind in `TRIP_MODES` (`inc/bus.php`); customer page `bus-ticket.php`; admin card `admin/enquiry.php`; table `utt_bus` (column `mode`).
   Places: `inc/places.php`, `places.php`, `assets/js/places.js`, data in `utt/data/` built by `utt/tools/build_places.py` (sources in `utt/data/README.md`); loads itself into `utt_places`, or open `/places.php?load=1`. Reels: `tools/reels/`, ads: `tools/reels/ads/`. Guides: `docs/`.
@@ -27,7 +27,7 @@ update "Last change" and "Next", then commit.
 UTT home: running photo slides on top (flight, bus, train, unigo, visa, holiday, domestic, international), booking card overlaps them. Texts in `SLIDES`/`slides()` (`utt/inc/content.php`), photos `utt/assets/img/slides/<key>.webp` (a slide without its photo is hidden; the UniGo car has the logo on its doors, clean logo = `unigo-logo-white.png`), JS/CSS at the end of `utt.js`/`utt.css`, admin: Website > Photo slides.
 Rule: UTT is independent. No partner names (Israh etc.) and no "concierge" label; UniGo is the only brand advertised on UTT. Saved partner wording is cleared once by `independent_fix`.
 Before that: `docs/reels/UniGo-Ad-Kit.pdf` for Gemini; user rejected all our photo-style ads.
-Office address (both sites): Chidambaram Main Road, Lalpet – 608303 (NOT 608301), map https://maps.app.goo.gl/JLDq3cTwjpsMPdGt6. UTT: `office_address` + contact card; UniGo: contact card "address | map link" (`inc/migrate.php` v18) + `app_page_contact()`.
+Office address (both sites): Office No. 3, Chidambaram Main Road, Lalpet – 608303 (NOT 608301), map https://maps.app.goo.gl/JLDq3cTwjpsMPdGt6. UTT: `office_address` + contact card; UniGo: contact card "address | map link" (`inc/migrate.php` v19) + `app_page_contact()`.
 UTT deploy job often fails with "Timeout (control socket)": rerun failed jobs.
 Station list is an older public one with renamed stations fixed by hand (`RN` in build_places.py); add newer stations in `XJ`.
 User's Planner app = repo `Planner`, to-dos are `todos` in `hub.json` on its `data` branch ({t,due,repo:"Travels",done,at,u}; ms times; raise `u` on every change).
