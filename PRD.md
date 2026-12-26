@@ -40,5 +40,6 @@ All above built and live. Push alerts on (Firebase project unigo-41265). App bui
 Ads: realistic photo-style videos of two men talking in spoken Tamil (men only, passenger + Pilot) in `docs/reels/UniGo-real-*.mp4` (travel, pilot, airport, stand); older cartoon ads `UniGo-ad-*.mp4`. Do not claim public Play Store download until the apps are public.
 
 ## Open / ideas
+- 2026-12-26: new ad scripts ready ("3 hours 40 minutes", "The driver who talks to his car"): waiting for the user's Gemini clips, then edit with countdown, real app screens, logo, end card.
 - Truly realistic ad videos (airport, taxi stand): user generates clips in Gemini from our prompts; we edit the final ads. The photo-style ads did not meet expectations.
 - (add new user requests here at the start of a task; move to "Current status" when done)
